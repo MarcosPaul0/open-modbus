@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/OpenModbus.Desktop/OpenModbus.Desktop.csproj" />
+  </ItemGroup>
+</Project>

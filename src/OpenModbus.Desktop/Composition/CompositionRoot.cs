@@ -1,0 +1,24 @@
+using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Application;
+using OpenModbus.Desktop.Shell;
+using OpenModbus.Infrastructure;
+
+namespace OpenModbus.Desktop.Composition;
+
+/// <summary>The only place in Desktop that may use Infrastructure.</summary>
+internal static class CompositionRoot
+{
+    public static IServiceCollection CreateServices() =>
+        new ServiceCollection()
+            .AddApplication()
+            .AddInfrastructure()
+            .AddSingleton<MainWindowViewModel>();
+
+    /// <summary>Fails here, before any window opens, when a registration is incomplete.</summary>
+    public static ServiceProvider Build(IServiceCollection services) =>
+        services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true,
+        });
+}

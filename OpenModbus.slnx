@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpenModbus.Domain/OpenModbus.Domain.csproj" />
+    <Project Path="src/OpenModbus.Application/OpenModbus.Application.csproj" />
+    <Project Path="src/OpenModbus.Infrastructure/OpenModbus.Infrastructure.csproj" />
+    <Project Path="src/OpenModbus.Desktop/OpenModbus.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpenModbus.Architecture.Tests/OpenModbus.Architecture.Tests.csproj" />
+    <Project Path="tests/OpenModbus.Desktop.Tests/OpenModbus.Desktop.Tests.csproj" />
+  </Folder>
+</Solution>
