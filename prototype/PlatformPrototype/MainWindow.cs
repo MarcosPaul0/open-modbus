@@ -82,8 +82,9 @@ internal sealed class MainWindow : Window
         // With no icon left, a hidden window would have no way back.
         if (!_tray.IsAvailable && !IsVisible)
         {
-            WindowState = WindowState.Minimized;
+            // X11 ignores a minimized state that is set before the window is shown.
             Show();
+            WindowState = WindowState.Minimized;
         }
     }
 
