@@ -8,17 +8,24 @@ namespace OpenModbus.PlatformPrototype;
 internal sealed class NativeNotifier
 {
     private const string Portal = "org.freedesktop.portal.Desktop";
+    private const string PortalPath = "/org/freedesktop/portal/desktop";
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(5);
 
     public async Task<bool> IsAvailableAsync() =>
-        OperatingSystem.IsLinux() ? await PortalAnswersAsync() : NativeNotificationManager.Current is not null;
+        OperatingSystem.IsLinux() ? await PortalAcceptsAsync(CreateVersionRequest(DBusConnection.Session)) : NativeNotificationManager.Current is not null;
 
     /// <returns>False when the service is unavailable.</returns>
     public async Task<bool> SendAsync(string title, string body)
     {
-        if (!await IsAvailableAsync() || NativeNotificationManager.Current?.CreateNotification(null) is not { } notification)
+        if (!await IsAvailableAsync())
         {
             return false;
+        }
+
+        if (NativeNotificationManager.Current?.CreateNotification(null) is not { } notification)
+        {
+            // The library gives up for good when the portal starts after the program.
+            return OperatingSystem.IsLinux() && await PortalAcceptsAsync(CreateNotificationRequest(DBusConnection.Session, title, body));
         }
 
         notification.Title = title;
@@ -34,13 +41,11 @@ internal sealed class NativeNotifier
         }
     }
 
-    // The library checks the portal once, at startup, and does not expose the answer.
-    private static async Task<bool> PortalAnswersAsync()
+    private static async Task<bool> PortalAcceptsAsync(MessageBuffer request)
     {
         try
         {
-            var bus = DBusConnection.Session;
-            await bus.CallMethodAsync(CreateVersionRequest(bus)).WaitAsync(_timeout);
+            await DBusConnection.Session.CallMethodAsync(request).WaitAsync(_timeout);
             return true;
         }
         catch (Exception e) when (e is DBusExceptionBase or TimeoutException)
@@ -52,9 +57,18 @@ internal sealed class NativeNotifier
     private static MessageBuffer CreateVersionRequest(DBusConnection bus)
     {
         using var writer = bus.GetMessageWriter();
-        writer.WriteMethodCallHeader(Portal, "/org/freedesktop/portal/desktop", "org.freedesktop.DBus.Properties", "Get", "ss");
+        writer.WriteMethodCallHeader(Portal, PortalPath, "org.freedesktop.DBus.Properties", "Get", "ss");
         writer.WriteString("org.freedesktop.portal.Notification");
         writer.WriteString("version");
+        return writer.CreateMessage();
+    }
+
+    private static MessageBuffer CreateNotificationRequest(DBusConnection bus, string title, string body)
+    {
+        using var writer = bus.GetMessageWriter();
+        writer.WriteMethodCallHeader(Portal, PortalPath, "org.freedesktop.portal.Notification", "AddNotification", "sa{sv}");
+        writer.WriteString(Guid.NewGuid().ToString());
+        writer.WriteDictionary(new Dictionary<string, VariantValue> { ["title"] = title, ["body"] = body });
         return writer.CreateMessage();
     }
 }

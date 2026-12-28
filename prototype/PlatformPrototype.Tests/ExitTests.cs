@@ -18,4 +18,20 @@ public sealed class ExitTests(PrototypeRun run)
         Assert.Equal("Notifications: unavailable|Tray: unavailable|True|Minimized", output.Trim());
         Assert.Equal(0, exitCode);
     }
+
+    [Fact(DisplayName = "PLAT-01 a notification service that starts after the program is used")]
+    public async Task LateService()
+    {
+        using var emptyBus = new IsolatedBus();
+
+        var portal = new FakePortal(emptyBus.Address);
+
+        var (exitCode, unavailableIsShown) = await ExitScenario.RunAsync("late service", emptyBus.Address, portal.StartAsync);
+
+        Assert.True(portal.Received.Reader.TryRead(out var notification));
+        Assert.Equal("High pressure", notification.Title);
+        Assert.StartsWith("Pressure = 8.5 bar at ", notification.Body);
+        Assert.Equal("False", unavailableIsShown.Trim());
+        Assert.Equal(0, exitCode);
+    }
 }

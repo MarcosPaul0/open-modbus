@@ -17,15 +17,23 @@ internal static class ExitScenario
 {
     private const string Variable = "PROTOTYPE_SCENARIO";
 
-    public static async Task<(int ExitCode, string Output)> RunAsync(string scenario, string busAddress)
+    public static async Task<(int ExitCode, string Output)> RunAsync(string scenario, string busAddress, Func<Task>? whenReady = null)
     {
-        var start = new ProcessStartInfo("dotnet", [typeof(ExitScenario).Assembly.Location]) { RedirectStandardOutput = true };
+        var start = new ProcessStartInfo("dotnet", [typeof(ExitScenario).Assembly.Location]) { RedirectStandardOutput = true, RedirectStandardInput = true };
         start.Environment[Variable] = scenario;
         start.Environment["DBUS_SESSION_BUS_ADDRESS"] = busAddress;
         using var process = Process.Start(start)!;
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
+            if (whenReady is not null)
+            {
+                Assert.Equal("ready", await process.StandardOutput.ReadLineAsync(limit.Token));
+                await whenReady();
+                await process.StandardInput.WriteLineAsync("continue");
+                await process.StandardInput.FlushAsync(limit.Token);
+            }
+
             var output = await process.StandardOutput.ReadToEndAsync(limit.Token);
             await process.WaitForExitAsync(limit.Token);
             return (process.ExitCode, output);
@@ -65,6 +73,14 @@ internal static class ExitScenario
                 app.TrayIcon.Menu!.Items.Cast<NativeMenuItem>().Single(i => i.Header == "Exit").Command!.Execute(null);
                 break;
             case "window":
+                window.ExitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                break;
+            case "late service":
+                await PrototypeRun.Until(window.NotificationStatus, () => window.NotificationStatus.IsVisible);
+                Console.WriteLine("ready");
+                Console.ReadLine();
+                await window.SendNotificationAsync();
+                Console.WriteLine($"{window.NotificationStatus.IsVisible}");
                 window.ExitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 break;
             case "no services":
