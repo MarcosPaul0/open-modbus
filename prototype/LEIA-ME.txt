@@ -1,0 +1,23 @@
+Protótipo de plataforma do OpenModbus
+=====================================
+
+Requisitos: Windows 10 build 17763 ou mais novo, 64 bits. Não precisa instalar o .NET.
+Execute PlatformPrototype.exe como usuário comum, não como administrador.
+O arquivo não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir.
+
+O que testar
+1. A janela mostra "Bandeja: disponível".
+2. Clique em "Enviar notificação". Aparece "Pressão alta" com valor e horário.
+3. Feche a janela no X. Ela some e o ícone azul continua na bandeja
+   (pode estar na seta de ícones ocultos).
+4. Botão direito no ícone, "Enviar notificação". A notificação aparece com a janela fechada.
+5. Botão direito no ícone, "Abrir". A janela volta.
+6. Botão direito no ícone, "Sair". O ícone some e o programa termina.
+
+Se a notificação não aparecer, veja se o "Não incomodar" está ligado e se ela
+está na central de notificações.
+
+Para remover
+Apague esta pasta. O programa também deixa uma chave no registro do seu usuário.
+Para apagá-la, execute no Prompt de Comando:
+reg delete "HKCU\Software\Classes\AppUserModelId\OpenModbus.PlatformPrototype" /f
