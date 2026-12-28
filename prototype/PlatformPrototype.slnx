@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PlatformPrototype/PlatformPrototype.csproj" />
+  <Project Path="PlatformPrototype.Tests/PlatformPrototype.Tests.csproj" />
+</Solution>

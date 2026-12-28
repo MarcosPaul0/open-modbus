@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="../Directory.Packages.props" />
+  <ItemGroup>
+    <PackageVersion Include="Avalonia.Labs.Notifications" Version="12.2.0" />
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
+  </ItemGroup>
+</Project>
