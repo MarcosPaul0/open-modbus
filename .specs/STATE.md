@@ -18,4 +18,8 @@
 - **Date**: 2026-12-28
 - **Status**: active
 
+## Testing
+
+Test types, depth and commands per layer: `.claude/rules/testing.md`.
+
 ## Handoff
