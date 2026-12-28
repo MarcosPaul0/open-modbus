@@ -7,7 +7,7 @@ OpenModbus.slnx
 Directory.Build.props             compiler settings shared by every project
 Directory.Packages.props          every NuGet version; a .csproj never states one
 docs/                             product requirements
-.specs/                           decisions and one folder per feature spec
+.specs/                           roadmap, decisions and feature specs; local, ignored by git
 .claude/rules/                    these rules
 src/
   OpenModbus.Domain/              business rules, no dependencies

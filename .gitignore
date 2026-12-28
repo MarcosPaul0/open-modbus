@@ -8,3 +8,6 @@ TestResults/
 *.backup
 __pycache__/
 .claude/settings.local.json
+
+# Specs, decisions and roadmap stay on this machine
+.specs/

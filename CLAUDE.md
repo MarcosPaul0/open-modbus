@@ -28,6 +28,10 @@ Read the rule for the area you are about to change.
 
 ## How features are built
 
+`.specs/` is ignored by git, so it is missing from a fresh clone. Never force it into a commit, and do not link to it: the link test would fail there.
+
+The roadmap, `.specs/ROADMAP.md`, divides the MVP into stages. Work on one stage at a time, and start the next only after the user validates the current one.
+
 Work is spec-driven, with the `tlc-spec-driven` skill:
 
 1. Write `.specs/features/<feature>/spec.md` with testable criteria, each with an ID.
@@ -39,4 +43,4 @@ Push only when the user asks.
 ## Sources of truth
 
 - [Requirements](<docs/Requisitos Observador Modbus.md>), in Portuguese: product behavior, with IDs `RF-nn` and `RNF-nn`
-- [Decisions](.specs/STATE.md): the `AD-nnn` log. It wins where it differs from the requirements. For example, the requirements describe one `Core` project named `ObservadorModbus`; the code has four layers named `OpenModbus`.
+- Decisions, in `.specs/STATE.md`: the `AD-nnn` log. It wins where it differs from the requirements. For example, the requirements describe one `Core` project named `ObservadorModbus`; the code has four layers named `OpenModbus`.
