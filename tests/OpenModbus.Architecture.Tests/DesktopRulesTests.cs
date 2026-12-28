@@ -16,7 +16,7 @@ public sealed class DesktopRulesTests
         Assert.Contains(dependencies, d =>
             d.Origin == "OpenModbus.Desktop.Composition.CompositionRoot"
             && d.Target == "OpenModbus.Infrastructure.DependencyInjection");
-        Assert.Empty(_product.InfrastructureViolations(dependencies));
+        Violations.AssertNone(_product.InfrastructureViolations(dependencies));
     }
 
     [Fact(DisplayName = "FOUND-06 a type outside the composition root that uses Infrastructure is named")]
@@ -29,8 +29,18 @@ public sealed class DesktopRulesTests
         Assert.DoesNotContain(violations, v => v.Contains("Allowed", StringComparison.Ordinal));
     }
 
+    [Fact(DisplayName = "FOUND-06 the failure shows a long type name in full")]
+    public void FailureShowsFullName()
+    {
+        const string Violation = "OpenModbus.Desktop.Screens.Connections.Components.SerialPortSelect -> OpenModbus.Infrastructure.Modbus.SerialPorts";
+
+        var failure = Assert.ThrowsAny<Exception>(() => Violations.AssertNone([Violation]));
+
+        Assert.Contains(Violation, failure.Message);
+    }
+
     [Fact(DisplayName = "FOUND-07 Desktop follows the interface folder rules")]
-    public void DesktopFollowsFolderRules() => Assert.Empty(_product.FolderViolations(ProductDependencies()));
+    public void DesktopFollowsFolderRules() => Violations.AssertNone(_product.FolderViolations(ProductDependencies()));
 
     [Fact(DisplayName = "FOUND-07 each type that breaks an interface folder rule is named, and only those")]
     public void FolderViolationsAreNamed()

@@ -10,7 +10,7 @@ public sealed partial class ReadOnlyModbusTests
         var files = Repository.SourceFiles("src", "*.cs").ToList();
 
         Assert.NotEmpty(files);
-        Assert.Empty(FilesThatWrite(files.Select(path => (Path.GetRelativePath(Repository.Root, path), File.ReadAllText(path)))));
+        Violations.AssertNone(FilesThatWrite(files.Select(path => (Path.GetRelativePath(Repository.Root, path), File.ReadAllText(path)))));
     }
 
     [Theory(DisplayName = "FOUND-08 a file that calls a Modbus write method is named")]

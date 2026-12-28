@@ -23,9 +23,9 @@ public sealed partial class GuidanceTests
     [Fact(DisplayName = "FOUND-14 every local link in CLAUDE.md and in the rules leads to a file")]
     public void LinksAreValid()
     {
-        Assert.Empty(BrokenLinks(Read("CLAUDE.md"), Repository.Root));
+        Violations.AssertNone(BrokenLinks(Read("CLAUDE.md"), Repository.Root));
         Assert.All(RuleFiles(), rule =>
-            Assert.Empty(BrokenLinks(Read($"{RulesFolder}/{rule}"), Path.Combine(Repository.Root, RulesFolder))));
+            Violations.AssertNone(BrokenLinks(Read($"{RulesFolder}/{rule}"), Path.Combine(Repository.Root, RulesFolder))));
     }
 
     [Fact(DisplayName = "FOUND-14 a link to a missing file is named")]
@@ -41,7 +41,7 @@ public sealed partial class GuidanceTests
     {
         var projects = Repository.Projects("src").Concat(Repository.Projects("tests")).Select(path => Path.GetFileNameWithoutExtension(path));
 
-        Assert.Empty(UndocumentedProjects(projects, Read($"{RulesFolder}/folder-structure.md")));
+        Violations.AssertNone(UndocumentedProjects(projects, Read($"{RulesFolder}/folder-structure.md")));
     }
 
     [Fact(DisplayName = "FOUND-15 a project missing from folder-structure.md is named")]
