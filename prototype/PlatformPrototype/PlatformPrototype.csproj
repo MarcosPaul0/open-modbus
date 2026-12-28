@@ -11,6 +11,9 @@
     <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="prototype.ico" LogicalName="prototype.ico" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="PlatformPrototype.Tests" />
   </ItemGroup>
 </Project>

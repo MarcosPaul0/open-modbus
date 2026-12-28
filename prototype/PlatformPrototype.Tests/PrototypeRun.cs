@@ -19,14 +19,19 @@ public sealed class PrototypeRun : IAsyncLifetime
 
     internal static TimeProvider Clock { get; } = new FixedClock();
     internal FakePortal Portal { get; private set; } = null!;
+    internal FakeTray Tray { get; private set; } = null!;
+    internal string BusAddress => _bus.Address;
     internal App App { get; private set; } = null!;
     internal MainWindow Window { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
     {
         _bus = new IsolatedBus();
+        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", _bus.Address);
         Portal = new FakePortal(_bus.Address);
         await Portal.StartAsync();
+        Tray = new FakeTray(_bus.Address);
+        await Tray.StartAsync();
 
         new Thread(() => Program.CreateAppBuilder(Texts.EnUs, Clock)
             .UseHeadless(new AvaloniaHeadlessPlatformOptions())
@@ -47,6 +52,7 @@ public sealed class PrototypeRun : IAsyncLifetime
                 await Task.Yield();
             }
         }).WaitAsync(_timeout);
+        await Until(Window.TrayStatus, () => App.Tray.IsAvailable);
     }
 
     public ValueTask DisposeAsync()

@@ -15,7 +15,6 @@ internal sealed class IsolatedBus : IDisposable
             RedirectStandardOutput = true,
         })!;
         Address = _daemon.StandardOutput.ReadLine() ?? throw new InvalidOperationException("dbus-daemon gave no address");
-        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", Address);
     }
 
     public string Address { get; }
