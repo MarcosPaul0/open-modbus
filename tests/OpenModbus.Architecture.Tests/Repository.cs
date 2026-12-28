@@ -11,6 +11,11 @@ internal static class Repository
     public static IReadOnlyList<string> Projects(string folder) =>
         [.. Directory.EnumerateFiles(Path.Combine(Root, folder), "*.csproj", SearchOption.AllDirectories).Order()];
 
+    /// <summary>Files below a folder, without build output.</summary>
+    public static IEnumerable<string> SourceFiles(string folder, string pattern) =>
+        Directory.EnumerateFiles(Path.Combine(Root, folder), pattern, SearchOption.AllDirectories)
+            .Where(path => !Path.GetRelativePath(Root, path).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
+
     /// <summary>Every project by file name, evaluated once and in parallel because each evaluation starts MSBuild.</summary>
     public static IReadOnlyDictionary<string, Project> Evaluated => _evaluated.Value;
 
