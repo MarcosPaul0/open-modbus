@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Sockets;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
@@ -12,12 +11,9 @@ public sealed class ConnectFailureTests : ModbusTestBase
     [Fact(DisplayName = "TCP-25 a port that nobody serves is a refused connection")]
     public async Task IsRefused()
     {
-        var free = new TcpListener(IPAddress.Loopback, 0);
-        free.Start();
-        var port = ((IPEndPoint)free.LocalEndpoint).Port;
-        free.Stop();
+        using var port = new RefusingPort();
 
-        Assert.Equal(Failed(ConnectionFailure.Refused), await ConnectAsync(SimulatedServer.Host, port));
+        Assert.Equal(Failed(ConnectionFailure.Refused), await ConnectAsync(SimulatedServer.Host, port.Number));
     }
 
     [Theory(DisplayName = "TCP-25 a name that does not exist or cannot exist is a host not found")]

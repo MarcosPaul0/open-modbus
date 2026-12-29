@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Screens.Connections;
@@ -18,15 +19,19 @@ namespace OpenModbus.Desktop.Screens.Tests;
 /// <summary>The real window over the real services and a simulated server, used through the mouse and the keyboard.</summary>
 internal sealed class ScreenRun : IDisposable
 {
-    private readonly ServiceProvider _services = CompositionRoot.Build(CompositionRoot.CreateServices());
+    private readonly ServiceProvider _services;
 
     /// <param name="systemLanguage">The language of the operating system. Tests must not depend on the real one.</param>
     public ScreenRun(string systemLanguage = "en-US")
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
+        _services = CompositionRoot.Build(CompositionRoot.CreateServices().AddSingleton<TimeProvider>(Time));
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
     }
+
+    /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
+    public FakeTimeProvider Time { get; } = new();
 
     public SimulatedServer Server { get; } = SimulatedServer.Start();
 
@@ -100,6 +105,16 @@ internal sealed class ScreenRun : IDisposable
     {
         Click("Read");
         await (ViewModel.ReadCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a read."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Clicks a button whose request stays unanswered until the timeout.</summary>
+    public async Task ClickAndTimeOutAsync(string button, int milliseconds)
+    {
+        Click(button);
+        await Server.WaitForRequestsAsync(1, TestContext.Current.CancellationToken);
+        Time.Advance(TimeSpan.FromMilliseconds(milliseconds));
+        await (button == "Test" ? ViewModel.TestCommand : ViewModel.ReadCommand).ExecutionTask!;
         Dispatcher.UIThread.RunJobs();
     }
 

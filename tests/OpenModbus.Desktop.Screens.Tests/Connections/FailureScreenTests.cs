@@ -57,7 +57,7 @@ public sealed class FailureScreenTests
         run.Type("Timeout", "100");
         run.Server.StaySilent();
 
-        await run.ReadAsync();
+        await run.ClickAndTimeOutAsync("Read", 100);
         run.Type("Timeout", "5000");
 
         AssertFailed(run, "The device did not answer within 100 ms");
@@ -82,8 +82,8 @@ public sealed class FailureScreenTests
         Assert.Equal(10, run.Rows.Count);
         Assert.Equal(3, run.Server.AcceptedConnections);
 
-        run.Click("Disconnect");
-        run.Server.Dispose();
+        using var port = new RefusingPort();
+        run.Type("Port", $"{port.Number}");
         await run.ReadAsync();
         AssertFailed(run, "The server refused the connection");
     }

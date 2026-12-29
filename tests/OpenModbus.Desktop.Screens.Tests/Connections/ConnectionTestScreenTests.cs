@@ -49,7 +49,7 @@ public sealed class ConnectionTestScreenTests
         run.Type("Timeout", "150");
         run.Server.StaySilent();
 
-        await run.TestAsync();
+        await run.ClickAndTimeOutAsync("Test", 150);
 
         AssertResult(run, "Connected, but Unit ID 12 did not answer within 150 ms");
     }

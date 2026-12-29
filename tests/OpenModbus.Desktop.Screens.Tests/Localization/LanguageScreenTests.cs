@@ -78,7 +78,7 @@ public sealed class LanguageScreenTests
         run.PointToServer();
         run.Type("Timeout", "100");
         run.Server.StaySilent();
-        await run.TestAsync();
+        await run.ClickAndTimeOutAsync("Test", 100);
         Assert.Equal(["Conectado, mas o Unit ID 1 não respondeu em 100 ms"], run.TextsOf("Message"));
         run.Type("Unit", "77");
 

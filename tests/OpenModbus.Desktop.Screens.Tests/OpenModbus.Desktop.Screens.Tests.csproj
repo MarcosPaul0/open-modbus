@@ -4,5 +4,6 @@
     <ProjectReference Include="../OpenModbus.Simulator/OpenModbus.Simulator.csproj" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 </Project>
