@@ -33,6 +33,8 @@ internal sealed class FakeConnector : IModbusConnector
 
 internal sealed class FakeConnection(FakeConnector connector, TcpEndpoint endpoint) : IModbusConnection
 {
+    private readonly CancellationTokenSource _closing = new();
+
     public TcpEndpoint Endpoint { get; } = endpoint;
 
     public List<(UnitId Unit, ReadRange Range)> Reads { get; } = [];
@@ -41,11 +43,25 @@ internal sealed class FakeConnection(FakeConnector connector, TcpEndpoint endpoi
 
     public bool IsClosed { get; private set; }
 
-    public Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
+    /// <summary>Ends like a real one when it is cancelled, or closed, before the answer.</summary>
+    public async Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
         Reads.Add((unit, range));
-        return connector.Answer(range);
+        var answer = connector.Answer(range);
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
+        try
+        {
+            return await answer.WaitAsync(ended.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return new ReadOutcome.Failed(cancellationToken.IsCancellationRequested ? ConnectionFailure.Cancelled : ConnectionFailure.Other);
+        }
     }
 
-    public void Dispose() => IsClosed = true;
+    public void Dispose()
+    {
+        IsClosed = true;
+        _closing.Cancel();
+    }
 }

@@ -11,4 +11,6 @@ public enum InputError
     TimeoutOutOfRange,
     AddressOutOfRange,
     QuantityOutOfRange,
+    DescriptionTooLong,
+    NameInUse,
 }

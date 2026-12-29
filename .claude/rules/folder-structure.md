@@ -12,14 +12,15 @@ docs/                             product requirements
 src/
   OpenModbus.Domain/              business rules, no dependencies
     Connections/                  connection profiles and transport settings
-    Variables/                    area, address; planned: data type, byte order, scale, quality
+    Variables/                    variable, address, interpretation of its registers, value, quality
     Reading/                      range of a request; planned: read plan, grouping, estimated load
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
     Configuration/                profiles and preferences in memory as they are stored, and the ports to store them
-    Connections/                  session with a device and its ports
-    Variables/ Reading/ Alerts/   planned: same contexts as Domain
+    Connections/                  session with a device and its ports, one request at a time
+    Reading/                      observation: reads the variables in the background
+    Alerts/                       planned: same context as in Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       FluentModbus client for TCP; planned: RTU
@@ -31,6 +32,7 @@ src/
     App.axaml                     theme and main window creation
     Composition/                  composition root, the only user of Infrastructure
     Shell/                        main window: which screen it shows, questions and the file picker
+      OpenConnection/             frame of the open connection, around its screens
     Interaction/                  what several screens use to talk to the user: fields, messages and questions
     Localization/                 every text, in pt-BR and en-US
     Components/
@@ -39,7 +41,7 @@ src/
         Fonts/                    fonts shipped with the app, with their license
       Shared/                     planned: domain parts used by two or more screens
     Screens/
-      <Screen>/                   Connections, Reading, Settings; planned: Variables, Alerts
+      <Screen>/                   Connections, Variables, Reading, Settings; planned: Alerts
         <Screen>View.axaml
         <Screen>ViewModel.cs
         Components/               parts of this screen only

@@ -67,6 +67,22 @@ internal sealed class EnglishTexts : Texts
     public override string NameInUse => "Another connection has this name";
     public override string NameLength(int max) => $"From 1 to {max} characters";
 
+    public override string Variables => "Variables";
+    public override string NewVariable => "New variable";
+    public override string EditVariable => "Edit variable";
+    public override string OptionalDescription => "Description (optional)";
+    public override string ObserveAfterSaving => "Observe this variable";
+    public override string VariableSaved => "Variable saved";
+    public override string NoVariableTitle => "Nothing is being observed yet";
+    public override string NoVariableText => "A variable gives a name to an address of the device and shows its value here, updated every second.";
+    public override string PickFromReading => "Look for addresses in a one-off reading";
+    public override string WaitingForValue => "Waiting for the first value…";
+    public override string OutOfDate => "Out of date";
+    public override string NotObserved => "Not observed";
+    public override string VariableNameInUse => "Another variable of this connection already has this name";
+    public override string TextLength(int max) => $"Up to {max} characters";
+    public override string UInt16 => "uint16";
+
     public override string Reading => "One-off reading";
     public override string Area => "Data type";
     public override string Coils => "Coils (FC01)";

@@ -101,7 +101,7 @@ public sealed class ApplicationRun
         editor.Form.Timeout.Text = "60000";
         await editor.SaveCommand.ExecuteAsync(null);
         await connections.ConnectCommand.ExecuteAsync(connections.Connections[0].Connection);
-        var reading = shown.Reading;
+        var reading = shown.OpenConnection.Reading;
         reading.ReadCommand.Execute(null);
         await server.WaitForRequestsAsync(1, CancellationToken.None);
         WasReading = reading.IsRunning;

@@ -6,21 +6,9 @@
              x:Class="OpenModbus.Desktop.Screens.Reading.ReadingView"
              x:ClassModifier="internal"
              x:DataType="screen:ReadingViewModel">
-  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16">
-    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-      <ui:Button Name="Back" Variant="Outline" Content="{Binding Texts.BackToConnections}" Command="{Binding BackCommand}" VerticalAlignment="Center" />
-      <StackPanel Grid.Column="1">
-        <TextBlock Name="ConnectionName" Classes="title" Text="{Binding Name}" />
-        <TextBlock Name="Server" Classes="caption" Text="{Binding Server}" TextTrimming="CharacterEllipsis" />
-      </StackPanel>
-      <ui:Badge Grid.Column="2"
-                Name="ConnectionState"
-                Text="{Binding ConnectionState}"
-                IsHighlighted="{Binding IsConnected}"
-                VerticalAlignment="Center" />
-    </Grid>
-    <parts:ReadForm Grid.Row="1" />
-    <Panel Grid.Row="2" MinHeight="36">
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+    <parts:ReadForm />
+    <Panel Grid.Row="1" MinHeight="36">
       <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
       <TextBlock Name="Message" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
       <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsRunning}">
@@ -29,6 +17,6 @@
         <ui:Button Name="Cancel" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
       </StackPanel>
     </Panel>
-    <parts:ReadResults Grid.Row="3" />
+    <parts:ReadResults Grid.Row="2" />
   </Grid>
 </UserControl>

@@ -1,4 +1,5 @@
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Application.Configuration;
 
@@ -40,7 +41,26 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
                 return new SaveOutcome.NameInUse();
             }
 
-            return await PutAsync(new(id ?? ProfileId.New(), name, settings)).ConfigureAwait(false);
+            var stored = Profiles.FirstOrDefault(profile => profile.Id == id);
+            return await PutAsync(stored is null ? new(id ?? ProfileId.New(), name, settings) : stored with { Name = name, Settings = settings }).ConfigureAwait(false);
+        });
+
+    /// <summary>Adds a variable to a profile, or replaces the one with the same ID.</summary>
+    public Task<SaveVariableOutcome> SaveVariableAsync(ProfileId owner, Variable variable) =>
+        RunAloneAsync<SaveVariableOutcome>(async () =>
+        {
+            if (Profiles.Single(profile => profile.Id == owner).With(variable).Value is not { } changed)
+            {
+                return new SaveVariableOutcome.NameInUse();
+            }
+
+            if (await WriteAsync(new() { PutVariables = [new(owner, variable)] }).ConfigureAwait(false) is { } failure)
+            {
+                return failure == StorageFailure.NameInUse ? new SaveVariableOutcome.NameInUse() : new SaveVariableOutcome.Failed(failure);
+            }
+
+            Replace(changed);
+            return new SaveVariableOutcome.Saved(changed);
         });
 
     /// <param name="marker">What tells the copy from the original, in the language of the user.</param>
@@ -110,9 +130,11 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
             return failure == StorageFailure.NameInUse ? new SaveOutcome.NameInUse() : new SaveOutcome.Failed(failure);
         }
 
-        Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
+        Replace(profile);
         return new SaveOutcome.Saved(profile);
     }
+
+    private void Replace(ConnectionProfile profile) => Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
 
     private HashSet<string> TakenKeys() => [.. Profiles.Select(profile => profile.Name.Key)];
 

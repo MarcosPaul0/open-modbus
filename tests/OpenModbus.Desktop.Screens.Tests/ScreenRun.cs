@@ -7,9 +7,9 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Interaction;
@@ -17,6 +17,8 @@ using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Connections.Components;
 using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Screens.Settings;
+using OpenModbus.Desktop.Screens.Variables;
+using OpenModbus.Desktop.Screens.Variables.Components;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
@@ -29,6 +31,7 @@ internal sealed class ScreenRun : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly TemporaryFolder? _ownFolder;
+    private readonly SemaphoreSlim _observed = new(0);
 
     /// <param name="systemLanguage">The language of the operating system. Tests must not depend on the real one.</param>
     /// <param name="folder">The configuration to open. Without one, the application opens for the first time.</param>
@@ -43,6 +46,8 @@ internal sealed class ScreenRun : IDisposable
         services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
         _services = CompositionRoot.Build(services);
         _services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        _services.GetRequiredService<VariableObserver>().Changed += (_, _) => _observed.Release();
+        _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
     }
@@ -54,7 +59,7 @@ internal sealed class ScreenRun : IDisposable
     public FakeFilePicker Files { get; } = new();
 
     /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
-    public FakeTimeProvider Time { get; } = new();
+    public ObservedTime Time { get; } = new();
 
     public SimulatedServer Server { get; } = SimulatedServer.Start();
 
@@ -63,6 +68,10 @@ internal sealed class ScreenRun : IDisposable
     public ConnectionsViewModel ViewModel => _services.GetRequiredService<ConnectionsViewModel>();
 
     public ReadingViewModel Reading => _services.GetRequiredService<ReadingViewModel>();
+
+    public OpenConnectionViewModel OpenConnection => _services.GetRequiredService<OpenConnectionViewModel>();
+
+    public VariablesViewModel Variables => _services.GetRequiredService<VariablesViewModel>();
 
     public SettingsViewModel Settings => _services.GetRequiredService<SettingsViewModel>();
 
@@ -149,7 +158,12 @@ internal sealed class ScreenRun : IDisposable
         Type("Timeout", timeout);
         await SaveAsync();
         await ConnectStoredAsync(name);
+        ShowReading();
     }
+
+    public void ShowReading() => Pick("ShowReading");
+
+    public void ShowVariables() => Pick("ShowVariables");
 
     /// <summary>Clicks the button that connects and waits for the result.</summary>
     public async Task ConnectStoredAsync(string name = "Boiler")
@@ -167,6 +181,8 @@ internal sealed class ScreenRun : IDisposable
     }
 
     /// <summary>What the window shows now.</summary>
+    public bool ShowsVariables => Window.GetVisualDescendants().OfType<VariablesView>().Any();
+
     public bool ShowsReadings => Window.GetVisualDescendants().OfType<ReadingView>().Any();
 
     public void OpenSettings()
@@ -299,7 +315,52 @@ internal sealed class ScreenRun : IDisposable
     {
         Click(answer);
         await SettleAsync();
-        await (Reading.BackCommand.ExecutionTask ?? Task.CompletedTask);
+        await (OpenConnection.BackCommand.ExecutionTask ?? Task.CompletedTask);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Waits until the observation makes the screen show something.</summary>
+    public async Task UntilAsync(Func<bool> isShown)
+    {
+        for (Dispatcher.UIThread.RunJobs(); !isShown(); Dispatcher.UIThread.RunJobs())
+        {
+            Assert.True(await _observed.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "The screen never showed it.");
+        }
+    }
+
+    /// <summary>Waits until the row of a variable shows that value.</summary>
+    public Task UntilValueAsync(string variable, string value) => UntilAsync(() => ValueOf(variable) == value);
+
+    /// <summary>The value that the row of a variable shows, or null.</summary>
+    public string? ValueOf(string variable) => TextOf(variable, "VariableValue");
+
+    /// <summary>What the row of a variable says about its value, or null.</summary>
+    public string? StateOf(string variable) => TextOf(variable, "VariableState");
+
+    /// <summary>A text in the row of a variable, or null when it is not shown.</summary>
+    public string? TextOf(string variable, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        var text = Window.GetVisualDescendants().OfType<TextBlock>().Single(shown => shown.Name == name && (shown.DataContext as VariableRow)?.Name == variable);
+        return text.IsEffectivelyVisible ? text.Text : null;
+    }
+
+    public bool IsEditingVariable => Window.GetVisualDescendants().OfType<VariableEditor>().Any();
+
+    /// <summary>Opens the modal of a new variable, and types its name and its address.</summary>
+    public void OpenNewVariable(string name, string address)
+    {
+        Pick("NewVariable");
+        Type("VariableEditName", name);
+        Type("VariableEditAddress", address);
+    }
+
+    /// <summary>Clicks Save in the modal of a variable and waits for what follows it.</summary>
+    public async Task SaveVariableAsync()
+    {
+        var editor = Variables.Editor ?? throw new InvalidOperationException("The modal is not open.");
+        Click("SaveVariable");
+        await (editor.SaveCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a save."));
         Dispatcher.UIThread.RunJobs();
     }
 

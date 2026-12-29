@@ -1,6 +1,7 @@
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Localization;
 
@@ -78,6 +79,37 @@ internal abstract class Texts
     public abstract string InvalidProfile(int position, string? name);
     public abstract string NameInUse { get; }
     public abstract string NameLength(int max);
+
+    public abstract string Variables { get; }
+    public abstract string NewVariable { get; }
+    public abstract string EditVariable { get; }
+    public abstract string OptionalDescription { get; }
+    public abstract string ObserveAfterSaving { get; }
+    public abstract string VariableSaved { get; }
+    public abstract string NoVariableTitle { get; }
+    public abstract string NoVariableText { get; }
+    public abstract string PickFromReading { get; }
+    public abstract string WaitingForValue { get; }
+    public abstract string OutOfDate { get; }
+    public abstract string NotObserved { get; }
+    public abstract string VariableNameInUse { get; }
+    public abstract string TextLength(int max);
+    public abstract string UInt16 { get; }
+
+    public string Interpretation(Interpretation interpretation) => interpretation switch
+    {
+        Domain.Variables.Interpretation.Number => UInt16,
+        _ => throw new ArgumentOutOfRangeException(nameof(interpretation)),
+    };
+
+    public string AreaName(ModbusArea area) => area switch
+    {
+        ModbusArea.Coils => Coils,
+        ModbusArea.DiscreteInputs => DiscreteInputs,
+        ModbusArea.HoldingRegisters => HoldingRegisters,
+        ModbusArea.InputRegisters => InputRegisters,
+        _ => throw new ArgumentOutOfRangeException(nameof(area)),
+    };
 
     public abstract string Reading { get; }
     public abstract string Area { get; }

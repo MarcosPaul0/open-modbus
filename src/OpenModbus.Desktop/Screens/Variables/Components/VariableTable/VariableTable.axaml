@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Variables"
+             x:Class="OpenModbus.Desktop.Screens.Variables.Components.VariableTable"
+             x:ClassModifier="internal"
+             x:DataType="screen:VariablesViewModel">
+  <ui:Card Padding="0">
+    <Grid RowDefinitions="Auto,*">
+      <Border Classes="row" Padding="16,12,16,8">
+        <Grid ColumnDefinitions="*,176,240" ColumnSpacing="16">
+          <TextBlock Classes="columnHeader" Text="{Binding Texts.ConnectionName}" />
+          <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.Address}" />
+          <TextBlock Grid.Column="2" Classes="columnHeader" Margin="0" HorizontalAlignment="Right" Text="{Binding Texts.Value}" />
+        </Grid>
+      </Border>
+      <ScrollViewer Grid.Row="1" Name="VariablesScroll">
+        <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="screen:VariableRow">
+              <Border Classes="row" Padding="16,8">
+                <Grid ColumnDefinitions="*,176,240" ColumnSpacing="16">
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Name="VariableName" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Name="VariableDescription"
+                               Classes="caption"
+                               Text="{Binding Description}"
+                               IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Description}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding SentAddress}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Name="VariableAddress" Classes="value" Text="{Binding Address}" />
+                      <TextBlock Name="VariableInterpretation" Classes="caption" VerticalAlignment="Center" Text="{Binding Interpretation}" />
+                    </StackPanel>
+                    <TextBlock Name="VariableArea" Classes="caption" Text="{Binding Area}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Name="VariableValue"
+                               Classes="value reading"
+                               HorizontalAlignment="Right"
+                               Text="{Binding Value}"
+                               IsVisible="{Binding Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Value}" />
+                    <TextBlock Name="VariableState"
+                               Classes="caption"
+                               Classes.error="{Binding IsRefused}"
+                               HorizontalAlignment="Right"
+                               TextAlignment="Right"
+                               TextWrapping="Wrap"
+                               Text="{Binding State}"
+                               IsVisible="{Binding State, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </ui:Card>
+</UserControl>

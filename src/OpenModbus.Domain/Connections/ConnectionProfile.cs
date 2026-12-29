@@ -1,7 +1,28 @@
+using OpenModbus.Domain.Variables;
+
 namespace OpenModbus.Domain.Connections;
 
 /// <summary>
-/// The settings of a server under a name. A change makes a new one with the same ID,
-/// so a change that could not be stored leaves the old one as it was.
+/// The settings of a server under a name, with the variables that the user defined in it. A change makes
+/// a new one with the same ID, so a change that could not be stored leaves the old one as it was.
 /// </summary>
-public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettings Settings);
+public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettings Settings)
+{
+    /// <summary>By name. No two of them have the same one.</summary>
+    public IReadOnlyList<Variable> Variables { get; init => field = [.. value.OrderBy(variable => variable.Name.Key, StringComparer.Ordinal)]; } = [];
+
+    /// <summary>The profile with a new variable, or with another version of one that it has.</summary>
+    public Result<ConnectionProfile> With(Variable variable)
+    {
+        var others = Variables.Where(other => other.Id != variable.Id).ToList();
+        return others.Exists(other => other.Name.Key == variable.Name.Key)
+            ? InputError.NameInUse
+            : this with { Variables = [.. others, variable] };
+    }
+
+    // A list is equal only to itself, and two profiles are the same when their variables are.
+    public bool Equals(ConnectionProfile? other) =>
+        other is not null && Id == other.Id && Name == other.Name && Settings == other.Settings && Variables.SequenceEqual(other.Variables);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Name, Settings, Variables.Count);
+}

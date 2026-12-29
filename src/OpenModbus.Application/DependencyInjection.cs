@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Reading;
 
 namespace OpenModbus.Application;
 
@@ -10,5 +11,6 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services) =>
         services
             .AddSingleton<DeviceSession>()
+            .AddSingleton<VariableObserver>()
             .AddSingleton<Workspace>();
 }

@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Infrastructure.Persistence;
 
@@ -13,14 +14,17 @@ namespace OpenModbus.Infrastructure.Persistence;
 internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeProvider time) : IConfigurationStore
 {
     public const string FileName = "openmodbus.db";
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
+
+    /// <summary>The version before variables existed.</summary>
+    private const int FirstVersion = 1;
 
     private const string Tcp = "tcp";
     private const string Portuguese = "pt-BR";
     private const string English = "en-US";
 
     // The first databases of this version also have preference.selected_profile, which nothing uses now.
-    private const string CreateTables = """
+    private const string CreateFirstTables = """
         CREATE TABLE profile (
           id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
           type TEXT NOT NULL, host TEXT NOT NULL, port INTEGER NOT NULL,
@@ -28,6 +32,20 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         CREATE TABLE preference (
           id INTEGER PRIMARY KEY CHECK (id = 1),
           language TEXT) STRICT;
+        """;
+
+    // A column that does not apply to the interpretation is null. The address is the one sent.
+    private const string CreateVariables = """
+        CREATE TABLE variable (
+          id TEXT PRIMARY KEY,
+          profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE,
+          name TEXT NOT NULL, name_key TEXT NOT NULL, description TEXT NOT NULL,
+          area TEXT NOT NULL, address INTEGER NOT NULL, address_base INTEGER NOT NULL,
+          interpretation TEXT NOT NULL,
+          register_order TEXT, bit INTEGER, registers INTEGER, swaps_bytes INTEGER,
+          scale TEXT, value_offset TEXT, decimals INTEGER, unit TEXT,
+          is_observed INTEGER NOT NULL,
+          UNIQUE (profile_id, name_key)) STRICT;
         """;
 
     private readonly string _path = Path.Combine(folder.Path, FileName);
@@ -74,15 +92,16 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
     private LoadOutcome LoadExisting()
     {
         using var connection = Open(SqliteOpenMode.ReadWrite);
-        switch (Version(connection))
+        var version = Version(connection);
+        switch (version)
         {
             case > FormatVersion:
                 return new LoadOutcome.Blocked(StorageFailure.NewerVersion);
-            case FormatVersion:
+            case FormatVersion or FirstVersion:
                 break;
             case 0 when HasNoTable(connection):
                 return new LoadOutcome.Empty();
-            case var version:
+            default:
                 throw new FormatException($"Unknown format version: {version}");
         }
 
@@ -94,7 +113,55 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             }
         }
 
-        return Read(connection);
+        // Read before the upgrade, so that a damaged configuration is put aside and never upgraded.
+        var loaded = Read(connection, hasVariables: version == FormatVersion);
+        return version == FirstVersion && Upgrade(connection) is { } failure ? new LoadOutcome.Blocked(failure) : loaded;
+    }
+
+    /// <summary>Adds what the first version did not have. A complete copy of it stays in the folder.</summary>
+    /// <returns>Why nothing was changed, or null when everything was.</returns>
+    private StorageFailure? Upgrade(SqliteConnection connection)
+    {
+        var copy = FreeCopyPath("openmodbus.version1", [""]);
+        var unfinished = $"{copy}.tmp";
+        try
+        {
+            using (var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = unfinished, Pooling = false }.ToString()))
+            {
+                target.Open();
+                connection.BackupDatabase(target);
+            }
+
+            File.Move(unfinished, copy);
+            using var transaction = connection.BeginTransaction(deferred: false);
+
+            // Another window may have upgraded it while this one made the copy.
+            if (Version(connection) == FirstVersion)
+            {
+                Execute(connection, CreateVariables + $"PRAGMA user_version = {FormatVersion};");
+            }
+
+            transaction.Commit();
+            return null;
+        }
+        catch (Exception error) when (StorageFailures.IsExpected(error))
+        {
+            Discard(unfinished);
+            Discard(copy);
+            return StorageFailures.Of(error);
+        }
+    }
+
+    private static void Discard(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception error) when (StorageFailures.IsExpected(error))
+        {
+            // The first failure is the one to report, and a copy too many does no harm.
+        }
     }
 
     /// <summary>
@@ -104,7 +171,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
     private LoadOutcome PutAside()
     {
         string[] suffixes = ["-journal", "-wal", ""];
-        var copy = FreeCopyPath(suffixes);
+        var copy = FreeCopyPath("openmodbus.damaged", suffixes);
         List<string> moved = [];
         try
         {
@@ -128,14 +195,14 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         }
     }
 
-    private string FreeCopyPath(string[] suffixes)
+    private string FreeCopyPath(string name, string[] suffixes)
     {
         var stamp = time.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var number = 1;
         string path;
         do
         {
-            path = Path.Combine(folder.Path, $"openmodbus.damaged-{stamp}{(number == 1 ? "" : $"-{number}")}.db");
+            path = Path.Combine(folder.Path, $"{name}-{stamp}{(number == 1 ? "" : $"-{number}")}.db");
             number++;
         }
         while (suffixes.Any(suffix => File.Exists(path + suffix)));
@@ -143,15 +210,17 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         return path;
     }
 
-    private static LoadOutcome.Loaded Read(SqliteConnection connection)
+    private static LoadOutcome.Loaded Read(SqliteConnection connection, bool hasVariables)
     {
+        var variables = hasVariables ? ReadVariables(connection) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
         List<ConnectionProfile> profiles = [];
         using (var command = Command(connection, "SELECT id, name, type, host, port, unit_id, timeout_ms FROM profile"))
         using (var row = command.ExecuteReader())
         {
             while (row.Read())
             {
-                profiles.Add(new(new(Guid.Parse(row.GetString(0))), Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)));
+                var id = new ProfileId(Guid.Parse(row.GetString(0)));
+                profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)) { Variables = [.. variables[id]] });
             }
         }
 
@@ -159,6 +228,45 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         using var preference = preferences.ExecuteReader();
         return new(profiles, preference.Read() && !preference.IsDBNull(0) ? ReadLanguage(preference.GetString(0)) : null);
     }
+
+    private static ILookup<ProfileId, Variable> ReadVariables(SqliteConnection connection)
+    {
+        List<OwnedVariable> variables = [];
+        using var command = Command(connection, """
+            SELECT id, profile_id, name, description, area, address, address_base, interpretation,
+              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed
+            FROM variable
+            """);
+        using var row = command.ExecuteReader();
+        while (row.Read())
+        {
+            var stored = new StoredVariable(
+                Name: row.GetString(2),
+                Description: row.GetString(3),
+                Area: row.GetString(4),
+                Address: row.GetInt32(5),
+                AddressBase: row.GetInt32(6),
+                Interpretation: row.GetString(7),
+                Order: Text(row, 8),
+                Bit: Whole(row, 9),
+                Registers: Whole(row, 10),
+                SwapsBytes: Whole(row, 11) is { } swaps ? swaps != 0 : null,
+                Scale: Text(row, 12),
+                Offset: Text(row, 13),
+                Decimals: Whole(row, 14),
+                Unit: Text(row, 15),
+                IsObserved: row.GetInt32(16) != 0);
+            variables.Add(new(
+                new(Guid.Parse(row.GetString(1))),
+                stored.ToVariable(new(Guid.Parse(row.GetString(0)))) ?? throw new FormatException($"Invalid stored variable: {stored.Name}")));
+        }
+
+        return variables.ToLookup(owned => owned.Owner, owned => owned.Variable);
+    }
+
+    private static string? Text(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetString(column);
+
+    private static int? Whole(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetInt32(column);
 
     private static Language ReadLanguage(string stored) => stored switch
     {
@@ -219,7 +327,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             case > FormatVersion:
                 return StorageFailure.NewerVersion;
             case 0 when HasNoTable(connection):
-                Execute(connection, CreateTables + $"PRAGMA user_version = {FormatVersion};");
+                Execute(connection, CreateFirstTables + CreateVariables + $"PRAGMA user_version = {FormatVersion};");
                 break;
             default:
                 return StorageFailure.Damaged;
@@ -233,6 +341,11 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         foreach (var profile in change.Put)
         {
             Put(connection, profile);
+        }
+
+        foreach (var (owner, variable) in change.PutVariables)
+        {
+            Put(connection, owner, variable);
         }
 
         if (change.Language is not null)
@@ -265,6 +378,43 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         ("$port", profile.Settings.Endpoint.Port.Value),
         ("$unit", profile.Settings.Unit.Value),
         ("$timeout", profile.Settings.Timeout.Value));
+
+    private static void Put(SqliteConnection connection, ProfileId owner, Variable variable)
+    {
+        var stored = StoredVariable.Of(variable);
+        Execute(
+            connection,
+            """
+            INSERT INTO variable (id, profile_id, name, name_key, description, area, address, address_base, interpretation,
+              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed)
+            VALUES ($id, $owner, $name, $key, $description, $area, $address, $base, $interpretation,
+              $order, $bit, $registers, $swaps, $scale, $offset, $decimals, $unit, $observed)
+            ON CONFLICT (id) DO UPDATE SET
+              name = excluded.name, name_key = excluded.name_key, description = excluded.description, area = excluded.area,
+              address = excluded.address, address_base = excluded.address_base, interpretation = excluded.interpretation,
+              register_order = excluded.register_order, bit = excluded.bit, registers = excluded.registers,
+              swaps_bytes = excluded.swaps_bytes, scale = excluded.scale, value_offset = excluded.value_offset,
+              decimals = excluded.decimals, unit = excluded.unit, is_observed = excluded.is_observed
+            """,
+            ("$id", variable.Id.Value.ToString("D", CultureInfo.InvariantCulture)),
+            ("$owner", Text(owner)),
+            ("$name", stored.Name),
+            ("$key", variable.Name.Key),
+            ("$description", stored.Description),
+            ("$area", stored.Area),
+            ("$address", stored.Address),
+            ("$base", stored.AddressBase),
+            ("$interpretation", stored.Interpretation),
+            ("$order", stored.Order),
+            ("$bit", stored.Bit),
+            ("$registers", stored.Registers),
+            ("$swaps", stored.SwapsBytes),
+            ("$scale", stored.Scale),
+            ("$offset", stored.Offset),
+            ("$decimals", stored.Decimals),
+            ("$unit", stored.Unit),
+            ("$observed", stored.IsObserved));
+    }
 
     private static string? Text(ProfileId? id) => id?.Value.ToString("D", CultureInfo.InvariantCulture);
 

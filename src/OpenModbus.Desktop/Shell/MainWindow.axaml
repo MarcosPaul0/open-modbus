@@ -3,7 +3,6 @@
         xmlns:shell="using:OpenModbus.Desktop.Shell"
         xmlns:interaction="using:OpenModbus.Desktop.Interaction"
         xmlns:connections="using:OpenModbus.Desktop.Screens.Connections"
-        xmlns:reading="using:OpenModbus.Desktop.Screens.Reading"
         xmlns:settings="using:OpenModbus.Desktop.Screens.Settings"
         x:Class="OpenModbus.Desktop.Shell.MainWindow"
         x:ClassModifier="internal"
@@ -19,8 +18,8 @@
         <DataTemplate x:DataType="connections:ConnectionsViewModel">
           <connections:ConnectionsView />
         </DataTemplate>
-        <DataTemplate x:DataType="reading:ReadingViewModel">
-          <reading:ReadingView />
+        <DataTemplate x:DataType="shell:OpenConnectionViewModel">
+          <shell:OpenConnectionView />
         </DataTemplate>
         <DataTemplate x:DataType="settings:SettingsViewModel">
           <settings:SettingsView />

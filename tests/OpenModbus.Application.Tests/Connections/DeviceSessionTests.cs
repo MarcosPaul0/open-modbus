@@ -115,20 +115,75 @@ public sealed class DeviceSessionTests
         Assert.Equal([1, 1], _connector.Connections.Select(connection => connection.Reads.Count));
     }
 
-    [Fact(DisplayName = "TCP-12 a second read is refused while one is running, and nothing more reaches the server")]
+    [Fact(DisplayName = "TCP-12 VAR-42 a second read waits while one is running, and nothing more reaches the server")]
     public async Task RunsOneAtATime()
     {
         var answer = new TaskCompletionSource<ReadOutcome>();
         _connector.Answer = _ => answer.Task;
         var first = _session.ReadAsync(Settings(), Range(), Token);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _session.ReadAsync(Settings(), Range(), Token));
+        var second = _session.ReadAsync(Settings(), Range(5), Token);
+        Assert.False(second.IsCompleted);
         Assert.Throws<InvalidOperationException>(_session.Disconnect);
 
         Assert.Single(Assert.Single(_connector.Connections).Reads);
         answer.SetResult(new ReadOutcome.Values([1]));
         Assert.IsType<ReadOutcome.Values>(await first);
-        Assert.IsType<ReadOutcome.Values>(await _session.ReadAsync(Settings(), Range(), Token));
+        Assert.IsType<ReadOutcome.Values>(await second);
+        Assert.Equal([0, 5], _connector.Connections[0].Reads.Select(read => read.Range.Start.Value));
+    }
+
+    [Fact(DisplayName = "VAR-42 what the user asks for goes right after the pending request, before the observation")]
+    public async Task UserGoesFirst()
+    {
+        var answer = new TaskCompletionSource<ReadOutcome>();
+        _connector.Answer = _ => answer.Task;
+        await _session.ConnectAsync(Settings(), Token);
+        var pending = _session.ReadIfOpenAsync(Range(0), isUser: false, Token);
+        var observed = _session.ReadIfOpenAsync(Range(1), isUser: false, Token);
+        var tested = _session.ReadIfOpenAsync(Range(2), isUser: true, Token);
+        var read = _session.ReadAsync(Settings(), Range(3), Token);
+
+        answer.SetResult(new ReadOutcome.Values([1]));
+        await Task.WhenAll(new Task[] { pending, observed, tested, read });
+
+        Assert.Equal([0, 2, 3, 1], Assert.Single(_connector.Connections).Reads.Select(sent => sent.Range.Start.Value));
+    }
+
+    [Fact(DisplayName = "VAR-42 a cancelled test that was waiting sends nothing and leaves the connection open")]
+    public async Task CancelledTestGivesUpItsTurn()
+    {
+        var answer = new TaskCompletionSource<ReadOutcome>();
+        _connector.Answer = _ => answer.Task;
+        await _session.ConnectAsync(Settings(), Token);
+        var pending = _session.ReadIfOpenAsync(Range(), isUser: false, Token);
+        using var stop = new CancellationTokenSource();
+        var waiting = _session.ReadIfOpenAsync(Range(2), isUser: true, stop.Token);
+
+        await stop.CancelAsync();
+
+        Assert.Equal(new ReadOutcome.Failed(ConnectionFailure.Cancelled), await waiting);
+        answer.SetResult(new ReadOutcome.Values([1]));
+        Assert.IsType<ReadOutcome.Values>(await pending);
+        Assert.True(_session.IsConnected);
+        Assert.Single(_connector.Connections[0].Reads);
+    }
+
+    [Fact(DisplayName = "TCP-23 a one-off read cancelled while it waits closes the connection, and the request under it is not to blame")]
+    public async Task CancelledReadCloses()
+    {
+        _connector.Answer = _ => new TaskCompletionSource<ReadOutcome>().Task;
+        await _session.ConnectAsync(Settings(), Token);
+        var pending = _session.ReadIfOpenAsync(Range(), isUser: false, Token);
+        using var stop = new CancellationTokenSource();
+        var waiting = _session.ReadAsync(Settings(), Range(2), stop.Token);
+
+        await stop.CancelAsync();
+
+        Assert.Equal(new ReadOutcome.Failed(ConnectionFailure.Cancelled), await waiting);
+        Assert.Null(await pending);
+        Assert.False(_session.IsConnected);
+        Assert.Equal(ConnectionFailure.Cancelled, _session.Drop);
     }
 
     [Theory(DisplayName = "TCP-21 a timeout, a cancellation or a malformed response closes the connection")]

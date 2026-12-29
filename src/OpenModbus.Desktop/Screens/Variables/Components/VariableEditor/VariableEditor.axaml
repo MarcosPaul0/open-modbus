@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:localization="using:OpenModbus.Desktop.Localization"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Variables"
+             x:Class="OpenModbus.Desktop.Screens.Variables.Components.VariableEditor"
+             x:ClassModifier="internal"
+             x:DataType="screen:VariableEditorViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="localization:LocalizedOption">
+      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <ui:Dialog Title="{Binding Title}" HorizontalContentAlignment="Stretch">
+    <StackPanel Spacing="16">
+      <StackPanel Spacing="12" IsEnabled="{Binding CanType}">
+        <ui:Field Label="{Binding Texts.ConnectionName}" Error="{Binding Form.Name.Error}">
+          <TextBox Name="VariableEditName" Text="{Binding Form.Name.Text}" />
+        </ui:Field>
+        <ui:Field Label="{Binding Texts.OptionalDescription}" Error="{Binding Form.Description.Error}">
+          <TextBox Name="VariableEditDescription" Text="{Binding Form.Description.Text}" />
+        </ui:Field>
+        <ui:Field Label="{Binding Texts.Area}">
+          <ComboBox Name="VariableEditArea" HorizontalAlignment="Stretch" ItemsSource="{Binding Form.Areas}" SelectedItem="{Binding Form.SelectedArea}" />
+        </ui:Field>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <ui:Field Label="{Binding Texts.AddressBase}">
+            <ComboBox Name="VariableEditBase" HorizontalAlignment="Stretch" ItemsSource="{Binding Form.AddressBases}" SelectedItem="{Binding Form.SelectedBase}" />
+          </ui:Field>
+          <ui:Field Grid.Column="1" Label="{Binding Texts.Address}" Error="{Binding Form.Address.Error}" Hint="{Binding Form.SentAddress}">
+            <TextBox Name="VariableEditAddress" Text="{Binding Form.Address.Text}" />
+          </ui:Field>
+        </Grid>
+        <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+        <CheckBox Name="VariableEditObserved" DataContext="{Binding Form}" Content="{Binding Texts.ObserveAfterSaving}" IsChecked="{Binding IsObserved}" />
+      </StackPanel>
+      <TextBlock Name="VariableEditMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <ui:Button Name="CancelVariable" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+        <ui:Button Name="SaveVariable" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </ui:Dialog>
+</UserControl>
