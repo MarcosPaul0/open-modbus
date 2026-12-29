@@ -15,8 +15,10 @@
       <SolidColorBrush x:Key="OnPrimaryBrush" Color="#ffffff" />
       <SolidColorBrush x:Key="SuccessBrush" Color="#047a48" />
       <SolidColorBrush x:Key="ErrorBrush" Color="#cf202f" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#800a0b0d" />
 
-      <!-- The popup of a selector ignores styles for these, so the names of the theme point to ours. -->
+      <!-- The template of a selector ignores styles for these, so the names of the theme point to ours. -->
+      <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="BodyBrush" />
       <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="CanvasBrush" />
       <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="HairlineBrush" />
     </ResourceDictionary>
@@ -33,8 +35,10 @@
       <SolidColorBrush x:Key="OnPrimaryBrush" Color="#ffffff" />
       <SolidColorBrush x:Key="SuccessBrush" Color="#05b169" />
       <SolidColorBrush x:Key="ErrorBrush" Color="#f0616d" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#b30a0b0d" />
 
-      <!-- The popup of a selector ignores styles for these, so the names of the theme point to ours. -->
+      <!-- The template of a selector ignores styles for these, so the names of the theme point to ours. -->
+      <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="BodyBrush" />
       <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="CanvasBrush" />
       <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="HairlineBrush" />
     </ResourceDictionary>

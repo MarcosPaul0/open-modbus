@@ -10,6 +10,10 @@
   </Style>
 
   <!-- Text roles -->
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
   <Style Selector="TextBlock.caption">
     <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
     <Setter Property="FontSize" Value="12" />
@@ -42,6 +46,11 @@
   </Style>
   <Style Selector="TextBlock.message.success">
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+
+  <Style Selector="Border.row">
+    <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
 
   <!-- The button keeps the style key of the native one, so a selector must name that type. -->
@@ -98,6 +107,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource SurfaceStrongBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
   </Style>
+  <!-- The fill of the outline one, so that the color marks only the word. -->
+  <Style Selector="Button.destructive /template/ ContentPresenter#PART_ContentPresenter, Button.destructive:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.destructive:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.destructive:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+  </Style>
   <Style Selector="Button.accent:disabled, Button.outline:disabled">
     <Setter Property="Opacity" Value="0.5" />
   </Style>
@@ -150,6 +163,10 @@
   <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph, ComboBox:focus-visible /template/ PathIcon#DropDownGlyph, ComboBox:focus:pressed /template/ PathIcon#DropDownGlyph, ComboBox:disabled /template/ PathIcon#DropDownGlyph">
     <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
   </Style>
+  <!-- The template halves the opacity, and only a style with a state goes over what a template sets. -->
+  <Style Selector="ComboBox:not(:disabled) /template/ TextBlock#PlaceholderTextBlock">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
   <Style Selector="ComboBoxItem">
     <Setter Property="Padding" Value="8" />
     <Setter Property="CornerRadius" Value="8" />
@@ -170,6 +187,35 @@
   </Style>
   <Style Selector="TextBox:disabled, ComboBox:disabled">
     <Setter Property="Opacity" Value="0.5" />
+  </Style>
+
+  <!-- Menus -->
+  <Style Selector="MenuFlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter MenuItem">
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter MenuItem /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter MenuItem:selected /template/ Border#PART_LayoutRoot, MenuFlyoutPresenter MenuItem:pressed /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter, MenuFlyoutPresenter MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter MenuItem:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter Separator">
+    <Setter Property="Background" Value="{DynamicResource HairlineBrush}" />
   </Style>
 
   <!-- Rows of values -->
@@ -230,6 +276,31 @@
   </Style>
   <Style Selector="ui|Field:invalid TextBox /template/ Border#PART_BorderElement, ui|Field:invalid TextBox:pointerover /template/ Border#PART_BorderElement, ui|Field:invalid TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+  </Style>
+
+  <Style Selector="ui|Dialog">
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="{DynamicResource ScrimBrush}">
+          <Border Width="440"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Padding="24"
+                  Background="{DynamicResource CanvasBrush}"
+                  BorderBrush="{DynamicResource HairlineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="16">
+            <StackPanel Spacing="16">
+              <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap" IsVisible="{TemplateBinding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0,8,0,0" />
+            </StackPanel>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
   <Style Selector="ui|Badge">

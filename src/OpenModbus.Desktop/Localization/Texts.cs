@@ -1,12 +1,15 @@
+using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Desktop.Localization;
 
 /// <summary>Every text of the interface. A language that misses one does not compile.</summary>
 internal abstract class Texts
 {
-    public abstract string Connection { get; }
+    public abstract string Connections { get; }
     public abstract string Language { get; }
+    public abstract string Settings { get; }
     public abstract string Host { get; }
     public abstract string Port { get; }
     public abstract string UnitId { get; }
@@ -14,12 +17,67 @@ internal abstract class Texts
     public abstract string Connected { get; }
     public abstract string Disconnected { get; }
     public abstract string Disconnect { get; }
+    public abstract string Connect { get; }
+    public abstract string BackToConnections { get; }
+    public abstract string DisconnectTitle { get; }
+    public abstract string DisconnectWarning(string connection);
+    public abstract string NotConnected(string connection, string reason);
+
+    /// <summary>Host, port and Unit ID. The brackets tell an IPv6 address from its port.</summary>
+    public string Server(TcpSettings settings)
+    {
+        var host = settings.Endpoint.Host.Value;
+        return $"{(host.Contains(':') ? $"[{host}]" : host)}:{settings.Endpoint.Port.Value} · {UnitId} {settings.Unit.Value}";
+    }
     public abstract string Test { get; }
     public abstract string TestSucceeded { get; }
     public abstract string TestFailed(string cause);
     public abstract string TestNoAnswer(int unit, int milliseconds);
     public abstract string HostRequired { get; }
     public abstract string AcceptedRange(int min, int max);
+
+    public abstract string ConnectionName { get; }
+    public abstract string NewConnection { get; }
+    public abstract string NoConnectionSaved { get; }
+    public abstract string Save { get; }
+    public abstract string ConnectionSaved { get; }
+    public abstract string Discard { get; }
+    public abstract string DiscardTitle { get; }
+    public abstract string DiscardWarning { get; }
+    public abstract string KeepEditing { get; }
+    public abstract string EditConnection { get; }
+    public abstract string Edit { get; }
+    public abstract string StopTest { get; }
+    public abstract string MoreActions { get; }
+    public abstract string Duplicate { get; }
+    public abstract string Remove { get; }
+    public abstract string CopyMarker { get; }
+    public abstract string RemoveWarning { get; }
+    public abstract string RemoveTitle(string connection);
+    public abstract string ConfigurationNewer { get; }
+    public abstract string AccessDenied { get; }
+    public abstract string CannotOpenFile { get; }
+    public abstract string DiskFull { get; }
+    public abstract string FileInUse { get; }
+    public abstract string FileDamaged { get; }
+    public abstract string FileFailed { get; }
+    public abstract string NotSaved(string reason);
+    public abstract string ConfigurationDamaged(string copy);
+    public abstract string ConfigurationBlocked(string reason);
+    public abstract string Export { get; }
+    public abstract string ExportAll { get; }
+    public abstract string Import { get; }
+    public abstract string NoFilePicker { get; }
+    public abstract string NotAProfileFile { get; }
+    public abstract string ProfileFileNewer { get; }
+    public abstract string ProfileFileEmpty { get; }
+    public abstract string NotExported(string reason);
+    public abstract string NotImported(string reason);
+    public abstract string ProfilesExported(int count);
+    public abstract string ProfilesImported(int count);
+    public abstract string InvalidProfile(int position, string? name);
+    public abstract string NameInUse { get; }
+    public abstract string NameLength(int max);
 
     public abstract string Reading { get; }
     public abstract string Area { get; }
@@ -53,6 +111,28 @@ internal abstract class Texts
     public abstract string MalformedResponse { get; }
     public abstract string Cancelled { get; }
     public abstract string ConnectionFailed { get; }
+
+    /// <summary>Why a file of profiles was refused.</summary>
+    public string ProfileFile(ProfileFileOutcome refused) => refused switch
+    {
+        ProfileFileOutcome.CannotOpen(var failure) => StorageFailure(failure),
+        ProfileFileOutcome.NewerVersion => ProfileFileNewer,
+        ProfileFileOutcome.NoProfile => ProfileFileEmpty,
+        ProfileFileOutcome.InvalidProfile(var position, var name) => InvalidProfile(position, name),
+        _ => NotAProfileFile,
+    };
+
+    public string StorageFailure(StorageFailure failure) => failure switch
+    {
+        Application.Configuration.StorageFailure.NewerVersion => ConfigurationNewer,
+        Application.Configuration.StorageFailure.AccessDenied => AccessDenied,
+        Application.Configuration.StorageFailure.CannotOpen => CannotOpenFile,
+        Application.Configuration.StorageFailure.DiskFull => DiskFull,
+        Application.Configuration.StorageFailure.InUse => FileInUse,
+        Application.Configuration.StorageFailure.NameInUse => NameInUse,
+        Application.Configuration.StorageFailure.Damaged => FileDamaged,
+        _ => FileFailed,
+    };
 
     public string Failure(ConnectionFailure failure, int timeout) => failure switch
     {

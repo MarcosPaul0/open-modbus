@@ -1,23 +1,46 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application;
+using OpenModbus.Application.Configuration;
+using OpenModbus.Application.Connections;
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Screens.Reading;
+using OpenModbus.Desktop.Screens.Settings;
 using OpenModbus.Desktop.Shell;
+using OpenModbus.Domain.Connections;
 using OpenModbus.Infrastructure;
+using OpenModbus.Infrastructure.Persistence;
 
 namespace OpenModbus.Desktop.Composition;
 
 /// <summary>The only place in Desktop that may use Infrastructure.</summary>
 internal static class CompositionRoot
 {
-    public static IServiceCollection CreateServices() =>
+    /// <summary>Where the configuration of the user of this computer lives.</summary>
+    public static string UserConfigurationFolder => ConfigurationFolder.OfUser.Path;
+
+    /// <param name="configurationFolder">It has no default, so that no test reaches the configuration of the user by omission.</param>
+    public static IServiceCollection CreateServices(string configurationFolder) =>
         new ServiceCollection()
             .AddApplication()
-            .AddInfrastructure()
+            .AddInfrastructure(new ConfigurationFolder(configurationFolder))
             .AddSingleton(TimeProvider.System)
-            .AddSingleton(_ => new Localizer(Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
+            .AddSingleton(services => new Localizer(
+                services.GetRequiredService<Workspace>().Language ?? Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
+            .AddSingleton<IFilePicker, WindowFilePicker>()
+            .AddTransient<OperationMessage>()
+            .AddSingleton<Questions>()
+            .AddSingleton<Func<ConnectionProfile?, ConnectionEditorViewModel>>(services => connection => new(
+                connection,
+                services.GetRequiredService<Workspace>(),
+                services.GetRequiredService<DeviceSession>(),
+                services.GetRequiredService<Questions>(),
+                services.GetRequiredService<Localizer>()))
             .AddSingleton<ConnectionsViewModel>()
+            .AddSingleton<ReadingViewModel>()
+            .AddSingleton<SettingsViewModel>()
             .AddSingleton<MainWindowViewModel>();
 
     /// <summary>Fails here, before any window opens, when a registration is incomplete.</summary>

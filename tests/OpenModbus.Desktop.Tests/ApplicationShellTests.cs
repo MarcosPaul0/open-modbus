@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Simulator;
@@ -50,7 +51,10 @@ public sealed class ApplicationRun
     {
         using var server = SimulatedServer.Start();
         server.StaySilent();
-        var services = CompositionRoot.Build(CompositionRoot.CreateServices());
+        var folder = Directory.CreateTempSubdirectory("openmodbus-test-");
+        var services = CompositionRoot.Build(CompositionRoot.CreateServices(folder.FullName));
+        // Program does the same before the window opens.
+        services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
         RegisteredViewModel = services.GetRequiredService<MainWindowViewModel>();
 
         var thread = new Thread(() => ExitCode = Program.CreateAppBuilder(services)
@@ -65,6 +69,7 @@ public sealed class ApplicationRun
 
         // Program does the same when the lifetime returns.
         services.Dispose();
+        folder.Delete(recursive: true);
         ServerSawDeparture = server.WaitForDeparturesAsync(1, CancellationToken.None).Wait(_timeout);
     }
 
@@ -86,13 +91,20 @@ public sealed class ApplicationRun
         Title = window.Title;
         DataContext = window.DataContext;
 
-        var connections = ((MainWindowViewModel)DataContext!).Connections;
-        connections.Host.Text = SimulatedServer.Host;
-        connections.Port.Text = $"{server.Port}";
-        connections.Timeout.Text = "60000";
-        connections.ReadCommand.Execute(null);
+        var shown = (MainWindowViewModel)DataContext!;
+        var connections = shown.Connections;
+        connections.NewCommand.Execute(null);
+        var editor = connections.Editor!;
+        editor.Form.Name.Text = "Boiler";
+        editor.Form.Host.Text = SimulatedServer.Host;
+        editor.Form.Port.Text = $"{server.Port}";
+        editor.Form.Timeout.Text = "60000";
+        await editor.SaveCommand.ExecuteAsync(null);
+        await connections.ConnectCommand.ExecuteAsync(connections.Connections[0].Connection);
+        var reading = shown.Reading;
+        reading.ReadCommand.Execute(null);
         await server.WaitForRequestsAsync(1, CancellationToken.None);
-        WasReading = connections.IsRunning;
+        WasReading = reading.IsRunning;
         window.Close();
     }
 }

@@ -1,266 +1,333 @@
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Desktop.Components.Ui;
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
-using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
-using OpenModbus.Domain.Reading;
-using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Screens.Connections;
 
+/// <summary>The saved connections and what the user does with them.</summary>
 internal sealed partial class ConnectionsViewModel : ObservableObject
 {
+    private readonly Workspace _workspace;
     private readonly DeviceSession _session;
+    private readonly Func<ConnectionProfile?, ConnectionEditorViewModel> _createEditor;
+    private readonly IFilePicker _files;
+    private readonly Questions _questions;
     private readonly Localizer _localizer;
-    private Func<Texts, string>? _message;
+    private Task _action = Task.CompletedTask;
+    private IReadOnlyList<ConnectionProfile> _listed = [];
 
-    public ConnectionsViewModel(DeviceSession session, Localizer localizer)
+    public ConnectionsViewModel(
+        Workspace workspace,
+        DeviceSession session,
+        Func<ConnectionProfile?, ConnectionEditorViewModel> createEditor,
+        IFilePicker files,
+        Questions questions,
+        OperationMessage message,
+        Localizer localizer)
     {
-        (_session, _localizer) = (session, localizer);
-        Areas =
-        [
-            new(ModbusArea.Coils, localizer, texts => texts.Coils),
-            new(ModbusArea.DiscreteInputs, localizer, texts => texts.DiscreteInputs),
-            new(ModbusArea.HoldingRegisters, localizer, texts => texts.HoldingRegisters),
-            new(ModbusArea.InputRegisters, localizer, texts => texts.InputRegisters),
-        ];
-        SelectedArea = Areas[2];
-        AddressBases =
-        [
-            new(AddressBase.Zero, localizer, texts => texts.BaseZero),
-            new(AddressBase.One, localizer, texts => texts.BaseOne),
-        ];
-        SelectedBase = AddressBases[0];
-        Host = new(localizer, "");
-        Port = new(localizer, "502");
-        Unit = new(localizer, "1");
-        Timeout = new(localizer, "1000");
-        Address = new(localizer, "0");
-        Quantity = new(localizer, "10");
+        (_workspace, _session, _createEditor, _files, _questions, Message, _localizer) = (workspace, session, createEditor, files, questions, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
-            OnPropertyChanged(nameof(SentAddress));
-            OnPropertyChanged(nameof(ConnectionState));
-            OnPropertyChanged(nameof(Message));
+            OnPropertyChanged(nameof(StartupNotice));
+            List();
         };
-        Address.PropertyChanged += (_, change) =>
-        {
-            if (change.PropertyName == nameof(InputField.Text))
-            {
-                AcceptRange();
-            }
-        };
+        List();
     }
+
+    /// <summary>The session is connected to this connection.</summary>
+    public event EventHandler<ConnectionProfile>? Connected;
+
+    public event EventHandler? SettingsRequested;
 
     public Texts Texts => _localizer.Texts;
 
-    public IReadOnlyList<LocalizedOption<ModbusArea>> Areas { get; }
+    public OperationMessage Message { get; }
 
-    public IReadOnlyList<LocalizedOption<AddressBase>> AddressBases { get; }
-
-    public InputField Host { get; }
-
-    public InputField Port { get; }
-
-    public InputField Unit { get; }
-
-    public InputField Timeout { get; }
-
-    public InputField Address { get; }
-
-    public InputField Quantity { get; }
-
+    /// <summary>Every saved connection, by name.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConnectionState))]
-    [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
-    public partial bool IsConnected { get; private set; }
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial IReadOnlyList<ConnectionRow> Connections { get; private set; } = [];
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(TestCommand), nameof(CancelCommand), nameof(DisconnectCommand))]
-    public partial bool IsRunning { get; private set; }
+    public bool IsEmpty => Connections.Count == 0;
 
-    public string ConnectionState => IsConnected ? Texts.Connected : Texts.Disconnected;
-
-    [ObservableProperty]
-    public partial LocalizedOption<ModbusArea> SelectedArea { get; set; }
-
-    [ObservableProperty]
-    public partial LocalizedOption<AddressBase> SelectedBase { get; set; }
-
-    /// <summary>The address that goes to the device for what is typed now.</summary>
-    public string? SentAddress => EnteredAddress().Value is { } address ? Texts.WillSendAddress(address.Value) : null;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters))]
-    public partial IReadOnlyList<ReadRow> Rows { get; private set; } = [];
-
-    public bool ShowsBits => Rows is [BitReadRow, ..];
-
-    public bool ShowsRegisters => Rows is [RegisterReadRow, ..];
-
-    /// <summary>What happened to the last operation, in the language in use.</summary>
-    public string? Message => _message?.Invoke(Texts);
-
-    /// <summary>Whether <see cref="Message"/> tells that the operation worked, and not why it failed.</summary>
-    [ObservableProperty]
-    public partial bool IsSuccess { get; private set; }
-
-    [ObservableProperty]
-    public partial bool ShowsNothingRead { get; private set; } = true;
-
-    private bool IsIdle => !IsRunning;
-
-    private bool CanDisconnect => IsConnected && IsIdle;
-
-    [RelayCommand(CanExecute = nameof(IsIdle))]
-    private async Task ReadAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// What went wrong with the stored configuration when the application opened. It stays on screen,
+    /// because it says why nothing can be saved or where the old profiles are.
+    /// </summary>
+    public string? StartupNotice => _workspace.Startup switch
     {
-        // Both run, so that every wrong field is marked at once.
-        var (settings, range) = (CreateSettings(), CreateRange());
-        if (settings is null || range is null)
+        LoadOutcome.Replaced(var copy) => Texts.ConfigurationDamaged(copy),
+        LoadOutcome.Blocked(var failure) => Texts.ConfigurationBlocked(Texts.StorageFailure(failure)),
+        _ => null,
+    };
+
+    /// <summary>The open modal, or null.</summary>
+    [ObservableProperty]
+    public partial ConnectionEditorViewModel? Editor { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelConnectCommand))]
+    public partial bool IsConnecting { get; private set; }
+
+    /// <summary>Whether a write, a question or a file picker is open.</summary>
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
+    /// <summary>
+    /// Whether the modal covers the list. Its actions then do nothing, instead of being disabled, because
+    /// a disabled button could not take the focus back.
+    /// </summary>
+    private bool IsCovered => Editor is not null;
+
+    private bool CanAct => !IsBusy && !IsConnecting;
+
+    private bool CanChange => CanAct && _workspace.CanSave;
+
+    private bool CanExportAll => CanAct && !IsEmpty;
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private async Task ConnectAsync(ConnectionProfile connection, CancellationToken cancellationToken)
+    {
+        if (IsCovered)
         {
             return;
         }
 
-        var addressBase = SelectedBase.Value;
-        (ShowsNothingRead, Rows) = (false, []);
-        await RunAsync(async () =>
-        {
-            switch (await _session.ReadAsync(settings, range, cancellationToken))
-            {
-                case ReadOutcome.Values(var values):
-                    Rows = CreateRows(values, range, addressBase);
-                    break;
-                case ReadOutcome.DeviceException(var code):
-                    Show(texts => texts.DeviceException(code));
-                    break;
-                case ReadOutcome.Failed(var failure):
-                    Show(texts => texts.Failure(failure, settings.Timeout.Value));
-                    break;
-            }
-        });
-    }
-
-    [RelayCommand(CanExecute = nameof(IsIdle))]
-    private async Task TestAsync(CancellationToken cancellationToken)
-    {
-        if (CreateSettings() is not { } settings)
-        {
-            return;
-        }
-
-        var (unit, timeout) = (settings.Unit.Value, settings.Timeout.Value);
-        await RunAsync(async () =>
-        {
-            var outcome = await _session.TestAsync(settings, cancellationToken);
-            Show(outcome switch
-            {
-                TestOutcome.Succeeded => texts => texts.TestSucceeded,
-                TestOutcome.GatewayFailed(var code) => texts => texts.TestFailed(texts.DeviceException(code)),
-                TestOutcome.NoAnswer => texts => texts.TestNoAnswer(unit, timeout),
-                TestOutcome.Failed(var failure) => texts => texts.Failure(failure, timeout),
-                _ => throw new UnreachableException(),
-            }, isSuccess: outcome is TestOutcome.Succeeded);
-        });
-    }
-
-    [RelayCommand(CanExecute = nameof(IsRunning))]
-    private void Cancel()
-    {
-        ReadCommand.Cancel();
-        TestCommand.Cancel();
-    }
-
-    [RelayCommand(CanExecute = nameof(CanDisconnect))]
-    private void Disconnect()
-    {
-        _session.Disconnect();
-        IsConnected = _session.IsConnected;
-    }
-
-    private async Task RunAsync(Func<Task> operation)
-    {
-        Show(null);
-        IsRunning = true;
+        Message.Clear();
+        IsConnecting = true;
+        ConnectionFailure? failure;
         try
         {
-            await operation();
+            failure = await _session.ConnectAsync(connection.Settings, cancellationToken);
         }
         finally
         {
-            IsRunning = false;
-            IsConnected = _session.IsConnected;
+            IsConnecting = false;
         }
-    }
 
-    private void Show(Func<Texts, string>? message, bool isSuccess = false)
-    {
-        (_message, IsSuccess) = (message, isSuccess);
-        OnPropertyChanged(nameof(Message));
-    }
-
-    private static IReadOnlyList<ReadRow> CreateRows(IReadOnlyList<ushort> values, ReadRange range, AddressBase addressBase)
-    {
-        var entered = range.Start.ToEntered(addressBase);
-        var sent = range.Start.Value;
-        return range.Area.IsBits()
-            ? [.. values.Select((value, index) => new BitReadRow(entered + index, sent + index, value))]
-            : [.. values.Select((value, index) => new RegisterReadRow(entered + index, sent + index, new RegisterValue(value)))];
-    }
-
-    partial void OnSelectedAreaChanged(LocalizedOption<ModbusArea> value) => AcceptRange();
-
-    partial void OnSelectedBaseChanged(LocalizedOption<AddressBase> value) => AcceptRange();
-
-    /// <summary>The accepted range depends on area, base and address together, so changing one clears the old errors.</summary>
-    private void AcceptRange()
-    {
-        // The constructor selects the first options before the fields exist.
-        Address?.Accept();
-        Quantity?.Accept();
-        OnPropertyChanged(nameof(SentAddress));
-    }
-
-    private Result<ModbusAddress> EnteredAddress() => ModbusAddress.Create(Address.Number, SelectedBase.Value);
-
-    private TcpSettings? CreateSettings()
-    {
-        var host = Check(Host, ServerHost.Create(Host.Text), texts => texts.HostRequired);
-        var port = Check(Port, TcpPort.Create(Port.Number), texts => texts.AcceptedRange(TcpPort.Min, TcpPort.Max));
-        var unit = Check(Unit, UnitId.Create(Unit.Number), texts => texts.AcceptedRange(UnitId.Min, UnitId.Max));
-        var timeout = Check(Timeout, ResponseTimeout.Create(Timeout.Number), texts => texts.AcceptedRange(ResponseTimeout.Min, ResponseTimeout.Max));
-        return host is null || port is null || unit is null || timeout is null
-            ? null
-            : new TcpSettings(new TcpEndpoint(host, port), unit, timeout);
-    }
-
-    private ReadRange? CreateRange()
-    {
-        var first = (int)SelectedBase.Value;
-        var start = Check(Address, EnteredAddress(), texts => texts.AcceptedRange(first, ModbusAddress.Max + first));
-
-        // Without a valid address, the quantity is still checked against the limit of the area.
-        var known = start ?? ModbusAddress.Create(0, AddressBase.Zero).Value!;
-        var max = ReadRange.MaxQuantity(SelectedArea.Value, known);
-        var range = Check(Quantity, ReadRange.Create(SelectedArea.Value, known, Quantity.Number), texts => texts.AcceptedRange(1, max));
-        return start is null ? null : range;
-    }
-
-    private static T? Check<T>(InputField field, Result<T> result, Func<Texts, string> error)
-        where T : class
-    {
-        if (result.IsValid)
+        switch (failure)
         {
-            field.Accept();
+            case null:
+                Connected?.Invoke(this, connection);
+                break;
+            case ConnectionFailure.Cancelled:
+                Message.ShowFailure(texts => texts.Cancelled);
+                break;
+            case { } reason:
+                Message.ShowFailure(texts => texts.NotConnected(connection.Name.Value, texts.Failure(reason, connection.Settings.Timeout.Value)));
+                break;
         }
-        else
+    }
+
+    [RelayCommand(CanExecute = nameof(IsConnecting))]
+    private void CancelConnect() => ConnectCommand.Cancel();
+
+    // Neither is disabled while the modal is open, because it covers them and returns the focus to them.
+    [RelayCommand(CanExecute = nameof(CanAct), AllowConcurrentExecutions = true)]
+    private Task NewAsync() => OpenEditorAsync(null);
+
+    [RelayCommand(CanExecute = nameof(CanAct), AllowConcurrentExecutions = true)]
+    private Task EditAsync(ConnectionProfile connection) => OpenEditorAsync(connection);
+
+    [RelayCommand(CanExecute = nameof(CanChange))]
+    private async Task DuplicateAsync(ConnectionProfile connection) => await RunAsync(async () =>
+    {
+        switch (await _workspace.DuplicateAsync(connection, Texts.CopyMarker))
         {
-            field.Refuse(error);
+            case SaveOutcome.Saved:
+                Message.ShowSuccess(texts => texts.ConnectionSaved);
+                break;
+            case SaveOutcome.NameInUse:
+                Report(StorageFailure.NameInUse);
+                break;
+            case SaveOutcome.Failed(var failure):
+                Report(failure);
+                break;
+        }
+    });
+
+    [RelayCommand(CanExecute = nameof(CanChange))]
+    private async Task RemoveAsync(ConnectionProfile connection) => await RunAsync(async () =>
+    {
+        var answer = await _questions.AskAsync(new(
+            _localizer,
+            texts => texts.RemoveTitle(connection.Name.Value),
+            texts => texts.RemoveWarning,
+            texts => texts.Remove,
+            texts => texts.Cancel,
+            ButtonVariant.Destructive));
+        if (answer == Answer.Confirm && await _workspace.RemoveAsync(connection) is { } failure)
+        {
+            Report(failure);
+        }
+    });
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private async Task ExportAsync(ConnectionProfile connection) =>
+        await RunAsync(() => ExportAsync(connection, Texts.Export, $"{FileNameOf(connection.Name)}.json"));
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private void OpenSettings()
+    {
+        if (!IsCovered)
+        {
+            SettingsRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportAll))]
+    private async Task ExportAllAsync() => await RunAsync(() => ExportAsync(null, Texts.ExportAll, "openmodbus.json"));
+
+    [RelayCommand(CanExecute = nameof(CanChange))]
+    private async Task ImportAsync() => await RunAsync(async () =>
+    {
+        string? path;
+        try
+        {
+            path = await _files.PickOpenAsync(Texts.Import);
+        }
+        catch (FilePickerUnavailableException)
+        {
+            Message.ShowFailure(texts => texts.NotImported(texts.NoFilePicker));
+            return;
         }
 
-        return result.Value;
+        if (path is null)
+        {
+            return;
+        }
+
+        switch (await _workspace.ImportAsync(path, CancellationToken.None))
+        {
+            case ImportOutcome.Imported(var count):
+                Message.ShowSuccess(texts => texts.ProfilesImported(count));
+                break;
+            case ImportOutcome.Refused(var reason):
+                Message.ShowFailure(texts => texts.NotImported(texts.ProfileFile(reason)));
+                break;
+            case ImportOutcome.Failed(var failure):
+                Message.ShowFailure(texts => texts.NotImported(texts.StorageFailure(failure)));
+                break;
+        }
+    });
+
+    private async Task ExportAsync(ConnectionProfile? connection, string title, string suggestedName)
+    {
+        string? path;
+        try
+        {
+            path = await _files.PickSaveAsync(title, suggestedName);
+        }
+        catch (FilePickerUnavailableException)
+        {
+            Message.ShowFailure(texts => texts.NotExported(texts.NoFilePicker));
+            return;
+        }
+
+        if (path is null)
+        {
+            return;
+        }
+
+        var count = connection is null ? Connections.Count : 1;
+        if (await _workspace.ExportAsync(path, connection, CancellationToken.None) is { } failure)
+        {
+            Message.ShowFailure(texts => texts.NotExported(texts.StorageFailure(failure)));
+            return;
+        }
+
+        Message.ShowSuccess(texts => texts.ProfilesExported(count));
+    }
+
+    /// <summary>The name without what some system refuses in a file, whichever system this one is.</summary>
+    private static string FileNameOf(ProfileName name) =>
+        string.Concat(name.Value.Select(letter => char.IsControl(letter) || "<>:\"/\\|?*".Contains(letter) ? '_' : letter));
+
+    /// <summary>Ends when nothing is being written, in the list or in the modal.</summary>
+    public async Task WhenIdleAsync()
+    {
+        await _action;
+        await (Editor?.SaveCommand.ExecutionTask ?? Task.CompletedTask);
+    }
+
+    private async Task OpenEditorAsync(ConnectionProfile? connection)
+    {
+        if (IsCovered)
+        {
+            return;
+        }
+
+        Message.Clear();
+        var editor = _createEditor(connection);
+        Editor = editor;
+        var stored = await editor.Closed;
+
+        // The list changes first, so that the modal knows whether what opened it is still there.
+        Refresh();
+        Editor = null;
+        if (stored is not null)
+        {
+            Message.ShowSuccess(texts => texts.ConnectionSaved);
+        }
+    }
+
+    private void Report(StorageFailure failure) => Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (IsCovered)
+        {
+            return;
+        }
+
+        Message.Clear();
+        IsBusy = true;
+        var done = new TaskCompletionSource();
+        _action = done.Task;
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            IsBusy = false;
+            Refresh();
+            done.SetResult();
+        }
+    }
+
+    /// <summary>Shows what is stored now. An unchanged list keeps its rows, and so the focus of the user.</summary>
+    private void Refresh()
+    {
+        if (!ReferenceEquals(_listed, _workspace.Profiles))
+        {
+            List();
+        }
+
+        RefreshCommands();
+    }
+
+    private void List()
+    {
+        _listed = _workspace.Profiles;
+        Connections = [.. _listed.Select(connection => new ConnectionRow(connection, Texts.Server(connection.Settings), this))];
+    }
+
+    partial void OnIsBusyChanged(bool value) => RefreshCommands();
+
+    partial void OnIsConnectingChanged(bool value) => RefreshCommands();
+
+    private void RefreshCommands()
+    {
+        foreach (var command in new IRelayCommand[] { ConnectCommand, NewCommand, EditCommand, DuplicateCommand, RemoveCommand, ExportCommand, ExportAllCommand, ImportCommand, OpenSettingsCommand })
+        {
+            command.NotifyCanExecuteChanged();
+        }
     }
 }

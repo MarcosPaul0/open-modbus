@@ -1,38 +1,61 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using OpenModbus.Desktop.Localization;
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Screens.Reading;
+using OpenModbus.Desktop.Screens.Settings;
 
 namespace OpenModbus.Desktop.Shell;
 
-internal sealed class MainWindowViewModel : ObservableObject
+/// <summary>Decides which screen the window shows. The screens do not know each other.</summary>
+internal sealed partial class MainWindowViewModel : ObservableObject
 {
-    private readonly Localizer _localizer;
-
-    public MainWindowViewModel(ConnectionsViewModel connections, Localizer localizer)
+    public MainWindowViewModel(ConnectionsViewModel connections, ReadingViewModel reading, SettingsViewModel settings, Questions questions)
     {
-        (Connections, _localizer) = (connections, localizer);
-        localizer.PropertyChanged += (_, _) =>
+        (Connections, Reading, Settings, Questions) = (connections, reading, settings, questions);
+        Screen = connections;
+        connections.Connected += (_, connection) =>
         {
-            OnPropertyChanged(nameof(Texts));
-            OnPropertyChanged(nameof(SelectedLanguage));
+            reading.Open(connection);
+            Screen = reading;
         };
+        connections.SettingsRequested += (_, _) =>
+        {
+            settings.Open();
+            Screen = settings;
+        };
+        reading.Left += (_, _) => Screen = connections;
+        settings.Left += (_, _) => Screen = connections;
     }
 
     public string Title => "OpenModbus";
 
-    public Texts Texts => _localizer.Texts;
-
     public ConnectionsViewModel Connections { get; }
 
-    public IReadOnlyList<LanguageOption> Languages { get; } =
-    [
-        new(Language.BrazilianPortuguese, "Português (Brasil)"),
-        new(Language.English, "English"),
-    ];
+    public ReadingViewModel Reading { get; }
 
-    public LanguageOption SelectedLanguage
+    public SettingsViewModel Settings { get; }
+
+    public Questions Questions { get; }
+
+    [ObservableProperty]
+    public partial object Screen { get; private set; }
+
+    /// <summary>Whether the window may close at once, with nothing to ask and nothing to wait for.</summary>
+    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && Settings.IsIdle;
+
+    /// <summary>Waits for what is being written and asks about what was not saved.</summary>
+    /// <returns>Whether the window may close now.</returns>
+    public async Task<bool> PrepareToCloseAsync()
     {
-        get => Languages.Single(option => option.Language == _localizer.Language);
-        set => _localizer.Language = value.Language;
+        if (Questions.Current is not null)
+        {
+            return false;
+        }
+
+        await Settings.WhenIdleAsync();
+        await Connections.WhenIdleAsync();
+
+        // A question may have opened during the wait, and it needs its answer first.
+        return Questions.Current is null && (Connections.Editor is not { } editor || await editor.MayCloseAsync());
     }
 }

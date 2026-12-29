@@ -12,23 +12,23 @@ public sealed class StateColorScreenTests
     public async Task ColorsTheMessage()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         await run.TestAsync();
-        Assert.Equal(Token(run, "SuccessBrush"), ColorOf(run.Find<TextBlock>("Message").Foreground));
+        Assert.Equal(Token(run, "SuccessBrush"), ColorOf(run.Find<TextBlock>("EditorMessage").Foreground));
 
         run.Server.StaySilent();
-        await run.ClickAndTimeOutAsync("Read", 1000);
+        await run.ClickAndTimeOutAsync("Test", 1000);
 
-        Assert.Equal(Token(run, "ErrorBrush"), ColorOf(run.Find<TextBlock>("Message").Foreground));
+        Assert.Equal(Token(run, "ErrorBrush"), ColorOf(run.Find<TextBlock>("EditorMessage").Foreground));
     }
 
     [AvaloniaFact(DisplayName = "a refused field has the error border until it is corrected")]
     public void MarksTheRefusedField()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Type("Port", "0");
-        run.Click("Read");
+        run.Click("Test");
         Assert.Equal(Token(run, "ErrorBrush"), BorderOf(run, "Port"));
         Assert.Equal(Token(run, "InputBorderBrush"), BorderOf(run, "Host"));
 

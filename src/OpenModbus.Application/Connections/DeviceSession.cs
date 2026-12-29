@@ -27,6 +27,17 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
     public bool IsConnected => _connection is not null;
 
+    /// <summary>Closes any open connection and opens a new one. It sends no request.</summary>
+    /// <returns>Why the connection did not open, or null when it did.</returns>
+    public Task<ConnectionFailure?> ConnectAsync(TcpSettings settings, CancellationToken cancellationToken) =>
+        RunAloneAsync(
+            token =>
+            {
+                Close();
+                return OpenAsync(settings, token);
+            },
+            cancellationToken);
+
     public Task<ReadOutcome> ReadAsync(TcpSettings settings, ReadRange range, CancellationToken cancellationToken) =>
         RunAloneAsync(token => ReadCoreAsync(settings, range, token), cancellationToken);
 
@@ -76,21 +87,15 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
             Close();
         }
 
-        var connection = _connection;
-        if (connection is null)
+        if (_connection is null && await OpenAsync(settings, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            switch (await connector.ConnectAsync(settings.Endpoint, settings.Timeout, cancellationToken).ConfigureAwait(false))
-            {
-                case ConnectOutcome.Opened(var opened) when TryKeep(opened, settings.Endpoint):
-                    connection = opened;
-                    break;
-                case ConnectOutcome.Opened:
-                    return new ReadOutcome.Failed(ConnectionFailure.Cancelled);
-                case ConnectOutcome.Failed(var failure):
-                    return new ReadOutcome.Failed(failure);
-                default:
-                    throw new UnreachableException();
-            }
+            return new ReadOutcome.Failed(refused);
+        }
+
+        // Dispose may have closed it meanwhile.
+        if (_connection is not { } connection)
+        {
+            return new ReadOutcome.Failed(ConnectionFailure.Cancelled);
         }
 
         var outcome = await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
@@ -102,6 +107,15 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
         return outcome;
     }
+
+    /// <returns>Why the connection did not open, or null when it is open and kept.</returns>
+    private async Task<ConnectionFailure?> OpenAsync(TcpSettings settings, CancellationToken cancellationToken) =>
+        await connector.ConnectAsync(settings.Endpoint, settings.Timeout, cancellationToken).ConfigureAwait(false) switch
+        {
+            ConnectOutcome.Opened(var opened) => TryKeep(opened, settings.Endpoint) ? null : ConnectionFailure.Cancelled,
+            ConnectOutcome.Failed(var failure) => failure,
+            _ => throw new UnreachableException(),
+        };
 
     private async Task<TestOutcome> TestCoreAsync(TcpSettings settings, CancellationToken cancellationToken)
     {
