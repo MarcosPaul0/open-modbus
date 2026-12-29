@@ -27,4 +27,34 @@ public sealed class ProfileNameTests
     [InlineData("Estacao", "Estação", false)]
     public void ComparesNames(string one, string other, bool same) =>
         Assert.Equal(same, ProfileName.Create(one).Value!.Key == ProfileName.Create(other).Value!.Key);
+
+    [Fact(DisplayName = "PROF-15 a copy gets the marker, and then the first number that is free, ignoring case")]
+    public void NumbersCopies()
+    {
+        Assert.Equal("Boiler (copy)", FirstFree("Boiler", " (copy)", "BOILER"));
+        Assert.Equal("Boiler (copy) (2)", FirstFree("Boiler", " (copy)", "Boiler", "boiler (COPY)"));
+        Assert.Equal("Boiler (copy) (3)", FirstFree("Boiler", " (copy)", "Boiler (copy)", "Boiler (copy) (2)", "Boiler (copy) (4)"));
+    }
+
+    [Theory(DisplayName = "PROF-37 a name that receives a suffix is shortened before it, so that the result has at most 60 characters")]
+    [InlineData("123456789012345678901234567890123456789012345678901234567890", "12345678901234567890123456789012345678901234567890123 (copy)")]
+    [InlineData("12345678901234567890123456789012345678901234567890123", "12345678901234567890123456789012345678901234567890123 (copy)")]
+    [InlineData("1234567890123456789012345678901234567890123456789012 4567890", "1234567890123456789012345678901234567890123456789012 (copy)")]
+    [InlineData("1234567890123456789012345678901234567890123456789012\U0001F525567890", "1234567890123456789012345678901234567890123456789012 (copy)")]
+    public void ShortensName(string name, string copy)
+    {
+        Assert.Equal(copy, FirstFree(name, " (copy)"));
+        Assert.True(copy.Length <= 60);
+    }
+
+    [Fact(DisplayName = "PROF-37 a shortened name leaves room for its number too")]
+    public void ShortensForNumber()
+    {
+        var first = FirstFree(new string('x', 60), " (copy)");
+
+        Assert.Equal(new string('x', 49) + " (copy) (2)", FirstFree(new string('x', 60), " (copy)", first));
+    }
+
+    private static string FirstFree(string name, string marker, params string[] taken) =>
+        ProfileName.Create(name).Value!.FirstFree(marker, taken.Select(other => ProfileName.Create(other).Value!.Key).ToHashSet()).Value;
 }

@@ -28,6 +28,12 @@ internal sealed class PortugueseTexts : Texts
     public override string NewProfileNotSaved => "O novo perfil não foi salvo.";
     public override string Discard => "Descartar";
     public override string ChangesNotSaved(string profile) => $"As alterações em \"{profile}\" não foram salvas.";
+    public override string MoreActions => "Mais ações";
+    public override string Duplicate => "Duplicar";
+    public override string Remove => "Remover";
+    public override string CopyMarker => " (cópia)";
+    public override string RemoveWarning => "Isto não pode ser desfeito.";
+    public override string RemoveTitle(string profile) => $"Remover \"{profile}\"?";
     public override string NameInUse => "Outro perfil já tem este nome";
     public override string NameLength(int max) => $"De 1 a {max} caracteres";
 

@@ -31,6 +31,12 @@ internal abstract class Texts
     public abstract string NewProfileNotSaved { get; }
     public abstract string Discard { get; }
     public abstract string ChangesNotSaved(string profile);
+    public abstract string MoreActions { get; }
+    public abstract string Duplicate { get; }
+    public abstract string Remove { get; }
+    public abstract string CopyMarker { get; }
+    public abstract string RemoveWarning { get; }
+    public abstract string RemoveTitle(string profile);
     public abstract string NameInUse { get; }
     public abstract string NameLength(int max);
 

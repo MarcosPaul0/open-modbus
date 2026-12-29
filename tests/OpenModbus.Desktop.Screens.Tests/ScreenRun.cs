@@ -174,6 +174,32 @@ internal sealed class ScreenRun : IDisposable
         Click("NewProfile");
     }
 
+    /// <summary>Opens the menu of the profiles and clicks an action, without waiting for its end.</summary>
+    public void Pick(string action)
+    {
+        var item = OpenMenu().Single(item => item.Name == action);
+        var popup = TopLevel.GetTopLevel(item)!;
+        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+        popup.MouseDown(center, MouseButton.Left);
+        popup.MouseUp(center, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The actions of the menu that can be used now.</summary>
+    public IReadOnlyList<string?> EnabledActions()
+    {
+        IReadOnlyList<string?> names = [.. OpenMenu().Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
+        Find<Avalonia.Controls.Button>("More").Flyout!.Hide();
+        return names;
+    }
+
+    private List<MenuItem> OpenMenu()
+    {
+        Click("More");
+        Dispatcher.UIThread.RunJobs();
+        return [.. ((MenuFlyout)Find<Avalonia.Controls.Button>("More").Flyout!).Items.OfType<MenuItem>()];
+    }
+
     public bool IsAsking => TextsOf("PART_Title").Count > 0;
 
     /// <summary>Clicks an answer of the open question and waits for what follows it.</summary>

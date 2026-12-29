@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Connections;
 
@@ -55,12 +56,12 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     /// <summary>Whether a test or a read is running. The profiles must not change under it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSelect))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand), nameof(DuplicateCommand), nameof(RemoveCommand))]
     public partial bool IsDeviceBusy { get; set; }
 
     /// <summary>Whether an action on the profiles is running.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand), nameof(DuplicateCommand), nameof(RemoveCommand))]
     public partial bool IsBusy { get; private set; }
 
     /// <summary>The open question, or null.</summary>
@@ -75,11 +76,41 @@ internal sealed partial class ProfilesViewModel : ObservableObject
 
     public bool CanAct => !IsDeviceBusy && !IsBusy;
 
+    /// <summary>Whether the form holds a stored profile, which can be copied or removed.</summary>
+    public bool CanActOnStored => CanAct && Form.Profile is not null;
+
     [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task SaveAsync() => await RunAsync(StoreAsync);
 
     [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task NewAsync() => await OpenAsync(null);
+
+    [RelayCommand(CanExecute = nameof(CanActOnStored))]
+    private async Task DuplicateAsync() => await RunAsync(async () =>
+    {
+        if (await MayLeaveAsync() && await _workspace.DuplicateAsync(Form.Profile!, Texts.CopyMarker) is SaveOutcome.Saved(var copy))
+        {
+            Show(copy);
+            _message.ShowSuccess(texts => texts.ProfileSaved);
+        }
+    });
+
+    [RelayCommand(CanExecute = nameof(CanActOnStored))]
+    private async Task RemoveAsync() => await RunAsync(async () =>
+    {
+        var profile = Form.Profile!;
+        var answer = await AskAsync(new(
+            _localizer,
+            texts => texts.RemoveTitle(profile.Name.Value),
+            texts => texts.RemoveWarning,
+            texts => texts.Remove,
+            canDiscard: false,
+            ButtonVariant.Destructive));
+        if (answer == Answer.Confirm && await _workspace.RemoveAsync(profile) is null)
+        {
+            Show(_workspace.Selected);
+        }
+    });
 
     /// <summary>Waits for what is running and asks about what was not saved.</summary>
     /// <returns>Whether the window may close now.</returns>
@@ -111,13 +142,18 @@ internal sealed partial class ProfilesViewModel : ObservableObject
             return;
         }
 
-        Form.Load(profile);
-        Refresh();
-        Opened?.Invoke(this, EventArgs.Empty);
+        Show(profile);
         if (profile is not null)
         {
             await (_selection = _workspace.SelectAsync(profile));
         }
+    }
+
+    private void Show(ConnectionProfile? profile)
+    {
+        Form.Load(profile);
+        Refresh();
+        Opened?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The only way out of a form with changes: they are saved, or the user gives them up.</summary>
@@ -217,5 +253,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         _isListChanging = false;
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(NothingSelected));
+        DuplicateCommand.NotifyCanExecuteChanged();
+        RemoveCommand.NotifyCanExecuteChanged();
     }
 }

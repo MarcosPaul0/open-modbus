@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Localization;
 
 namespace OpenModbus.Desktop.Screens.Connections;
@@ -10,7 +11,8 @@ internal sealed partial class Question(
     Func<Texts, string> title,
     Func<Texts, string> text,
     Func<Texts, string> confirm,
-    bool canDiscard) : ObservableObject
+    bool canDiscard,
+    ButtonVariant confirmVariant = ButtonVariant.Default) : ObservableObject
 {
     private readonly TaskCompletionSource<Answer> _answer = new();
 
@@ -21,6 +23,8 @@ internal sealed partial class Question(
     public string Text => text(Texts);
 
     public string Confirm => confirm(Texts);
+
+    public ButtonVariant ConfirmVariant => confirmVariant;
 
     public bool CanDiscard => canDiscard;
 

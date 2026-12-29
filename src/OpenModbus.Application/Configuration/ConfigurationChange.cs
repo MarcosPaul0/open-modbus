@@ -8,5 +8,7 @@ public sealed record ConfigurationChange
     /// <summary>Profiles to add, or to replace where the ID is already stored.</summary>
     public IReadOnlyList<ConnectionProfile> Put { get; init; } = [];
 
+    public ProfileId? Removed { get; init; }
+
     public ProfileId? Selected { get; init; }
 }

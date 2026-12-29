@@ -21,5 +21,13 @@
       </ComboBox.ItemTemplate>
     </ComboBox>
     <ui:Button Name="NewProfile" Variant="Outline" Content="{Binding Texts.NewProfile}" Command="{Binding NewCommand}" />
+    <ui:Button Name="More" Variant="Outline" Content="{Binding Texts.MoreActions}">
+      <ui:Button.Flyout>
+        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+          <MenuItem Name="Duplicate" Header="{Binding Texts.Duplicate}" Command="{Binding DuplicateCommand}" />
+          <MenuItem Name="Remove" Header="{Binding Texts.Remove}" Command="{Binding RemoveCommand}" />
+        </MenuFlyout>
+      </ui:Button.Flyout>
+    </ui:Button>
   </StackPanel>
 </UserControl>

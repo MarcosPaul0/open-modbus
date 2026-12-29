@@ -98,6 +98,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource SurfaceStrongBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
   </Style>
+  <!-- The fill of the outline one, so that the color marks only the word. -->
+  <Style Selector="Button.destructive /template/ ContentPresenter#PART_ContentPresenter, Button.destructive:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.destructive:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.destructive:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+  </Style>
   <Style Selector="Button.accent:disabled, Button.outline:disabled">
     <Setter Property="Opacity" Value="0.5" />
   </Style>

@@ -100,6 +100,11 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder) : ICo
             Execute(connection, CreateTables + $"PRAGMA user_version = {FormatVersion};");
         }
 
+        if (change.Removed is not null)
+        {
+            Execute(connection, "DELETE FROM profile WHERE id = $id", ("$id", Text(change.Removed)));
+        }
+
         foreach (var profile in change.Put)
         {
             Put(connection, profile);

@@ -34,15 +34,27 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
                 return new SaveOutcome.NameInUse();
             }
 
-            var profile = new ConnectionProfile(id ?? ProfileId.New(), name, settings);
-            if (await WriteAsync(new() { Put = [profile], Selected = profile.Id }).ConfigureAwait(false) is { } failure)
+            return await PutAsync(new(id ?? ProfileId.New(), name, settings)).ConfigureAwait(false);
+        });
+
+    /// <param name="marker">What tells the copy from the original, in the language of the user.</param>
+    public Task<SaveOutcome> DuplicateAsync(ConnectionProfile profile, string marker) =>
+        RunAloneAsync(() => PutAsync(new(ProfileId.New(), profile.Name.FirstFree(marker, TakenKeys()), profile.Settings)));
+
+    /// <summary>Removes a profile and selects the next one in the list, or the previous one after the last.</summary>
+    public Task<StorageFailure?> RemoveAsync(ConnectionProfile profile) =>
+        RunAloneAsync(async () =>
+        {
+            var index = Profiles.TakeWhile(other => other.Id != profile.Id).Count();
+            var remaining = Profiles.Where(other => other.Id != profile.Id).ToList();
+            var next = remaining.Count == 0 ? null : remaining[Math.Min(index, remaining.Count - 1)];
+            var failure = await WriteAsync(new() { Removed = profile.Id, Selected = next?.Id }).ConfigureAwait(false);
+            if (failure is null)
             {
-                return new SaveOutcome.Failed(failure);
+                (Profiles, Selected) = (remaining, next);
             }
 
-            Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
-            Selected = profile;
-            return new SaveOutcome.Saved(profile);
+            return failure;
         });
 
     /// <summary>Remembers the profile that the next run opens with. The selection holds in this run even when it cannot be stored.</summary>
@@ -54,6 +66,21 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
         });
 
     public void Dispose() => _oneWrite.Dispose();
+
+    /// <summary>Stores a profile and selects it, so that the profile on screen is the one that returns.</summary>
+    private async Task<SaveOutcome> PutAsync(ConnectionProfile profile)
+    {
+        if (await WriteAsync(new() { Put = [profile], Selected = profile.Id }).ConfigureAwait(false) is { } failure)
+        {
+            return new SaveOutcome.Failed(failure);
+        }
+
+        Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
+        Selected = profile;
+        return new SaveOutcome.Saved(profile);
+    }
+
+    private HashSet<string> TakenKeys() => [.. Profiles.Select(profile => profile.Name.Key)];
 
     // A write is short and must not stop halfway, so it takes no cancellation.
     private Task<StorageFailure?> WriteAsync(ConfigurationChange change) => store.WriteAsync(change, CancellationToken.None);

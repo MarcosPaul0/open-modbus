@@ -30,6 +30,7 @@ internal sealed class Button : Avalonia.Controls.Button
     private void ApplyVariant()
     {
         Classes.Set("accent", Variant == ButtonVariant.Default);
-        Classes.Set("outline", Variant == ButtonVariant.Outline);
+        Classes.Set("outline", Variant is ButtonVariant.Outline or ButtonVariant.Destructive);
+        Classes.Set("destructive", Variant == ButtonVariant.Destructive);
     }
 }
