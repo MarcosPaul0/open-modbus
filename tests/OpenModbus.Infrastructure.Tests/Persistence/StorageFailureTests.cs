@@ -109,6 +109,7 @@ public sealed class StorageFailureTests : StoreTestBase
     [InlineData("UPDATE profile SET id = 'x'")]
     [InlineData("INSERT INTO preference (id, language) VALUES (1, 'fr-FR') ON CONFLICT (id) DO UPDATE SET language = excluded.language")]
     [InlineData("DROP TABLE profile")]
+    [InlineData("DROP TABLE profile; CREATE TABLE profile (id TEXT, name TEXT, type TEXT, host TEXT, port INTEGER, unit_id INTEGER, timeout_ms INTEGER); INSERT INTO profile (port) VALUES (1)")]
     [InlineData("PRAGMA user_version = 0")]
     [InlineData("PRAGMA user_version = -1")]
     public async Task PutsInvalidValuesAside(string damage)

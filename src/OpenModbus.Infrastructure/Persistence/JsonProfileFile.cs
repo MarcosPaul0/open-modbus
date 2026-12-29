@@ -58,8 +58,9 @@ internal sealed class JsonProfileFile : IProfileFile
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
             return Read(document.RootElement);
         }
-        catch (JsonException)
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
+            // The second one comes from a property whose name has half of a surrogate pair. Looking for any property then throws.
             return new ProfileFileOutcome.NotAProfileFile();
         }
         catch (Exception error) when (StorageFailures.IsExpected(error))

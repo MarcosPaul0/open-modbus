@@ -67,6 +67,11 @@ public sealed class ProfileFileTests : StoreTestBase
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": {} }""")]
     public async Task RefusesOtherFiles(string content) => Assert.IsType<ProfileFileOutcome.NotAProfileFile>(await ReadAsync(content));
 
+    [Theory(DisplayName = "PROF-36 a file with a property name that is no text is refused")]
+    [InlineData("""{ "\ud800aaaaaaaaaaaaaaaaaaaaaaaa": 1 }""")]
+    [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "\ud800aaaaaaaaaaaaaaaaaaaaaaaa": 1 }] }""")]
+    public async Task RefusesInvalidPropertyName(string content) => Assert.IsNotType<ProfileFileOutcome.Read>(await ReadAsync(content));
+
     [Fact(DisplayName = "PROF-36 a file larger than 10 MB is refused without being read")]
     public async Task RefusesHugeFile()
     {

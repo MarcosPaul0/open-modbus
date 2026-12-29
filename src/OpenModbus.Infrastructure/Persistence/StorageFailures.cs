@@ -44,6 +44,9 @@ internal static class StorageFailures
     /// <summary>Whether what is stored makes no sense, and not only cannot be reached now.</summary>
     public static bool IsDamage(Exception error) => error is FormatException or InvalidCastException or OverflowException
 
+        // A value is missing from a table that someone else created.
+        or InvalidOperationException
+
         // A table or a column that should exist is missing.
         or SqliteException { SqliteErrorCode: LogicError or Corrupt or NotADatabase };
 }
