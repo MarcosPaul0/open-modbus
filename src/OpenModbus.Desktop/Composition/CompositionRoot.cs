@@ -14,6 +14,7 @@ internal static class CompositionRoot
         new ServiceCollection()
             .AddApplication()
             .AddInfrastructure()
+            .AddSingleton(TimeProvider.System)
             .AddSingleton<Localizer>()
             .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<MainWindowViewModel>();

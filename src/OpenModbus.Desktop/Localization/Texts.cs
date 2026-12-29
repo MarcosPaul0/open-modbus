@@ -1,3 +1,5 @@
+using OpenModbus.Application.Connections;
+
 namespace OpenModbus.Desktop.Localization;
 
 /// <summary>Every text of the interface. A language that misses one does not compile.</summary>
@@ -27,6 +29,8 @@ internal abstract class Texts
     public abstract string WillSendAddress(int address);
     public abstract string Quantity { get; }
     public abstract string Read { get; }
+    public abstract string Cancel { get; }
+    public abstract string Running { get; }
     public abstract string NothingRead { get; }
 
     public abstract string SentAddress { get; }
@@ -35,7 +39,28 @@ internal abstract class Texts
     public abstract string Signed { get; }
     public abstract string Hexadecimal { get; }
     public abstract string Bits { get; }
-    public abstract string ReadFailed { get; }
+    public abstract string HostNotFound { get; }
+    public abstract string Refused { get; }
+    public abstract string NetworkUnreachable { get; }
+    public abstract string ConnectTimeout(int milliseconds);
+    public abstract string ResponseTimeout(int milliseconds);
+    public abstract string ClosedByServer { get; }
+    public abstract string MalformedResponse { get; }
+    public abstract string Cancelled { get; }
+    public abstract string ConnectionFailed { get; }
+
+    public string Failure(ConnectionFailure failure, int timeout) => failure switch
+    {
+        ConnectionFailure.HostNotFound => HostNotFound,
+        ConnectionFailure.Refused => Refused,
+        ConnectionFailure.NetworkUnreachable => NetworkUnreachable,
+        ConnectionFailure.ConnectTimeout => ConnectTimeout(timeout),
+        ConnectionFailure.ResponseTimeout => ResponseTimeout(timeout),
+        ConnectionFailure.ClosedByServer => ClosedByServer,
+        ConnectionFailure.MalformedResponse => MalformedResponse,
+        ConnectionFailure.Cancelled => Cancelled,
+        _ => ConnectionFailed,
+    };
 
     /// <summary>The code in two hexadecimal digits and the name that the Modbus specification gives it.</summary>
     public abstract string DeviceException(byte code);

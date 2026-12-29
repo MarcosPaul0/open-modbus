@@ -9,7 +9,14 @@
   <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16">
     <parts:ConnectionForm />
     <parts:ReadForm Grid.Row="1" />
-    <TextBlock Grid.Row="2" Name="Message" Text="{Binding Message}" TextWrapping="Wrap" />
+    <Panel Grid.Row="2" MinHeight="32">
+      <TextBlock Name="Message" Text="{Binding Message}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsRunning}">
+        <ProgressBar IsIndeterminate="{Binding IsRunning}" Width="120" VerticalAlignment="Center" />
+        <TextBlock Name="Running" Text="{Binding Texts.Running}" VerticalAlignment="Center" />
+        <ui:Button Name="Cancel" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+      </StackPanel>
+    </Panel>
     <parts:ReadResults Grid.Row="3" />
   </Grid>
 </UserControl>

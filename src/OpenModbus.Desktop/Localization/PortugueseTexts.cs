@@ -26,6 +26,8 @@ internal sealed class PortugueseTexts : Texts
     public override string WillSendAddress(int address) => $"Enviado: {address}";
     public override string Quantity => "Quantidade";
     public override string Read => "Ler";
+    public override string Cancel => "Cancelar";
+    public override string Running => "Aguardando o dispositivo…";
     public override string NothingRead => "Nada foi lido ainda";
 
     public override string SentAddress => "Endereço enviado";
@@ -34,7 +36,15 @@ internal sealed class PortugueseTexts : Texts
     public override string Signed => "Com sinal";
     public override string Hexadecimal => "Hex";
     public override string Bits => "Bits";
-    public override string ReadFailed => "A leitura falhou";
+    public override string HostNotFound => "Host não encontrado";
+    public override string Refused => "O servidor recusou a conexão";
+    public override string NetworkUnreachable => "A rede ou o servidor está inacessível";
+    public override string ConnectTimeout(int milliseconds) => $"A conexão não abriu em {milliseconds} ms";
+    public override string ResponseTimeout(int milliseconds) => $"O dispositivo não respondeu em {milliseconds} ms";
+    public override string ClosedByServer => "O servidor fechou a conexão";
+    public override string MalformedResponse => "A resposta do dispositivo está malformada";
+    public override string Cancelled => "Cancelado";
+    public override string ConnectionFailed => "A conexão falhou";
 
     public override string DeviceException(byte code) => $"Exceção {code:X2}: {ExceptionName(code)}";
 

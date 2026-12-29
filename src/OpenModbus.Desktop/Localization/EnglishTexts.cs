@@ -26,6 +26,8 @@ internal sealed class EnglishTexts : Texts
     public override string WillSendAddress(int address) => $"Sent: {address}";
     public override string Quantity => "Quantity";
     public override string Read => "Read";
+    public override string Cancel => "Cancel";
+    public override string Running => "Waiting for the device…";
     public override string NothingRead => "Nothing was read yet";
 
     public override string SentAddress => "Sent address";
@@ -34,7 +36,15 @@ internal sealed class EnglishTexts : Texts
     public override string Signed => "Signed";
     public override string Hexadecimal => "Hex";
     public override string Bits => "Bits";
-    public override string ReadFailed => "The read failed";
+    public override string HostNotFound => "Host not found";
+    public override string Refused => "The server refused the connection";
+    public override string NetworkUnreachable => "The network or the server is unreachable";
+    public override string ConnectTimeout(int milliseconds) => $"The connection did not open within {milliseconds} ms";
+    public override string ResponseTimeout(int milliseconds) => $"The device did not answer within {milliseconds} ms";
+    public override string ClosedByServer => "The server closed the connection";
+    public override string MalformedResponse => "The response of the device is malformed";
+    public override string Cancelled => "Cancelled";
+    public override string ConnectionFailed => "The connection failed";
 
     public override string DeviceException(byte code) => $"Exception {code:X2}: {ExceptionName(code)}";
 

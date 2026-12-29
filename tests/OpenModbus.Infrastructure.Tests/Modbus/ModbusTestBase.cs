@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
@@ -10,7 +11,12 @@ namespace OpenModbus.Infrastructure.Tests.Modbus;
 /// <summary>The real adapter against a simulated server.</summary>
 public abstract class ModbusTestBase : IDisposable
 {
-    private readonly FluentModbusConnector _connector = new();
+    private readonly FluentModbusConnector _connector;
+
+    protected ModbusTestBase() => _connector = new FluentModbusConnector(Time);
+
+    /// <summary>Stands still until a test advances it.</summary>
+    protected FakeTimeProvider Time { get; } = new();
 
     protected SimulatedServer Server { get; } = SimulatedServer.Start();
 
@@ -30,12 +36,12 @@ public abstract class ModbusTestBase : IDisposable
     protected async Task<IModbusConnection> OpenAsync() =>
         Assert.IsType<ConnectOutcome.Opened>(await ConnectAsync(SimulatedServer.Host, Server.Port)).Connection;
 
-    protected static Task<ReadOutcome> ReadAsync(IModbusConnection connection, ModbusArea area, int start, int quantity, int unit = 1) =>
+    protected static Task<ReadOutcome> ReadAsync(IModbusConnection connection, ModbusArea area, int start, int quantity, int unit = 1, CancellationToken? token = null) =>
         connection.ReadAsync(
             UnitId.Create(unit).Value!,
             ReadRange.Create(area, ModbusAddress.Create(start, AddressBase.Zero).Value!, quantity).Value!,
             Timeout,
-            Token);
+            token ?? Token);
 
     protected async Task<ReadOutcome> ReadAsync(ModbusArea area, int start, int quantity, int unit = 1)
     {

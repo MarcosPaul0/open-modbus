@@ -70,6 +70,10 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     public partial bool IsConnected { get; private set; }
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(CancelCommand), nameof(DisconnectCommand))]
+    public partial bool IsRunning { get; private set; }
+
     public string ConnectionState => IsConnected ? Texts.Connected : Texts.Disconnected;
 
     [ObservableProperty]
@@ -95,7 +99,11 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowsNothingRead { get; private set; } = true;
 
-    [RelayCommand]
+    private bool IsIdle => !IsRunning;
+
+    private bool CanDisconnect => IsConnected && IsIdle;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
         // Both run, so that every wrong field is marked at once.
@@ -106,32 +114,50 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
 
         var addressBase = SelectedBase.Value;
-        (ShowsNothingRead, Rows, _message) = (false, [], null);
-        OnPropertyChanged(nameof(Message));
-        switch (await _session.ReadAsync(settings, range, cancellationToken))
+        (ShowsNothingRead, Rows) = (false, []);
+        await RunAsync(async () =>
         {
-            case ReadOutcome.Values(var values):
-                Rows = CreateRows(values, range, addressBase);
-                break;
-            case ReadOutcome.DeviceException(var code):
-                Show(texts => texts.DeviceException(code));
-                break;
-            case ReadOutcome.Failed:
-                Show(texts => texts.ReadFailed);
-                break;
-        }
-
-        IsConnected = _session.IsConnected;
+            switch (await _session.ReadAsync(settings, range, cancellationToken))
+            {
+                case ReadOutcome.Values(var values):
+                    Rows = CreateRows(values, range, addressBase);
+                    break;
+                case ReadOutcome.DeviceException(var code):
+                    Show(texts => texts.DeviceException(code));
+                    break;
+                case ReadOutcome.Failed(var failure):
+                    Show(texts => texts.Failure(failure, settings.Timeout.Value));
+                    break;
+            }
+        });
     }
 
-    [RelayCommand(CanExecute = nameof(IsConnected))]
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void Cancel() => ReadCommand.Cancel();
+
+    [RelayCommand(CanExecute = nameof(CanDisconnect))]
     private void Disconnect()
     {
         _session.Disconnect();
         IsConnected = _session.IsConnected;
     }
 
-    private void Show(Func<Texts, string> message)
+    private async Task RunAsync(Func<Task> operation)
+    {
+        Show(null);
+        IsRunning = true;
+        try
+        {
+            await operation();
+        }
+        finally
+        {
+            IsRunning = false;
+            IsConnected = _session.IsConnected;
+        }
+    }
+
+    private void Show(Func<Texts, string>? message)
     {
         _message = message;
         OnPropertyChanged(nameof(Message));

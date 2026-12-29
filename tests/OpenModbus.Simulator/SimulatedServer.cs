@@ -22,7 +22,10 @@ public sealed class SimulatedServer : IDisposable
     private readonly ConcurrentQueue<SimulatedRequest> _requests = new();
 
     private readonly SemaphoreSlim _arrived = new(0);
+    private readonly SemaphoreSlim _left = new(0);
     private TcpClient? _lastClient;
+    private int _departures;
+    private int _overlappingRequests;
     private int _acceptedConnections;
 
     private SimulatedServer(int port)
@@ -46,6 +49,9 @@ public sealed class SimulatedServer : IDisposable
     /// <param name="port">0 takes any free port.</param>
     public static SimulatedServer Start(int port = 0) => new(port);
 
+    /// <summary>How many times a client sent something while its previous request had no answer.</summary>
+    public int OverlappingRequests => Volatile.Read(ref _overlappingRequests);
+
     /// <summary>Waits until that many requests arrived since the start.</summary>
     public async Task WaitForRequestsAsync(int count, CancellationToken cancellationToken)
     {
@@ -54,6 +60,18 @@ public sealed class SimulatedServer : IDisposable
             await _arrived.WaitAsync(cancellationToken);
         }
     }
+
+    /// <summary>Waits until that many clients left since the start.</summary>
+    public async Task WaitForDeparturesAsync(int count, CancellationToken cancellationToken)
+    {
+        while (Volatile.Read(ref _departures) < count)
+        {
+            await _left.WaitAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Never answers.</summary>
+    public void StaySilent() => Behavior = _ => new TaskCompletionSource<SimulatedReply>().Task;
 
     /// <summary>Sends an answer that nobody asked for to the last client.</summary>
     public async Task SendUnrequestedAsync(params byte[] answer) =>
@@ -101,7 +119,18 @@ public sealed class SimulatedServer : IDisposable
                         BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(10)));
                     _requests.Enqueue(request);
                     _arrived.Release();
-                    var answer = await Behavior(request).WaitAsync(_stop.Token) switch
+                    var reply = Behavior(request);
+                    if (!reply.IsCompleted && !await WaitAsync(client, reply))
+                    {
+                        return;
+                    }
+
+                    if (await reply is SimulatedReply.Close)
+                    {
+                        return;
+                    }
+
+                    var answer = await reply switch
                     {
                         SimulatedReply.DeviceException(var code) => ExceptionAnswer(request, code),
                         SimulatedReply.Raw(var raw) => raw,
@@ -114,6 +143,39 @@ public sealed class SimulatedServer : IDisposable
             {
                 // The client left or the server was stopped.
             }
+            finally
+            {
+                Interlocked.Increment(ref _departures);
+                _left.Release();
+            }
+        }
+    }
+
+    /// <summary>Waits for a slow reply. Returns false when the client leaves first.</summary>
+    private async Task<bool> WaitAsync(TcpClient client, Task<SimulatedReply> reply)
+    {
+        using var answered = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        try
+        {
+            var arrival = client.Client.ReceiveAsync(new byte[1], SocketFlags.Peek, answered.Token).AsTask();
+            if (await Task.WhenAny(reply, arrival) == reply)
+            {
+                await answered.CancelAsync();
+                return true;
+            }
+
+            if (await arrival == 0)
+            {
+                return false;
+            }
+
+            Interlocked.Increment(ref _overlappingRequests);
+            await reply.WaitAsync(_stop.Token);
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
         }
     }
 

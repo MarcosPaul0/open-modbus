@@ -115,6 +115,62 @@ public sealed class DeviceSessionTests
         Assert.Equal([1, 1], _connector.Connections.Select(connection => connection.Reads.Count));
     }
 
+    [Fact(DisplayName = "TCP-12 a second read is refused while one is running, and nothing more reaches the server")]
+    public async Task RunsOneAtATime()
+    {
+        var answer = new TaskCompletionSource<ReadOutcome>();
+        _connector.Answer = _ => answer.Task;
+        var first = _session.ReadAsync(Settings(), Range(), Token);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _session.ReadAsync(Settings(), Range(), Token));
+        Assert.Throws<InvalidOperationException>(_session.Disconnect);
+
+        Assert.Single(Assert.Single(_connector.Connections).Reads);
+        answer.SetResult(new ReadOutcome.Values([1]));
+        Assert.IsType<ReadOutcome.Values>(await first);
+        Assert.IsType<ReadOutcome.Values>(await _session.ReadAsync(Settings(), Range(), Token));
+    }
+
+    [Theory(DisplayName = "TCP-21 a timeout, a cancellation or a malformed response closes the connection")]
+    [InlineData(ConnectionFailure.ResponseTimeout)]
+    [InlineData(ConnectionFailure.Cancelled)]
+    [InlineData(ConnectionFailure.MalformedResponse)]
+    public async Task ClosesAfterFailure(ConnectionFailure failure)
+    {
+        _connector.Answer = _ => Task.FromResult<ReadOutcome>(new ReadOutcome.Failed(failure));
+
+        Assert.Equal(new ReadOutcome.Failed(failure), await _session.ReadAsync(Settings(), Range(), Token));
+
+        Assert.True(Assert.Single(_connector.Connections).IsClosed);
+        Assert.False(_session.IsConnected);
+    }
+
+    [Fact(DisplayName = "TCP-30 ending the application closes an idle connection")]
+    public async Task DisposeClosesConnection()
+    {
+        await _session.ReadAsync(Settings(), Range(), Token);
+
+        _session.Dispose();
+
+        Assert.True(Assert.Single(_connector.Connections).IsClosed);
+    }
+
+    [Fact(DisplayName = "TCP-30 a connection that opens after the application ended is closed at once")]
+    public async Task DisposeWhileOpening()
+    {
+        var opening = new TaskCompletionSource();
+        _connector.Opening = opening.Task;
+        var read = _session.ReadAsync(Settings(), Range(), Token);
+
+        _session.Dispose();
+        opening.SetResult();
+
+        Assert.Equal(new ReadOutcome.Failed(ConnectionFailure.Cancelled), await read);
+        var connection = Assert.Single(_connector.Connections);
+        Assert.True(connection.IsClosed);
+        Assert.Empty(connection.Reads);
+    }
+
     private static TcpSettings Settings(string host = "plc", int port = 502, int unit = 1, int timeout = 1000) => new(
         new TcpEndpoint(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!),
         UnitId.Create(unit).Value!,

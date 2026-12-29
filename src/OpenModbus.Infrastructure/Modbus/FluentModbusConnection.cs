@@ -11,11 +11,12 @@ namespace OpenModbus.Infrastructure.Modbus;
 internal sealed class FluentModbusConnection : IModbusConnection
 {
     private readonly TcpClient _tcp;
+    private readonly TimeProvider _timeProvider;
     private readonly ModbusTcpClient _modbus = new();
 
-    public FluentModbusConnection(TcpClient tcp)
+    public FluentModbusConnection(TcpClient tcp, TimeProvider timeProvider)
     {
-        _tcp = tcp;
+        (_tcp, _timeProvider) = (tcp, timeProvider);
         _modbus.Initialize(tcp, ModbusEndianness.BigEndian);
     }
 
@@ -37,16 +38,17 @@ internal sealed class FluentModbusConnection : IModbusConnection
 
     public async Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
+        using var deadline = new Deadline(timeout, _timeProvider, cancellationToken);
         try
         {
-            var data = await RequestAsync((byte)unit.Value, range, cancellationToken).ConfigureAwait(false);
+            var data = await RequestAsync((byte)unit.Value, range, deadline.Token).ConfigureAwait(false);
             return data.Length == ExpectedLength(range)
                 ? new ReadOutcome.Values(Decode(data.Span, range))
                 : new ReadOutcome.Failed(ConnectionFailure.MalformedResponse);
         }
-        catch (Exception error) when (error is ModbusException or IOException or InvalidOperationException)
+        catch (Exception error) when (error is ModbusException or IOException or SocketException or InvalidOperationException or OperationCanceledException)
         {
-            return FailureMapper.FromRead(error);
+            return FailureMapper.FromRead(error, deadline);
         }
     }
 

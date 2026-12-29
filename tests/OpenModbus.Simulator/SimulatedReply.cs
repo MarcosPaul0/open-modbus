@@ -12,6 +12,9 @@ public abstract record SimulatedReply
 
     public sealed record DeviceException(byte Code) : SimulatedReply;
 
+    /// <summary>Closes the connection instead of answering.</summary>
+    public sealed record Close : SimulatedReply;
+
     /// <summary>Answers with these bytes after the header: function code and data.</summary>
     public sealed record Raw(params byte[] Answer) : SimulatedReply;
 }

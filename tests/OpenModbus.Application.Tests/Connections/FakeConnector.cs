@@ -11,19 +11,23 @@ internal sealed class FakeConnector : IModbusConnector
 
     public ConnectionFailure? ConnectFailure { get; set; }
 
+    /// <summary>When set, a connection opens only after it completes.</summary>
+    public Task Opening { get; set; } = Task.CompletedTask;
+
     public Func<ReadRange, Task<ReadOutcome>> Answer { get; set; } =
         range => Task.FromResult<ReadOutcome>(new ReadOutcome.Values(new ushort[range.Quantity]));
 
-    public Task<ConnectOutcome> ConnectAsync(TcpEndpoint endpoint, ResponseTimeout timeout, CancellationToken cancellationToken)
+    public async Task<ConnectOutcome> ConnectAsync(TcpEndpoint endpoint, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
+        await Opening;
         if (ConnectFailure is { } failure)
         {
-            return Task.FromResult<ConnectOutcome>(new ConnectOutcome.Failed(failure));
+            return new ConnectOutcome.Failed(failure);
         }
 
         var connection = new FakeConnection(this, endpoint);
         Connections.Add(connection);
-        return Task.FromResult<ConnectOutcome>(new ConnectOutcome.Opened(connection));
+        return new ConnectOutcome.Opened(connection);
     }
 }
 
