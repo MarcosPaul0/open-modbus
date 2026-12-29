@@ -90,6 +90,9 @@ internal sealed class EnglishTexts : Texts
     public override string VariableNameInUse => "Another variable of this connection has this name";
     public override string TextLength(int max) => $"Up to {max} characters";
     public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "." };
+    public override string TestReading => "Test reading";
+    public override string TestResult => "Value read";
+    public override string CannotTest => "No connection to test with";
     public override string InterpretationLabel => "Interpretation";
     public override string Scale => "Scale";
     public override string ScaleAccepted => "From -1,000,000,000 to 1,000,000,000, with up to 10 decimals, and not 0";

@@ -90,6 +90,9 @@ internal sealed class PortugueseTexts : Texts
     public override string VariableNameInUse => "Outra variável desta conexão já tem este nome";
     public override string TextLength(int max) => $"Até {max} caracteres";
     public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "," };
+    public override string TestReading => "Testar leitura";
+    public override string TestResult => "Valor lido";
+    public override string CannotTest => "Sem conexão para testar";
     public override string InterpretationLabel => "Interpretação";
     public override string Scale => "Escala";
     public override string ScaleAccepted => "De -1.000.000.000 a 1.000.000.000, com até 10 casas decimais e diferente de 0";

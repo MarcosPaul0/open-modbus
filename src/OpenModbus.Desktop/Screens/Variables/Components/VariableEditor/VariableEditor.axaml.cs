@@ -8,6 +8,6 @@ internal sealed partial class VariableEditor : UserControl
     public VariableEditor()
     {
         InitializeComponent();
-        _ = new ModalFocus(this, VariableEditName, "NewVariable", () => (DataContext as VariableEditorViewModel)?.CancelCommand, null, SaveVariable);
+        _ = new ModalFocus(this, VariableEditName, "NewVariable", () => (DataContext as VariableEditorViewModel)?.CancelCommand, StopVariableTest, TestVariable, SaveVariable);
     }
 }

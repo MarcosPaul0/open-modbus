@@ -56,6 +56,12 @@
     <!-- Puts it on the baseline of a value, whose letters are larger. -->
     <Setter Property="Margin" Value="0,0,0,3" />
   </Style>
+  <Style Selector="TextBlock.caption.result">
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+  </Style>
+  <Style Selector="TextBlock.caption.long">
+    <Setter Property="FontSize" Value="11" />
+  </Style>
   <Style Selector="TextBlock.digit">
     <Setter Property="Margin" Value="0" />
     <Setter Property="FontSize" Value="12" />
@@ -273,6 +279,9 @@
   </Style>
   <Style Selector="RadioButton.tile:pointerover /template/ Border#Tile">
     <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
+  </Style>
+  <Style Selector="RadioButton.tile:disabled, CheckBox:disabled">
+    <Setter Property="Opacity" Value="0.5" />
   </Style>
   <Style Selector="RadioButton.tile:checked /template/ Border#Tile">
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />

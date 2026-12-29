@@ -100,6 +100,9 @@ internal abstract class Texts
     public abstract string Observed { get; }
     public abstract string VariableNameInUse { get; }
     public abstract string TextLength(int max);
+    public abstract string TestReading { get; }
+    public abstract string TestResult { get; }
+    public abstract string CannotTest { get; }
     public abstract string InterpretationLabel { get; }
     public abstract string Scale { get; }
     public abstract string ScaleAccepted { get; }

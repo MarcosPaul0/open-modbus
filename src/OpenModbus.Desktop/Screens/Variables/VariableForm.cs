@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Screens.Variables;
@@ -50,22 +51,31 @@ internal sealed partial class VariableForm : ObservableObject
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(SentAddress));
         };
-        Registers.PropertyChanged += (_, change) =>
+        foreach (var field in Fields)
         {
-            // Where the last address of the text is depends on it.
-            if (change.PropertyName == nameof(InputField.Text))
+            field.PropertyChanged += (_, change) =>
             {
-                Address.Accept();
-            }
-        };
-        Address.PropertyChanged += (_, change) =>
+                if (change.PropertyName == nameof(InputField.Text))
+                {
+                    OnTyped(field);
+                }
+            };
+        }
+
+        foreach (var order in Orders)
         {
-            if (change.PropertyName == nameof(InputField.Text))
+            order.PropertyChanged += (_, change) =>
             {
-                OnPropertyChanged(nameof(SentAddress));
-            }
-        };
+                if (change.PropertyName == nameof(OrderOption.IsSelected) && order.IsSelected)
+                {
+                    Changed?.Invoke(this, EventArgs.Empty);
+                }
+            };
+        }
     }
+
+    /// <summary>Something that may change the value of the variable, or how it is written, is another one now.</summary>
+    public event EventHandler? Changed;
 
     public Texts Texts => _localizer.Texts;
 
@@ -136,8 +146,13 @@ internal sealed partial class VariableForm : ObservableObject
 
     /// <summary>Whether something typed would be lost with the form.</summary>
     public bool IsChanged =>
-        new[] { Name, Description, Address, Scale, Offset, Unit, Decimals, Bit, Registers }.Any(typed => typed.IsChanged)
+        Fields.Any(typed => typed.IsChanged)
         || new Choices(SelectedArea.Value, SelectedBase.Value, SelectedInterpretation.Value, Order, SwapsBytes, IsObserved) != _initial;
+
+    /// <summary>What decides which addresses are read. A value read for another one says nothing about this one.</summary>
+    public object Asked => (SelectedArea.Value, SelectedBase.Value, SelectedInterpretation.Value, Address.Text.Trim(), IsText ? Registers.Text.Trim() : "");
+
+    private InputField[] Fields => [Name, Description, Address, Scale, Offset, Unit, Decimals, Bit, Registers];
 
     private RegisterOrder Order => Orders.Single(option => option.IsSelected).Order;
 
@@ -146,14 +161,25 @@ internal sealed partial class VariableForm : ObservableObject
     {
         var name = Name.Check(VariableName.Create(Name.Text), texts => texts.NameLength(VariableName.MaxLength));
         var description = Description.Check(VariableDescription.Create(Description.Text), texts => texts.TextLength(VariableDescription.MaxLength));
-        var interpretation = CheckInterpretation();
+        var interpretation = CreateInterpretation(marks: true);
         var address = CheckAddress(interpretation?.Quantity ?? 1);
         return name is null || description is null || interpretation is null || address is null
             ? null
             : Variable.Create(_stored?.Id ?? VariableId.New(), name, description, SelectedArea.Value, address, SelectedBase.Value, interpretation, IsObserved).Value;
     }
 
-    private Interpretation? CheckInterpretation()
+    /// <summary>What to read for a test, which needs no name. Null after marking every wrong field.</summary>
+    public ReadRange? CreateRange()
+    {
+        var interpretation = CreateInterpretation(marks: true);
+        var address = CheckAddress(interpretation?.Quantity ?? 1);
+        return interpretation is null || address is null ? null : ReadRange.Create(SelectedArea.Value, address, interpretation.Quantity).Value;
+    }
+
+    /// <summary>The interpretation as it is typed, or null while a field is wrong.</summary>
+    /// <param name="marks">Whether to mark the wrong fields.</param>
+    /// <param name="order">An order to try, in place of the selected one.</param>
+    public Interpretation? CreateInterpretation(bool marks, RegisterOrder? order = null)
     {
         if (IsState)
         {
@@ -162,29 +188,32 @@ internal sealed partial class VariableForm : ObservableObject
 
         if (TypeOf(SelectedInterpretation.Value) is { } type)
         {
-            return CheckNumber(type);
+            return CreateNumber(type, order ?? Order, marks);
         }
 
         if (IsText)
         {
-            return Registers.Check(TextLength.Create(Registers.Number), texts => texts.AcceptedRange(1, TextLength.Max)) is { } length
+            return Take(Registers, TextLength.Create(Registers.Number), marks, texts => texts.AcceptedRange(1, TextLength.Max)) is { } length
                 ? new Interpretation.Text(length, SwapsBytes)
                 : null;
         }
 
-        return Bit.Check(BitNumber.Create(Bit.Number), texts => texts.AcceptedRange(0, BitNumber.Max)) is { } position ? new Interpretation.Bit(position) : null;
+        return Take(Bit, BitNumber.Create(Bit.Number), marks, texts => texts.AcceptedRange(0, BitNumber.Max)) is { } position ? new Interpretation.Bit(position) : null;
     }
 
-    private Interpretation.Number? CheckNumber(NumberType type)
+    private static T? Take<T>(InputField field, Result<T> result, bool marks, Func<Texts, string> error)
+        where T : class => marks ? field.Check(result, error) : result.Value;
+
+    private Interpretation.Number? CreateNumber(NumberType type, RegisterOrder order, bool marks)
     {
         // Each field is checked with the others neutral, so that every wrong one is marked at once.
-        var scale = Scale.Check(Conversion.Create(DecimalInput.Parse(Scale.Text), 0), texts => texts.ScaleAccepted);
-        var offset = Offset.Check(Conversion.Create(1, DecimalInput.Parse(Offset.Text)), texts => texts.OffsetAccepted);
-        var unit = Unit.Check(NumberDisplay.Create(null, Unit.Text), texts => texts.TextLength(NumberDisplay.MaxUnitLength));
-        var decimals = Decimals.Check(NumberDisplay.Create(string.IsNullOrWhiteSpace(Decimals.Text) ? null : Decimals.Number, ""), texts => texts.AcceptedRange(0, NumberDisplay.MaxDecimals));
+        var scale = Take(Scale, Conversion.Create(DecimalInput.Parse(Scale.Text), 0), marks, texts => texts.ScaleAccepted);
+        var offset = Take(Offset, Conversion.Create(1, DecimalInput.Parse(Offset.Text)), marks, texts => texts.OffsetAccepted);
+        var unit = Take(Unit, NumberDisplay.Create(null, Unit.Text), marks, texts => texts.TextLength(NumberDisplay.MaxUnitLength));
+        var decimals = Take(Decimals, NumberDisplay.Create(string.IsNullOrWhiteSpace(Decimals.Text) ? null : Decimals.Number, ""), marks, texts => texts.AcceptedRange(0, NumberDisplay.MaxDecimals));
         return scale is null || offset is null || unit is null || decimals is null
             ? null
-            : new(type, Order, Conversion.Create(scale.Scale, offset.Offset).Value, NumberDisplay.Create(decimals.Decimals, unit.Unit).Value);
+            : new(type, order, Conversion.Create(scale.Scale, offset.Offset).Value, NumberDisplay.Create(decimals.Decimals, unit.Unit).Value);
     }
 
     /// <summary>A stored number as the user would type it in the language in use.</summary>
@@ -216,12 +245,38 @@ internal sealed partial class VariableForm : ObservableObject
         return Address.Check(entered.Value?.Value > last ? InputError.AddressOutOfRange : entered, texts => texts.AcceptedRange(first, last + first));
     }
 
-    partial void OnSelectedAreaChanged(LocalizedOption<ModbusArea> value) => Address?.Accept();
+    partial void OnSelectedAreaChanged(LocalizedOption<ModbusArea> value) => OnRangeChanged();
 
-    partial void OnSelectedBaseChanged(LocalizedOption<AddressBase> value) => Address?.Accept();
+    partial void OnSelectedBaseChanged(LocalizedOption<AddressBase> value) => OnRangeChanged();
 
-    // Where the last address of the value is depends on it.
-    partial void OnSelectedInterpretationChanged(LocalizedOption<InterpretationKind> value) => Address?.Accept();
+    partial void OnSelectedInterpretationChanged(LocalizedOption<InterpretationKind> value) => OnRangeChanged();
+
+    partial void OnSwapsBytesChanged(bool value) => Changed?.Invoke(this, EventArgs.Empty);
+
+    private void OnTyped(InputField field)
+    {
+        if (field == Address)
+        {
+            OnPropertyChanged(nameof(SentAddress));
+        }
+
+        if (field == Registers)
+        {
+            OnRangeChanged();
+        }
+        else
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Which addresses are accepted depends on all of them, so changing one clears the old error.</summary>
+    private void OnRangeChanged()
+    {
+        // The constructor selects the first options before the fields exist.
+        Address?.Accept();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Everything that is chosen and not typed.</summary>
     private sealed record Choices(ModbusArea Area, AddressBase Base, InterpretationKind Kind, RegisterOrder Order, bool SwapsBytes, bool IsObserved);

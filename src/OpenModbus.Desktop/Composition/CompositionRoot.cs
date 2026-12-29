@@ -40,10 +40,11 @@ internal static class CompositionRoot
                 services.GetRequiredService<DeviceSession>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
-            .AddSingleton<Func<ProfileId, Variable?, VariableEditorViewModel>>(services => (owner, variable) => new(
+            .AddSingleton<Func<ConnectionProfile, Variable?, VariableEditorViewModel>>(services => (owner, variable) => new(
                 owner,
                 variable,
                 services.GetRequiredService<Workspace>(),
+                services.GetRequiredService<DeviceSession>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
             .AddSingleton<ConnectionsViewModel>()

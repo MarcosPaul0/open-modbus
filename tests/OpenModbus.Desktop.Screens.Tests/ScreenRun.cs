@@ -376,6 +376,14 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Clicks Test reading in the modal of a variable and waits for the result.</summary>
+    public async Task TestVariableAsync()
+    {
+        Click("TestVariable");
+        await (Variables.Editor!.TestCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a test."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>Clicks Reconnect and waits for the result.</summary>
     public async Task ReconnectAsync()
     {

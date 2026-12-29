@@ -35,6 +35,7 @@
                 <TextBox Name="VariableEditAddress" Text="{Binding Address.Text}" />
               </ui:Field>
             </Grid>
+            <CheckBox Name="VariableEditObserved" Content="{Binding Texts.ObserveAfterSaving}" IsChecked="{Binding IsObserved}" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="12">
             <TextBlock Name="VariableStateHint" Classes="caption" Text="{Binding Texts.StateHint}" TextWrapping="Wrap" IsVisible="{Binding IsState}" />
@@ -50,10 +51,16 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="screen:OrderOption">
-                    <RadioButton Name="VariableEditOrder" Classes="tile" GroupName="Order" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}">
+                    <RadioButton Name="VariableEditOrder" Classes="tile" GroupName="Order" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}">
                       <StackPanel Spacing="2">
                         <TextBlock Classes="value" Text="{Binding Name}" FontWeight="SemiBold" />
-                        <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="OrderDetail"
+                                   Classes="caption"
+                                   Classes.result="{Binding Result, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   Text="{Binding Detail}"
+                                   Classes.long="{Binding IsLong}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Result}" />
                       </StackPanel>
                     </RadioButton>
                   </DataTemplate>
@@ -84,13 +91,25 @@
           </StackPanel>
         </Grid>
       </ScrollViewer>
-      <TextBlock Grid.Row="1" Name="VariableEditMessage" Classes="message" Margin="0,16,0,0" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
-      <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
-        <Panel IsEnabled="{Binding CanType}">
-          <CheckBox Name="VariableEditObserved" DataContext="{Binding Form}" VerticalAlignment="Center" HorizontalAlignment="Left" Content="{Binding Texts.ObserveAfterSaving}" IsChecked="{Binding IsObserved}" />
-        </Panel>
-        <ui:Button Grid.Column="1" Name="CancelVariable" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
-        <ui:Button Grid.Column="2" Name="SaveVariable" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
+      <Panel Grid.Row="1" MinHeight="36" Margin="0,12,0,0">
+        <TextBlock Name="VariableEditMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding Result, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding Texts.TestResult}" />
+          <TextBlock Grid.Column="1" Name="VariableTestResult" Classes="value reading" VerticalAlignment="Center" Text="{Binding Result}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Result}" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsTesting}">
+          <StackPanel Spacing="8" VerticalAlignment="Center">
+            <TextBlock Name="VariableTesting" Text="{Binding Texts.Running}" />
+            <ProgressBar IsIndeterminate="{Binding IsTesting}" MinWidth="0" />
+          </StackPanel>
+          <ui:Button Grid.Column="1" Name="StopVariableTest" Variant="Outline" Content="{Binding Texts.StopTest}" Command="{Binding StopTestCommand}" />
+        </Grid>
+      </Panel>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,12,0,0">
+        <ui:Button Name="TestVariable" Variant="Outline" Content="{Binding Texts.TestReading}" Command="{Binding TestCommand}" />
+        <TextBlock Grid.Column="1" Name="CannotTest" Classes="caption" Margin="4,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Texts.CannotTest}" IsVisible="{Binding IsDisconnected}" />
+        <ui:Button Grid.Column="2" Name="CancelVariable" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+        <ui:Button Grid.Column="3" Name="SaveVariable" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
       </Grid>
     </Grid>
   </ui:Dialog>

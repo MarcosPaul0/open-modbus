@@ -16,7 +16,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
     private readonly VariableObserver _observer;
-    private readonly Func<ProfileId, Variable?, VariableEditorViewModel> _createEditor;
+    private readonly Func<ConnectionProfile, Variable?, VariableEditorViewModel> _createEditor;
     private readonly Questions _questions;
     private readonly Localizer _localizer;
     private Task _action = Task.CompletedTask;
@@ -25,7 +25,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
     public VariablesViewModel(
         Workspace workspace,
         VariableObserver observer,
-        Func<ProfileId, Variable?, VariableEditorViewModel> createEditor,
+        Func<ConnectionProfile, Variable?, VariableEditorViewModel> createEditor,
         Questions questions,
         OperationMessage message,
         Localizer localizer)
@@ -140,7 +140,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
             return;
         }
 
-        var editor = _createEditor(_connection!.Id, row?.Variable);
+        var editor = _createEditor(_connection!, row?.Variable);
         Editor = editor;
         var stored = await editor.Closed;
 
