@@ -19,6 +19,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
     private readonly DeviceSession _session;
     private readonly Localizer _localizer;
     private ConnectionProfile? _connection;
+    private ModbusArea _shownArea;
 
     public ReadingViewModel(DeviceSession session, OperationMessage message, Localizer localizer)
     {
@@ -42,6 +43,9 @@ internal sealed partial class ReadingViewModel : ObservableObject
             }
         };
     }
+
+    /// <summary>The user wants a variable at the address of a row, in the base of that read.</summary>
+    public event EventHandler<(ModbusArea Area, ModbusAddress Address, AddressBase Base)>? ObserveRequested;
 
     public Texts Texts => _localizer.Texts;
 
@@ -129,6 +133,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
             switch (await _session.ReadAsync(settings, range, cancellationToken))
             {
                 case ReadOutcome.Values(var values):
+                    _shownArea = range.Area;
                     Rows = CreateRows(values, range, addressBase);
                     break;
                 case ReadOutcome.DeviceException(var code):
@@ -141,6 +146,10 @@ internal sealed partial class ReadingViewModel : ObservableObject
             }
         });
     }
+
+    [RelayCommand]
+    private void Observe(ReadRow row) =>
+        ObserveRequested?.Invoke(this, (_shownArea, ModbusAddress.Create(row.SentAddress, AddressBase.Zero).Value!, (AddressBase)(row.Address - row.SentAddress)));
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Cancel() => ReadCommand.Cancel();

@@ -87,6 +87,7 @@ internal sealed class PortugueseTexts : Texts
     public override string DroppedBy(string variable, string reason) => $"A conexão caiu ao ler \"{variable}\". {reason}.";
     public override string NotObserved => "Não observada";
     public override string Observed => "Observada";
+    public override string Observe => "Observar";
     public override string VariableNameInUse => "Outra variável desta conexão já tem este nome";
     public override string TextLength(int max) => $"Até {max} caracteres";
     public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "," };

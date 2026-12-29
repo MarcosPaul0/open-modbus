@@ -87,6 +87,7 @@ internal sealed class EnglishTexts : Texts
     public override string DroppedBy(string variable, string reason) => $"The connection dropped while \"{variable}\" was being read. {reason}.";
     public override string NotObserved => "Not observed";
     public override string Observed => "Observed";
+    public override string Observe => "Observe";
     public override string VariableNameInUse => "Another variable of this connection has this name";
     public override string TextLength(int max) => $"Up to {max} characters";
     public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "." };

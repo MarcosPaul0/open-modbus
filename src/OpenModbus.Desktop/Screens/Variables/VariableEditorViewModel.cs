@@ -27,10 +27,11 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
 
     /// <param name="owner">The connection that the variable belongs to.</param>
     /// <param name="variable">The variable to change, or null to create one.</param>
-    public VariableEditorViewModel(ConnectionProfile owner, Variable? variable, Workspace workspace, DeviceSession session, Questions questions, Localizer localizer)
+    /// <param name="start">Where a new variable starts, or null for the first address.</param>
+    public VariableEditorViewModel(ConnectionProfile owner, Variable? variable, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start, Workspace workspace, DeviceSession session, Questions questions, Localizer localizer)
     {
         (_owner, _variable, _workspace, _session, _questions, _localizer) = (owner, variable, workspace, session, questions, localizer);
-        Form = new(localizer, variable);
+        Form = new(localizer, variable, start);
         Message = new(localizer);
         localizer.PropertyChanged += (_, _) =>
         {

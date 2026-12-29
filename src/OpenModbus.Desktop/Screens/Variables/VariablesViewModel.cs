@@ -16,7 +16,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
     private readonly VariableObserver _observer;
-    private readonly Func<ConnectionProfile, Variable?, VariableEditorViewModel> _createEditor;
+    private readonly Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> _createEditor;
     private readonly Questions _questions;
     private readonly Localizer _localizer;
     private Task _action = Task.CompletedTask;
@@ -25,7 +25,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
     public VariablesViewModel(
         Workspace workspace,
         VariableObserver observer,
-        Func<ConnectionProfile, Variable?, VariableEditorViewModel> createEditor,
+        Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> createEditor,
         Questions questions,
         OperationMessage message,
         Localizer localizer)
@@ -87,10 +87,14 @@ internal sealed partial class VariablesViewModel : ObservableObject
 
     // It is not disabled while the modal is open, because the modal covers it and returns the focus to it.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task NewAsync() => OpenEditorAsync(null);
+    private Task NewAsync() => OpenEditorAndTellAsync(null);
+
+    /// <summary>Opens the modal of a new variable at an address that the user picked somewhere else.</summary>
+    /// <returns>Whether a variable was stored.</returns>
+    public Task<bool> NewAtAsync((ModbusArea Area, ModbusAddress Address, AddressBase Base) start) => OpenEditorAsync(null, start);
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task EditAsync(VariableRow row) => OpenEditorAsync(row);
+    private Task EditAsync(VariableRow row) => OpenEditorAndTellAsync(row);
 
     [RelayCommand]
     private async Task RemoveAsync(VariableRow row)
@@ -124,11 +128,19 @@ internal sealed partial class VariablesViewModel : ObservableObject
     [RelayCommand]
     private void GoToReading() => ReadingRequested?.Invoke(this, EventArgs.Empty);
 
-    private async Task OpenEditorAsync(VariableRow? row)
+    private async Task OpenEditorAndTellAsync(VariableRow? row)
+    {
+        if (await OpenEditorAsync(row, null))
+        {
+            Message.ShowSuccess(texts => texts.VariableSaved);
+        }
+    }
+
+    private async Task<bool> OpenEditorAsync(VariableRow? row, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start)
     {
         if (Editor is not null)
         {
-            return;
+            return false;
         }
 
         Message.Clear();
@@ -137,10 +149,10 @@ internal sealed partial class VariablesViewModel : ObservableObject
         await WhenIdleAsync();
         if (Editor is not null || (row is not null && !Rows.Contains(row)))
         {
-            return;
+            return false;
         }
 
-        var editor = _createEditor(_connection!, row?.Variable);
+        var editor = _createEditor(_connection!, row?.Variable, start);
         Editor = editor;
         var stored = await editor.Closed;
 
@@ -148,10 +160,10 @@ internal sealed partial class VariablesViewModel : ObservableObject
         if (stored is not null)
         {
             Apply(stored);
-            Message.ShowSuccess(texts => texts.VariableSaved);
         }
 
         Editor = null;
+        return stored is not null;
     }
 
     /// <summary>Makes one change after the other, so that each one starts from what the previous one stored.</summary>

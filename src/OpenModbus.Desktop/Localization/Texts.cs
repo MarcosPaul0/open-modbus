@@ -98,6 +98,7 @@ internal abstract class Texts
     public abstract string DroppedBy(string variable, string reason);
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
+    public abstract string Observe { get; }
     public abstract string VariableNameInUse { get; }
     public abstract string TextLength(int max);
     public abstract string TestReading { get; }

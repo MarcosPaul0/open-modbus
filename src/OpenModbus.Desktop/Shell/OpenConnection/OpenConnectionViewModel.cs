@@ -43,6 +43,14 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         // Which variable made the connection drop is known only after it is closed.
         observer.Changed += (_, _) => refresh.Request();
         variables.ReadingRequested += (_, _) => ShowsReading = true;
+        reading.ObserveRequested += async (_, start) =>
+        {
+            reading.Message.Clear();
+            if (await variables.NewAtAsync(start))
+            {
+                reading.Message.ShowSuccess(texts => texts.VariableSaved);
+            }
+        };
     }
 
     /// <summary>The user is done with this connection, which is closed now.</summary>

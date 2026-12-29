@@ -15,15 +15,16 @@ internal sealed partial class VariableForm : ObservableObject
     private readonly Choices _initial;
 
     /// <param name="stored">The variable that it starts from, or null for a new one.</param>
-    public VariableForm(Localizer localizer, Variable? stored)
+    /// <param name="start">Where a new variable starts, or null for the first address.</param>
+    public VariableForm(Localizer localizer, Variable? stored, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start)
     {
         (_localizer, _stored) = (localizer, stored);
         var number = stored?.Interpretation as Interpretation.Number;
         var text = stored?.Interpretation as Interpretation.Text;
         var bit = stored?.Interpretation as Interpretation.Bit;
         _initial = new(
-            stored?.Range.Area ?? ModbusArea.HoldingRegisters,
-            stored?.Base ?? AddressBase.Zero,
+            stored?.Range.Area ?? start?.Area ?? ModbusArea.HoldingRegisters,
+            stored?.Base ?? start?.Base ?? AddressBase.Zero,
             text is not null ? InterpretationKind.Text : bit is not null ? InterpretationKind.Bit : KindOf(number?.Type ?? NumberType.UInt16),
             number?.Order ?? RegisterOrder.Abcd,
             text?.SwapsBytes ?? false,
@@ -45,7 +46,7 @@ internal sealed partial class VariableForm : ObservableObject
         Registers = new(localizer, $"{text?.Length.Value ?? 1}");
         Name = new(localizer, stored?.Name.Value ?? "");
         Description = new(localizer, stored?.Description.Value ?? "");
-        Address = new(localizer, $"{stored?.Range.Start.ToEntered(stored.Base) ?? 0}");
+        Address = new(localizer, $"{(stored?.Range.Start ?? start?.Address)?.ToEntered(_initial.Base) ?? 0}");
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));

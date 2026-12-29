@@ -7,14 +7,21 @@
              x:Class="OpenModbus.Desktop.Screens.Reading.Components.ReadResults"
              x:ClassModifier="internal"
              x:DataType="screen:ReadingViewModel">
+  <UserControl.Styles>
+    <!-- The columns are narrow, so that sixteen bits fit in the smallest window. -->
+    <Style Selector="TextBlock.columnHeader:not(.digit)">
+      <Setter Property="Margin" Value="0,0,4,0" />
+    </Style>
+  </UserControl.Styles>
   <ui:Card Padding="0">
     <Grid RowDefinitions="Auto,*" RowSpacing="4">
-      <Grid ColumnDefinitions="68,72,*" Margin="16,12,16,0" IsVisible="{Binding ShowsBits}">
+      <Grid ColumnDefinitions="68,72,*,60" Margin="16,12,16,0" IsVisible="{Binding ShowsBits}">
         <TextBlock Classes="columnHeader" Text="{Binding Texts.Address}" />
         <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.SentAddress}" />
         <TextBlock Grid.Column="2" Classes="columnHeader" Text="{Binding Texts.Value}" />
+        <TextBlock Grid.Column="3" Classes="columnHeader" Margin="0" HorizontalAlignment="Center" Text="{Binding Texts.Observe}" />
       </Grid>
-      <Grid ColumnDefinitions="68,72,68,68,80,*" Margin="16,12,16,0" IsVisible="{Binding ShowsRegisters}">
+      <Grid ColumnDefinitions="62,62,60,60,54,*,60" Margin="16,12,16,0" IsVisible="{Binding ShowsRegisters}">
         <TextBlock Classes="columnHeader" Text="{Binding Texts.Address}" />
         <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.SentAddress}" />
         <TextBlock Grid.Column="2" Classes="columnHeader" Text="{Binding Texts.Unsigned}" />
@@ -45,24 +52,47 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+        <TextBlock Grid.Column="6" Classes="columnHeader" Margin="0" HorizontalAlignment="Center" Text="{Binding Texts.Observe}" />
       </Grid>
       <ListBox Grid.Row="1" Name="Rows" ItemsSource="{Binding Rows}">
         <ListBox.DataTemplates>
           <DataTemplate x:DataType="screen:BitReadRow">
-            <Grid ColumnDefinitions="68,72,*">
+            <Grid ColumnDefinitions="68,72,*,60">
               <TextBlock Name="RowAddress" Classes="value" Text="{Binding Address}" />
               <TextBlock Grid.Column="1" Name="RowSentAddress" Classes="value" Text="{Binding SentAddress}" />
               <TextBlock Grid.Column="2" Name="RowValue" Classes="value" Text="{Binding Value}" />
+              <ui:Button Grid.Column="3"
+                         Name="Observe"
+                         Classes="inRow"
+                         Variant="Outline"
+                         HorizontalAlignment="Center"
+                         ToolTip.Tip="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
+                         AutomationProperties.Name="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
+                         Command="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).ObserveCommand}"
+                         CommandParameter="{Binding}">
+                <PathIcon Width="10" Height="10" Data="M4,0 H6 V4 H10 V6 H6 V10 H4 V6 H0 V4 H4 Z" />
+              </ui:Button>
             </Grid>
           </DataTemplate>
           <DataTemplate x:DataType="screen:RegisterReadRow">
-            <Grid ColumnDefinitions="68,72,68,68,80,*">
+            <Grid ColumnDefinitions="62,62,60,60,54,*,60">
               <TextBlock Name="RowAddress" Classes="value" Text="{Binding Address}" />
               <TextBlock Grid.Column="1" Name="RowSentAddress" Classes="value" Text="{Binding SentAddress}" />
               <TextBlock Grid.Column="2" Name="RowUnsigned" Classes="value" Text="{Binding Value.Unsigned}" />
               <TextBlock Grid.Column="3" Name="RowSigned" Classes="value" Text="{Binding Value.Signed}" />
               <TextBlock Grid.Column="4" Name="RowHexadecimal" Classes="value" Text="{Binding Value.Hexadecimal}" />
               <parts:BitRow Grid.Column="5" DataContext="{Binding Value}" />
+              <ui:Button Grid.Column="6"
+                         Name="Observe"
+                         Classes="inRow"
+                         Variant="Outline"
+                         HorizontalAlignment="Center"
+                         ToolTip.Tip="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
+                         AutomationProperties.Name="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
+                         Command="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).ObserveCommand}"
+                         CommandParameter="{Binding}">
+                <PathIcon Width="10" Height="10" Data="M4,0 H6 V4 H10 V6 H6 V10 H4 V6 H0 V4 H4 Z" />
+              </ui:Button>
             </Grid>
           </DataTemplate>
         </ListBox.DataTemplates>

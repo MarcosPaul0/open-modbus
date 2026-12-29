@@ -384,6 +384,22 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>The button Observe of each row of the reading, from top to bottom.</summary>
+    public IReadOnlyList<Control> ObserveButtons => [.. Window.GetVisualDescendants().OfType<Avalonia.Controls.Button>()
+        .Where(button => button.Name == "Observe" && button.IsEffectivelyVisible)
+        .OrderBy(button => button.TranslatePoint(default, Window)!.Value.Y)];
+
+    /// <summary>Bit 0 of the first row of the reading.</summary>
+    public Control LastBit => Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name == "Bit").Take(16).Last();
+
+    /// <summary>Clicks Observe on a row of the reading, counted from 0.</summary>
+    public void ClickObserve(int row)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Click(ObserveButtons[row]);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>Clicks Reconnect and waits for the result.</summary>
     public async Task ReconnectAsync()
     {
