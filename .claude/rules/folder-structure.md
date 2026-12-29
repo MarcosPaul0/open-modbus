@@ -52,6 +52,7 @@ tests/
   OpenModbus.Infrastructure.Tests/ adapters, against the simulator
   OpenModbus.Desktop.Tests/       composition root and the life of the application
   OpenModbus.Desktop.Screens.Tests/ screens, used through mouse and keyboard, without a display
+  OpenModbus.QualityGates/        limits of coverage, a program that the pull requests run
   OpenModbus.Simulator/           simulated Modbus server, a program that the tests also use
 ```
 

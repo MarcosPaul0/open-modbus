@@ -12,6 +12,7 @@
     <Project Path="tests/OpenModbus.Desktop.Tests/OpenModbus.Desktop.Tests.csproj" />
     <Project Path="tests/OpenModbus.Domain.Tests/OpenModbus.Domain.Tests.csproj" />
     <Project Path="tests/OpenModbus.Infrastructure.Tests/OpenModbus.Infrastructure.Tests.csproj" />
+    <Project Path="tests/OpenModbus.QualityGates/OpenModbus.QualityGates.csproj" />
     <Project Path="tests/OpenModbus.Simulator/OpenModbus.Simulator.csproj" />
   </Folder>
 </Solution>
