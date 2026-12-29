@@ -42,7 +42,8 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
             }
 
             var stored = Profiles.FirstOrDefault(profile => profile.Id == id);
-            return await PutAsync(stored is null ? new(id ?? ProfileId.New(), name, settings) : stored with { Name = name, Settings = settings }).ConfigureAwait(false);
+            var profile = stored is null ? new(id ?? ProfileId.New(), name, settings) : stored with { Name = name, Settings = settings };
+            return await PutAsync(profile, new() { Put = [profile] }).ConfigureAwait(false);
         });
 
     /// <summary>Adds a variable to a profile, or replaces the one with the same ID.</summary>
@@ -78,7 +79,11 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
 
     /// <param name="marker">What tells the copy from the original, in the language of the user.</param>
     public Task<SaveOutcome> DuplicateAsync(ConnectionProfile profile, string marker) =>
-        RunAloneAsync(() => PutAsync(new(ProfileId.New(), profile.Name.FirstFree(marker, TakenKeys()), profile.Settings)));
+        RunAloneAsync(() =>
+        {
+            var copy = profile.Copy(profile.Name.FirstFree(marker, TakenKeys()));
+            return PutAsync(copy, Adding([copy]));
+        });
 
     public Task<StorageFailure?> RemoveAsync(ConnectionProfile profile) =>
         RunAloneAsync(async () =>
@@ -109,14 +114,14 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         {
             var taken = TakenKeys();
             List<ConnectionProfile> added = [];
-            foreach (var (name, settings) in imported)
+            foreach (var (name, settings, variables) in imported)
             {
                 var free = name.FirstFree("", taken);
                 taken.Add(free.Key);
-                added.Add(new(ProfileId.New(), free, settings));
+                added.Add(new(ProfileId.New(), free, settings) { Variables = variables });
             }
 
-            if (await WriteAsync(new() { Put = added }).ConfigureAwait(false) is { } failure)
+            if (await WriteAsync(Adding(added)).ConfigureAwait(false) is { } failure)
             {
                 return new ImportOutcome.Failed(failure);
             }
@@ -136,9 +141,9 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
 
     public void Dispose() => _oneWrite.Dispose();
 
-    private async Task<SaveOutcome> PutAsync(ConnectionProfile profile)
+    private async Task<SaveOutcome> PutAsync(ConnectionProfile profile, ConfigurationChange change)
     {
-        if (await WriteAsync(new() { Put = [profile] }).ConfigureAwait(false) is { } failure)
+        if (await WriteAsync(change).ConfigureAwait(false) is { } failure)
         {
             return failure == StorageFailure.NameInUse ? new SaveOutcome.NameInUse() : new SaveOutcome.Failed(failure);
         }
@@ -146,6 +151,13 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         Replace(profile);
         return new SaveOutcome.Saved(profile);
     }
+
+    /// <summary>What stores new profiles together with their variables, all of them or none.</summary>
+    private static ConfigurationChange Adding(IReadOnlyList<ConnectionProfile> profiles) => new()
+    {
+        Put = profiles,
+        PutVariables = [.. profiles.SelectMany(profile => profile.Variables, (profile, variable) => new OwnedVariable(profile.Id, variable))],
+    };
 
     private void Replace(ConnectionProfile profile) => Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
 

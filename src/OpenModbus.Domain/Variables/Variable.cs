@@ -11,7 +11,7 @@ public sealed record Variable
     private Variable(VariableId id, VariableName name, VariableDescription description, ReadRange range, AddressBase addressBase, Interpretation interpretation, bool isObserved) =>
         (Id, Name, Description, Range, Base, Interpretation, IsObserved) = (id, name, description, range, addressBase, interpretation, isObserved);
 
-    public VariableId Id { get; }
+    public VariableId Id { get; private init; }
 
     public VariableName Name { get; }
 
@@ -41,6 +41,9 @@ public sealed record Variable
             : ReadRange.Create(area, first, interpretation.Quantity).Value is { } range
                 ? new Variable(id, name, description, range, addressBase, interpretation, isObserved)
                 : InputError.AddressOutOfRange;
+
+    /// <summary>An equal variable for another connection, where a change to one leaves the other as it was.</summary>
+    public Variable Copy() => this with { Id = VariableId.New() };
 
     public Variable WithObserved(bool isObserved) => this with { IsObserved = isObserved };
 

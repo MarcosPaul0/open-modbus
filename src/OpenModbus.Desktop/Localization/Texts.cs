@@ -55,6 +55,9 @@ internal abstract class Texts
     public abstract string Remove { get; }
     public abstract string CopyMarker { get; }
     public abstract string RemoveWarning { get; }
+
+    /// <summary>The same warning for a connection, with how many variables go with it.</summary>
+    public string RemoveConnectionWarning(int variables) => variables == 0 ? RemoveWarning : $"{VariablesRemoved(variables)} {RemoveWarning}";
     public abstract string RemoveTitle(string connection);
     public abstract string ConfigurationNewer { get; }
     public abstract string AccessDenied { get; }
@@ -121,6 +124,7 @@ internal abstract class Texts
     public abstract string StateHint { get; }
     public abstract string TextOfRegisters(int registers);
     public abstract string OrderDetail(RegisterOrder order);
+    protected abstract string VariablesRemoved(int count);
     protected abstract string UnsignedInteger(int bits);
     protected abstract string SignedInteger(int bits);
     protected abstract string FloatingPoint(int bits);

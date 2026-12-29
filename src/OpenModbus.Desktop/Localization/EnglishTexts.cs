@@ -44,6 +44,7 @@ internal sealed class EnglishTexts : Texts
     public override string Remove => "Remove";
     public override string CopyMarker => " (copy)";
     public override string RemoveWarning => "This cannot be undone.";
+    protected override string VariablesRemoved(int count) => count == 1 ? "1 variable will be removed too." : $"{count} variables will be removed too.";
     public override string RemoveTitle(string connection) => $"Remove \"{connection}\"?";
     public override string ConfigurationNewer => "A newer version of the application saved this file";
     public override string AccessDenied => "The operating system refused access to the file";

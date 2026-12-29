@@ -93,10 +93,50 @@ public sealed class ExportAndImportScreenTests
         Assert.Equal(["Pump", "PUMP (2)", "Pump (2) (2)"], run.Connections.Order(StringComparer.OrdinalIgnoreCase));
     }
 
+    [AvaloniaFact(DisplayName = "VAR-63 VAR-65 an imported connection has equal variables, and the ones that exist stay as they were")]
+    public async Task ImportsVariables()
+    {
+        using var folder = new TemporaryFolder();
+        using var run = new ScreenRun(folder: folder);
+        await run.StoreAsync(["Boiler"]);
+        await run.StoreVariablesAsync(["Level", "Pressure"]);
+        run.ViewModel.Refresh();
+        run.Files.Choice = Path.Combine(folder.Path, "boiler.json");
+        run.Pick("Export", "Boiler");
+        await run.SettleAsync();
+        await run.StoreVariablesAsync(["Added later"]);
+        var before = run.Stored.Single();
+
+        run.Pick("Import");
+        await run.SettleAsync();
+
+        using var again = new ScreenRun(folder: folder);
+        Assert.Equal(["Boiler", "Boiler (2)"], again.Stored.Select(connection => connection.Name.Value));
+        Assert.Equal(before, again.Stored[0]);
+        Assert.Equal(["Level", "Pressure"], again.Stored[1].Variables.Select(variable => variable.Name.Value));
+        Assert.Empty(before.Variables.Select(variable => variable.Id).Intersect(again.Stored[1].Variables.Select(variable => variable.Id)));
+        Assert.Equal(run.Stored, again.Stored);
+    }
+
+    [AvaloniaFact(DisplayName = "VAR-66 an invalid variable keeps every connection of the file out, and its connection is named")]
+    public async Task RefusesInvalidVariable()
+    {
+        using var run = new ScreenRun();
+        run.Files.Choice = Path.Combine(run.Folder.Path, "file.json");
+        var content = $$"""{ "format": "openmodbus-profiles", "version": 2, "profiles": [{{Profile("Pump")}},{{Profile("Mill").Replace("}", ", \"variables\": [{ \"name\": \"Level\" }] }")}}] }""";
+        await File.WriteAllTextAsync(run.Files.Choice, content, TestContext.Current.CancellationToken);
+
+        run.Pick("Import");
+        await run.SettleAsync();
+
+        Assert.Equal(["Nothing was imported. Connection 2 of the file, \"Mill\", is invalid."], run.TextsOf("Message"));
+        Assert.Empty(run.Stored);
+    }
+
     [AvaloniaTheory(DisplayName = "PROF-36 a file that cannot be used imports nothing and shows its own reason")]
     [InlineData(null, "The file could not be opened")]
     [InlineData("{}", "This is not a file of OpenModbus connections")]
-    [InlineData("""{ "format": "openmodbus-profiles", "version": 2 }""", "A newer version of the application exported this file")]
+    [InlineData("""{ "format": "openmodbus-profiles", "version": 3 }""", "A newer version of the application exported this file")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [] }""", "The file has no connection")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "name": "Pump", "type": "tcp" }] }""", "Connection 1 of the file, \"Pump\", is invalid")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "type": "tcp" }] }""", "Connection 1 of the file is invalid")]

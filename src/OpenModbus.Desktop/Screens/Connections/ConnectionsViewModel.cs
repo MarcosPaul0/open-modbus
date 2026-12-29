@@ -158,7 +158,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         var answer = await _questions.AskAsync(new(
             _localizer,
             texts => texts.RemoveTitle(connection.Name.Value),
-            texts => texts.RemoveWarning,
+            texts => texts.RemoveConnectionWarning(connection.Variables.Count),
             texts => texts.Remove,
             texts => texts.Cancel,
             ButtonVariant.Destructive));

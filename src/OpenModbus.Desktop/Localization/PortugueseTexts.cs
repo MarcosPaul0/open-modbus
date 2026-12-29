@@ -44,6 +44,7 @@ internal sealed class PortugueseTexts : Texts
     public override string Remove => "Remover";
     public override string CopyMarker => " (cópia)";
     public override string RemoveWarning => "Isto não pode ser desfeito.";
+    protected override string VariablesRemoved(int count) => count == 1 ? "1 variável também será removida." : $"{count} variáveis também serão removidas.";
     public override string RemoveTitle(string connection) => $"Remover \"{connection}\"?";
     public override string ConfigurationNewer => "Uma versão mais nova do aplicativo salvou este arquivo";
     public override string AccessDenied => "O sistema operacional negou o acesso ao arquivo";

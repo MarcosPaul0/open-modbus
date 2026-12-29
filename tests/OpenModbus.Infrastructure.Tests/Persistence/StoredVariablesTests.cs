@@ -79,5 +79,18 @@ public sealed class StoredVariablesTests : StoreTestBase
         Assert.Equal(("Mill", level), (stored.Name.Value, Assert.Single(stored.Variables)));
     }
 
+    [Fact(DisplayName = "VAR-68 a removed profile takes all of its variables from the disk, and no other")]
+    public async Task RemovesVariablesOfProfile()
+    {
+        var (boiler, mill) = (Profile("Boiler"), Profile("Mill"));
+        await Open().WriteAsync(new() { Put = [boiler, mill], PutVariables = [new(boiler.Id, Variable("Level")), new(boiler.Id, Variable("Pump")), new(mill.Id, Variable("Level"))] }, Token);
+        Assert.Equal(3L, Query("SELECT count(*) FROM variable"));
+
+        Assert.Null(await Open().WriteAsync(new() { Removed = boiler.Id }, Token));
+
+        Assert.Equal(1L, Query("SELECT count(*) FROM variable"));
+        Assert.Single(Assert.Single(await ProfilesAsync()).Variables);
+    }
+
     private async Task<IReadOnlyList<ConnectionProfile>> ProfilesAsync() => Assert.IsType<LoadOutcome.Loaded>(await Create().LoadAsync(Token)).Profiles;
 }
