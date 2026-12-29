@@ -34,6 +34,16 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         SelectedBase = AddressBases[0];
         Address = new(localizer, "0");
         Quantity = new(localizer, "10");
+        profiles.Opened += (_, _) => Reset();
+        profiles.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ProfilesViewModel.IsBusy))
+            {
+                ReadCommand.NotifyCanExecuteChanged();
+                TestCommand.NotifyCanExecuteChanged();
+                DisconnectCommand.NotifyCanExecuteChanged();
+            }
+        };
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -104,7 +114,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowsNothingRead { get; private set; } = true;
 
-    private bool IsIdle => !IsRunning;
+    private bool IsIdle => !IsRunning && !Profiles.IsBusy;
 
     private bool CanDisconnect => IsConnected && IsIdle;
 
@@ -178,6 +188,16 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         _session.Disconnect();
         IsConnected = _session.IsConnected;
     }
+
+    /// <summary>Values of one server must never stay on screen beside the settings of another.</summary>
+    private void Reset()
+    {
+        Disconnect();
+        (Rows, ShowsNothingRead) = ([], true);
+        Message.Clear();
+    }
+
+    partial void OnIsRunningChanged(bool value) => Profiles.IsDeviceBusy = value;
 
     private async Task RunAsync(Func<Task> operation)
     {

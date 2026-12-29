@@ -29,6 +29,11 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
     public Task<SaveOutcome> SaveAsync(ProfileId? id, ProfileName name, TcpSettings settings) =>
         RunAloneAsync<SaveOutcome>(async () =>
         {
+            if (Profiles.Any(other => other.Id != id && other.Name.Key == name.Key))
+            {
+                return new SaveOutcome.NameInUse();
+            }
+
             var profile = new ConnectionProfile(id ?? ProfileId.New(), name, settings);
             if (await WriteAsync(new() { Put = [profile], Selected = profile.Id }).ConfigureAwait(false) is { } failure)
             {
@@ -38,6 +43,14 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
             Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
             Selected = profile;
             return new SaveOutcome.Saved(profile);
+        });
+
+    /// <summary>Remembers the profile that the next run opens with. The selection holds in this run even when it cannot be stored.</summary>
+    public Task<StorageFailure?> SelectAsync(ConnectionProfile profile) =>
+        RunAloneAsync(() =>
+        {
+            Selected = profile;
+            return WriteAsync(new() { Selected = profile.Id });
         });
 
     public void Dispose() => _oneWrite.Dispose();

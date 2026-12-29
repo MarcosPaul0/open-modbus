@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:connections="using:OpenModbus.Domain.Connections"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
              xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
              x:Class="OpenModbus.Desktop.Screens.Connections.Components.ProfileBar"
              x:ClassModifier="internal"
@@ -9,7 +10,8 @@
     <ComboBox Name="Profile"
               Width="220"
               ItemsSource="{Binding Profiles}"
-              SelectedItem="{Binding Selected, Mode=OneWay}"
+              SelectedItem="{Binding Selected}"
+              IsEnabled="{Binding CanAct}"
               PlaceholderText="{Binding NothingSelected}"
               AutomationProperties.Name="{Binding Texts.Profile}">
       <ComboBox.ItemTemplate>
@@ -18,5 +20,6 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
+    <ui:Button Name="NewProfile" Variant="Outline" Content="{Binding Texts.NewProfile}" Command="{Binding NewCommand}" />
   </StackPanel>
 </UserControl>

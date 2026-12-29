@@ -30,6 +30,25 @@ internal sealed class ProfileForm(Localizer localizer)
         }
     }
 
+    /// <summary>
+    /// Follows the profile that was stored from what was typed before. A field that changed since then
+    /// keeps its text, because the user did not save that.
+    /// </summary>
+    public void Accept(ConnectionProfile profile, IReadOnlyList<string> typed)
+    {
+        Profile = profile;
+        foreach (var ((field, text), before) in InitialTexts(profile).Zip(typed))
+        {
+            if (field.Text == before)
+            {
+                field.Text = text;
+            }
+        }
+    }
+
+    /// <summary>The texts in the order of the fields.</summary>
+    public IReadOnlyList<string> Typed() => [.. InitialTexts(Profile).Select(initial => initial.Field.Text)];
+
     public ProfileName? CreateName() => Check(Name, ProfileName.Create(Name.Text), texts => texts.NameLength(ProfileName.MaxLength));
 
     public TcpSettings? CreateSettings()

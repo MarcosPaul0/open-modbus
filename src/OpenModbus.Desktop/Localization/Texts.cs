@@ -27,6 +27,7 @@ internal abstract class Texts
     public abstract string NoProfileSaved { get; }
     public abstract string Save { get; }
     public abstract string ProfileSaved { get; }
+    public abstract string NameInUse { get; }
     public abstract string NameLength(int max);
 
     public abstract string Reading { get; }

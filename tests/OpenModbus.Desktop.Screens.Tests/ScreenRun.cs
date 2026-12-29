@@ -148,6 +148,36 @@ internal sealed class ScreenRun : IDisposable
         Type("ProfileName", name);
     }
 
+    /// <summary>Saves one profile per name, each with its own Unit ID counted from 1, and leaves the last one selected.</summary>
+    public async Task CreateProfilesAsync(params string[] names)
+    {
+        foreach (var (index, name) in names.Index())
+        {
+            Click("NewProfile");
+            Describe(name);
+            Type("Unit", $"{index + 1}");
+            await SaveAsync();
+        }
+    }
+
+    /// <summary>Stores profiles without typing them, for the tests that need many.</summary>
+    public async Task StoreAsync(IEnumerable<string> names)
+    {
+        var workspace = _services.GetRequiredService<Workspace>();
+        var settings = new TcpSettings(new(ServerHost.Create("plc.local").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!);
+        foreach (var name in names)
+        {
+            await workspace.SaveAsync(null, ProfileName.Create(name).Value!, settings);
+        }
+
+        Click("NewProfile");
+    }
+
+    /// <summary>Waits until every write that the screen started is stored.</summary>
+    public Task WritesAsync() => ViewModel.Profiles.WhenWrittenAsync();
+
+    public void ChooseProfile(string name) => Choose("Profile", Profiles.ToList().IndexOf(name));
+
     public IReadOnlyList<string?> Form => [.. new[] { "ProfileName", "Host", "Port", "Unit", "Timeout" }.Select(name => Find<TextBox>(name).Text)];
 
     public string? SelectedProfile => (Find<ComboBox>("Profile").SelectedItem as ConnectionProfile)?.Name.Value;
