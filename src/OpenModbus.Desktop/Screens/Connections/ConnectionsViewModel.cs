@@ -43,6 +43,8 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     /// <summary>The session is connected to this connection.</summary>
     public event EventHandler<ConnectionProfile>? Connected;
 
+    public event EventHandler? SettingsRequested;
+
     public Texts Texts => _localizer.Texts;
 
     public OperationMessage Message { get; }
@@ -158,6 +160,9 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task ExportAsync(ConnectionProfile connection) =>
         await RunAsync(() => ExportAsync(connection, Texts.Export, $"{FileNameOf(connection.Name)}.json"));
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand(CanExecute = nameof(CanExportAll))]
     private async Task ExportAllAsync() => await RunAsync(() => ExportAsync(null, Texts.ExportAll, "openmodbus.json"));
@@ -293,7 +298,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     private void RefreshCommands()
     {
-        foreach (var command in new IRelayCommand[] { ConnectCommand, NewCommand, EditCommand, DuplicateCommand, RemoveCommand, ExportCommand, ExportAllCommand, ImportCommand })
+        foreach (var command in new IRelayCommand[] { ConnectCommand, NewCommand, EditCommand, DuplicateCommand, RemoveCommand, ExportCommand, ExportAllCommand, ImportCommand, OpenSettingsCommand })
         {
             command.NotifyCanExecuteChanged();
         }

@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Settings"
+             x:Class="OpenModbus.Desktop.Screens.Settings.SettingsView"
+             x:ClassModifier="internal"
+             x:DataType="screen:SettingsViewModel">
+  <StackPanel Spacing="12" Margin="16">
+    <StackPanel Orientation="Horizontal" Spacing="16">
+      <ui:Button Name="Back" Variant="Outline" Content="{Binding Texts.BackToConnections}" Command="{Binding BackCommand}" />
+      <TextBlock Name="ScreenTitle" Classes="title" Text="{Binding Texts.Settings}" VerticalAlignment="Center" />
+    </StackPanel>
+    <ui:Card>
+      <ui:Field Label="{Binding Texts.Language}" HorizontalAlignment="Left">
+        <ComboBox Name="Language" Width="240" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="screen:LanguageOption">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </ui:Field>
+    </ui:Card>
+    <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+    <TextBlock Name="Message" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+  </StackPanel>
+</UserControl>

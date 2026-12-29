@@ -39,7 +39,7 @@ src/
         Fonts/                    fonts shipped with the app, with their license
       Shared/                     planned: domain parts used by two or more screens
     Screens/
-      <Screen>/                   Connections, Reading; planned: Variables, Alerts
+      <Screen>/                   Connections, Reading, Settings; planned: Variables, Alerts
         <Screen>View.axaml
         <Screen>ViewModel.cs
         Components/               parts of this screen only

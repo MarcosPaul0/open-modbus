@@ -16,6 +16,7 @@ using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Connections.Components;
 using OpenModbus.Desktop.Screens.Reading;
+using OpenModbus.Desktop.Screens.Settings;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
@@ -62,6 +63,8 @@ internal sealed class ScreenRun : IDisposable
     public ConnectionsViewModel ViewModel => _services.GetRequiredService<ConnectionsViewModel>();
 
     public ReadingViewModel Reading => _services.GetRequiredService<ReadingViewModel>();
+
+    public SettingsViewModel Settings => _services.GetRequiredService<SettingsViewModel>();
 
     public Questions Questions => _services.GetRequiredService<Questions>();
 
@@ -165,6 +168,20 @@ internal sealed class ScreenRun : IDisposable
 
     /// <summary>What the window shows now.</summary>
     public bool ShowsReadings => Window.GetVisualDescendants().OfType<ReadingView>().Any();
+
+    public void OpenSettings()
+    {
+        Click("Settings");
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Returns from the settings, which waits for the choice to be stored.</summary>
+    public async Task LeaveSettingsAsync()
+    {
+        Click("Back");
+        await (Settings.BackCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not leave the settings."));
+        Dispatcher.UIThread.RunJobs();
+    }
 
     public async Task ReadAsync()
     {

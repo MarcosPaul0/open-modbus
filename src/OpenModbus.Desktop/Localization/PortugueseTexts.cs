@@ -4,6 +4,7 @@ internal sealed class PortugueseTexts : Texts
 {
     public override string Connections => "Conexões";
     public override string Language => "Idioma";
+    public override string Settings => "Configurações";
     public override string Host => "Host";
     public override string Port => "Porta";
     public override string UnitId => "Unit ID";

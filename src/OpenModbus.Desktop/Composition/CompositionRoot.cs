@@ -7,6 +7,7 @@ using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Reading;
+using OpenModbus.Desktop.Screens.Settings;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Infrastructure;
@@ -39,6 +40,7 @@ internal static class CompositionRoot
                 services.GetRequiredService<Localizer>()))
             .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<ReadingViewModel>()
+            .AddSingleton<SettingsViewModel>()
             .AddSingleton<MainWindowViewModel>();
 
     /// <summary>Fails here, before any window opens, when a registration is incomplete.</summary>

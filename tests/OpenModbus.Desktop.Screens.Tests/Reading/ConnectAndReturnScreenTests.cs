@@ -174,7 +174,7 @@ public sealed class ConnectAndReturnScreenTests
         run.Click("Connect");
 
         Assert.Equal(["Waiting for the device…"], run.TextsOf("Running"));
-        Assert.All(["Connect", "NewConnection", "Import", "ExportAll"], name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
+        Assert.All(["Connect", "NewConnection", "Settings", "Import", "ExportAll"], name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
         Assert.Empty(run.EnabledActions("Boiler"));
 
         run.Click("Cancel");
