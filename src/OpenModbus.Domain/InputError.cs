@@ -13,4 +13,9 @@ public enum InputError
     QuantityOutOfRange,
     DescriptionTooLong,
     NameInUse,
+    BitOutOfRange,
+    TextLengthOutOfRange,
+
+    /// <summary>A bit area has nothing to interpret, and a register always has.</summary>
+    InterpretationMismatch,
 }

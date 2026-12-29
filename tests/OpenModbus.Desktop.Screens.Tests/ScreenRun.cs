@@ -13,6 +13,7 @@ using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Interaction;
+using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Connections.Components;
 using OpenModbus.Desktop.Screens.Reading;
@@ -82,6 +83,12 @@ internal sealed class ScreenRun : IDisposable
     public T Find<T>(string name)
         where T : Control => Window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
+    public bool IsShown(string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        return Window.GetVisualDescendants().OfType<Control>().Any(control => control.Name == name && control.IsEffectivelyVisible);
+    }
+
     /// <summary>The text of every visible control with that name, from top to bottom.</summary>
     public IReadOnlyList<string?> TextsOf(string name)
     {
@@ -150,13 +157,20 @@ internal sealed class ScreenRun : IDisposable
         Type("Port", $"{Server.Port}");
     }
 
-    /// <summary>Stores a connection to the simulated server and opens it, which shows the screen of the readings.</summary>
+    /// <summary>
+    /// Opens a new connection to the simulated server, on the screen of the readings. The connection is stored
+    /// without the modal, which has its own tests, because each click costs a drawing of the window.
+    /// </summary>
     public async Task ConnectAsync(string unit = "1", string timeout = "1000", string name = "Boiler")
     {
-        OpenNew(name);
-        Type("Unit", unit);
-        Type("Timeout", timeout);
-        await SaveAsync();
+        var endpoint = new TcpEndpoint(ServerHost.Create(SimulatedServer.Host).Value!, TcpPort.Create(Server.Port).Value!);
+        var settings = new TcpSettings(
+            endpoint,
+            UnitId.Create(int.Parse(unit, CultureInfo.InvariantCulture)).Value!,
+            ResponseTimeout.Create(int.Parse(timeout, CultureInfo.InvariantCulture)).Value!);
+        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings);
+        Assert.IsType<SaveOutcome.Saved>(stored);
+        ViewModel.Refresh();
         await ConnectStoredAsync(name);
         ShowReading();
     }
@@ -407,6 +421,32 @@ internal sealed class ScreenRun : IDisposable
 
     /// <summary>Name, description and address as the open modal of a variable shows them.</summary>
     public IReadOnlyList<string?> VariableForm => [.. new[] { "VariableEditName", "VariableEditDescription", "VariableEditAddress" }.Select(name => Find<TextBox>(name).Text)];
+
+    /// <summary>Picks an interpretation by the name that the selector shows.</summary>
+    public void ChooseInterpretation(string name)
+    {
+        Choose("VariableEditInterpretation", Interpretations.ToList().FindIndex(option => option.Name == name));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public string? InterpretationShown => (Find<ComboBox>("VariableEditInterpretation").SelectedItem as LocalizedOption)?.Name;
+
+    private IEnumerable<LocalizedOption> Interpretations => Find<ComboBox>("VariableEditInterpretation").Items.Cast<LocalizedOption>();
+
+    /// <summary>The orders that the open modal offers.</summary>
+    public IReadOnlyList<OrderOption> Orders => [.. OrderTiles.Select(tile => (OrderOption)tile.DataContext!)];
+
+    /// <summary>The order that the open modal marks.</summary>
+    public string SelectedOrder => ((OrderOption)OrderTiles.Single(tile => tile.IsChecked == true).DataContext!).Name;
+
+    public void ChooseOrder(string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Click(OrderTiles.Single(tile => ((OrderOption)tile.DataContext!).Name == name));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private IEnumerable<RadioButton> OrderTiles => Window.GetVisualDescendants().OfType<RadioButton>().Where(tile => tile.Name == "VariableEditOrder");
 
     /// <summary>Clicks the checkbox of a variable and waits until the choice is stored.</summary>
     public async Task ToggleObservedAsync(string variable)

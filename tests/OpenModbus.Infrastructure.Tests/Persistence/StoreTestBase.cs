@@ -37,14 +37,14 @@ public abstract class StoreTestBase : IDisposable
         ProfileName.Create(name).Value!,
         new(new(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!), UnitId.Create(unit).Value!, ResponseTimeout.Create(timeout).Value!));
 
-    protected static Variable Variable(string name, int address = 0, string description = "", ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, bool isObserved = true) => Domain.Variables.Variable.Create(
+    protected static Variable Variable(string name, int address = 0, string description = "", ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, bool isObserved = true, Interpretation? interpretation = null) => Domain.Variables.Variable.Create(
         VariableId.New(),
         VariableName.Create(name).Value!,
         VariableDescription.Create(description).Value!,
         area,
         ModbusAddress.Create(address, AddressBase.Zero).Value!,
         addressBase,
-        new Interpretation.Number(NumberType.UInt16),
+        interpretation ?? new Interpretation.Number(NumberType.UInt16),
         isObserved).Value!;
 
     /// <summary>Runs SQL on the database directly, without the code under test.</summary>

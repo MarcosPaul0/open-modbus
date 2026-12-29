@@ -37,9 +37,10 @@ public sealed record Variable
         AddressBase addressBase,
         Interpretation interpretation,
         bool isObserved) =>
-        ReadRange.Create(area, first, interpretation.Quantity).Value is { } range
-            ? new Variable(id, name, description, range, addressBase, interpretation, isObserved)
-            : InputError.AddressOutOfRange;
+        !interpretation.Suits(area) ? InputError.InterpretationMismatch
+            : ReadRange.Create(area, first, interpretation.Quantity).Value is { } range
+                ? new Variable(id, name, description, range, addressBase, interpretation, isObserved)
+                : InputError.AddressOutOfRange;
 
     public Variable WithObserved(bool isObserved) => this with { IsObserved = isObserved };
 

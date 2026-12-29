@@ -20,6 +20,46 @@ public sealed class StoredVariablesTests : StoreTestBase
         Assert.Equal("Pump", Assert.Single(profiles.Single(profile => profile.Id == mill.Id).Variables).Name.Value);
     }
 
+    [Fact(DisplayName = "VAR-60 every interpretation is the same after reopening")]
+    public async Task KeepsInterpretations()
+    {
+        var boiler = Profile("Boiler");
+        List<Variable> variables =
+        [
+            Variable("A coil", area: ModbusArea.Coils, interpretation: new Interpretation.State()),
+            Variable("A discrete input", area: ModbusArea.DiscreteInputs, interpretation: new Interpretation.State()),
+            Variable("B bit", interpretation: new Interpretation.Bit(BitNumber.Create(15).Value!)),
+            .. from type in Enum.GetValues<NumberType>() from order in Enum.GetValues<RegisterOrder>() select Variable($"C {type} {order}", interpretation: new Interpretation.Number(type, order)),
+            Variable("D text", interpretation: new Interpretation.Text(TextLength.Create(125).Value!, SwapsBytes: true)),
+            Variable("E text", interpretation: new Interpretation.Text(TextLength.Create(1).Value!, SwapsBytes: false)),
+        ];
+        await Open().WriteAsync(new() { Put = [boiler], PutVariables = [.. variables.Select(variable => new OwnedVariable(boiler.Id, variable))] }, Token);
+
+        Assert.Equal(variables.OrderBy(variable => variable.Name.Key, StringComparer.Ordinal), Assert.Single(await ProfilesAsync()).Variables);
+    }
+
+    [Theory(DisplayName = "VAR-60 PROF-26 a stored variable that makes no sense counts as a damaged configuration, which is put aside")]
+    [InlineData("interpretation = 'int128'")]
+    [InlineData("interpretation = 'state'")]
+    [InlineData("interpretation = 'bit', bit = 16")]
+    [InlineData("interpretation = 'text', registers = 126, swaps_bytes = 0")]
+    [InlineData("interpretation = 'text', registers = 1, swaps_bytes = NULL")]
+    [InlineData("register_order = 'DBCA'")]
+    [InlineData("register_order = NULL")]
+    [InlineData("area = 'files'")]
+    [InlineData("address = 65536")]
+    [InlineData("address = 65535, interpretation = 'int32'")]
+    [InlineData("address_base = 2")]
+    [InlineData("name = ' '")]
+    public async Task RefusesInvalidVariable(string change)
+    {
+        var boiler = Profile("Boiler");
+        await Open().WriteAsync(new() { Put = [boiler], PutVariables = [new(boiler.Id, Variable("Level"))] }, Token);
+        Query($"UPDATE variable SET {change}");
+
+        Assert.IsType<LoadOutcome.Replaced>(await Create().LoadAsync(Token));
+    }
+
     [Fact(DisplayName = "VAR-67 a profile that is stored again keeps its variables")]
     public async Task KeepsVariablesOfChangedProfile()
     {

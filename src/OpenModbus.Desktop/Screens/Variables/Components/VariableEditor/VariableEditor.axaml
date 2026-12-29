@@ -11,34 +11,73 @@
       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
     </DataTemplate>
   </UserControl.DataTemplates>
-  <ui:Dialog Title="{Binding Title}" HorizontalContentAlignment="Stretch">
-    <StackPanel Spacing="16">
-      <StackPanel Spacing="12" IsEnabled="{Binding CanType}">
-        <ui:Field Label="{Binding Texts.ConnectionName}" Error="{Binding Form.Name.Error}">
-          <TextBox Name="VariableEditName" Text="{Binding Form.Name.Text}" />
-        </ui:Field>
-        <ui:Field Label="{Binding Texts.OptionalDescription}" Error="{Binding Form.Description.Error}">
-          <TextBox Name="VariableEditDescription" Text="{Binding Form.Description.Text}" />
-        </ui:Field>
-        <ui:Field Label="{Binding Texts.Area}">
-          <ComboBox Name="VariableEditArea" HorizontalAlignment="Stretch" ItemsSource="{Binding Form.Areas}" SelectedItem="{Binding Form.SelectedArea}" />
-        </ui:Field>
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-          <ui:Field Label="{Binding Texts.AddressBase}">
-            <ComboBox Name="VariableEditBase" HorizontalAlignment="Stretch" ItemsSource="{Binding Form.AddressBases}" SelectedItem="{Binding Form.SelectedBase}" />
-          </ui:Field>
-          <ui:Field Grid.Column="1" Label="{Binding Texts.Address}" Error="{Binding Form.Address.Error}" Hint="{Binding Form.SentAddress}">
-            <TextBox Name="VariableEditAddress" Text="{Binding Form.Address.Text}" />
-          </ui:Field>
-        </Grid>
+  <ui:Dialog Title="{Binding Title}" CardWidth="722" HorizontalContentAlignment="Stretch">
+    <Grid RowDefinitions="*,Auto,Auto">
+      <!-- The scroll bar stands outside the fields. -->
+      <ScrollViewer Name="VariableEditScroll" Margin="0,0,-16,0" IsEnabled="{Binding CanType}">
         <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
-        <CheckBox Name="VariableEditObserved" DataContext="{Binding Form}" Content="{Binding Texts.ObserveAfterSaving}" IsChecked="{Binding IsObserved}" />
-      </StackPanel>
-      <TextBlock Name="VariableEditMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
-      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <ui:Button Name="CancelVariable" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
-        <ui:Button Name="SaveVariable" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
-      </StackPanel>
-    </StackPanel>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="24" Margin="0,0,16,0" DataContext="{Binding Form}">
+          <StackPanel Spacing="12">
+            <ui:Field Label="{Binding Texts.ConnectionName}" Error="{Binding Name.Error}">
+              <TextBox Name="VariableEditName" Text="{Binding Name.Text}" />
+            </ui:Field>
+            <ui:Field Label="{Binding Texts.OptionalDescription}" Error="{Binding Description.Error}">
+              <TextBox Name="VariableEditDescription" Text="{Binding Description.Text}" />
+            </ui:Field>
+            <ui:Field Label="{Binding Texts.Area}">
+              <ComboBox Name="VariableEditArea" HorizontalAlignment="Stretch" ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}" />
+            </ui:Field>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <ui:Field Label="{Binding Texts.AddressBase}">
+                <ComboBox Name="VariableEditBase" HorizontalAlignment="Stretch" ItemsSource="{Binding AddressBases}" SelectedItem="{Binding SelectedBase}" />
+              </ui:Field>
+              <ui:Field Grid.Column="1" Label="{Binding Texts.Address}" Error="{Binding Address.Error}" Hint="{Binding SentAddress}">
+                <TextBox Name="VariableEditAddress" Text="{Binding Address.Text}" />
+              </ui:Field>
+            </Grid>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="12">
+            <TextBlock Name="VariableStateHint" Classes="caption" Text="{Binding Texts.StateHint}" TextWrapping="Wrap" IsVisible="{Binding IsState}" />
+            <ui:Field Label="{Binding Texts.InterpretationLabel}" IsVisible="{Binding IsRegisters}">
+              <ComboBox Name="VariableEditInterpretation" HorizontalAlignment="Stretch" ItemsSource="{Binding Interpretations}" SelectedItem="{Binding SelectedInterpretation}" />
+            </ui:Field>
+            <ui:Field Label="{Binding Texts.OrderLabel}" IsVisible="{Binding HasOrder}">
+              <ItemsControl Name="VariableEditOrders" ItemsSource="{Binding Orders}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="screen:OrderOption">
+                    <RadioButton Name="VariableEditOrder" Classes="tile" GroupName="Order" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="value" Text="{Binding Name}" FontWeight="SemiBold" />
+                        <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </RadioButton>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ui:Field>
+            <ui:Field Label="{Binding Texts.SingleBit}" Error="{Binding Bit.Error}" Hint="{Binding Texts.BitHint}" IsVisible="{Binding IsBit}">
+              <TextBox Name="VariableEditBit" Text="{Binding Bit.Text}" />
+            </ui:Field>
+            <ui:Field Label="{Binding Texts.Registers}" Error="{Binding Registers.Error}" Hint="{Binding Texts.RegistersHint}" IsVisible="{Binding IsText}">
+              <TextBox Name="VariableEditRegisters" Text="{Binding Registers.Text}" />
+            </ui:Field>
+            <CheckBox Name="VariableEditSwapsBytes" Content="{Binding Texts.SwapsBytes}" IsChecked="{Binding SwapsBytes}" IsVisible="{Binding IsText}" />
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+      <TextBlock Grid.Row="1" Name="VariableEditMessage" Classes="message" Margin="0,16,0,0" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
+        <Panel IsEnabled="{Binding CanType}">
+          <CheckBox Name="VariableEditObserved" DataContext="{Binding Form}" VerticalAlignment="Center" HorizontalAlignment="Left" Content="{Binding Texts.ObserveAfterSaving}" IsChecked="{Binding IsObserved}" />
+        </Panel>
+        <ui:Button Grid.Column="1" Name="CancelVariable" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+        <ui:Button Grid.Column="2" Name="SaveVariable" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
+      </Grid>
+    </Grid>
   </ui:Dialog>
 </UserControl>

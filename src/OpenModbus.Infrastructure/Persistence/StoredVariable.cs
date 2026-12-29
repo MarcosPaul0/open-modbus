@@ -1,5 +1,6 @@
 using OpenModbus.Domain;
 using OpenModbus.Domain.Variables;
+using Kind = OpenModbus.Domain.Variables.Interpretation;
 
 namespace OpenModbus.Infrastructure.Persistence;
 
@@ -25,7 +26,29 @@ internal sealed record StoredVariable(
     string? Unit,
     bool? IsObserved)
 {
-    private const string UInt16 = "uint16";
+    private const string State = "state";
+    private const string SingleBit = "bit";
+    private const string Characters = "text";
+
+    private static readonly IReadOnlyDictionary<NumberType, string> _types = new Dictionary<NumberType, string>
+    {
+        [NumberType.UInt16] = "uint16",
+        [NumberType.Int16] = "int16",
+        [NumberType.UInt32] = "uint32",
+        [NumberType.Int32] = "int32",
+        [NumberType.UInt64] = "uint64",
+        [NumberType.Int64] = "int64",
+        [NumberType.Float32] = "float32",
+        [NumberType.Float64] = "float64",
+    };
+
+    private static readonly IReadOnlyDictionary<RegisterOrder, string> _orders = new Dictionary<RegisterOrder, string>
+    {
+        [RegisterOrder.Abcd] = "ABCD",
+        [RegisterOrder.Cdab] = "CDAB",
+        [RegisterOrder.Badc] = "BADC",
+        [RegisterOrder.Dcba] = "DCBA",
+    };
 
     private static readonly IReadOnlyDictionary<ModbusArea, string> _areas = new Dictionary<ModbusArea, string>
     {
@@ -35,32 +58,62 @@ internal sealed record StoredVariable(
         [ModbusArea.InputRegisters] = "input-registers",
     };
 
-    public static StoredVariable Of(Variable variable) => new(
-        variable.Name.Value,
-        variable.Description.Value,
-        _areas[variable.Range.Area],
-        variable.Range.Start.Value,
-        (int)variable.Base,
-        UInt16,
-        Order: "ABCD",
-        Bit: null,
-        Registers: null,
-        SwapsBytes: null,
-        Scale: "1",
-        Offset: "0",
-        Decimals: null,
-        Unit: "",
-        variable.IsObserved);
+    public static StoredVariable Of(Variable variable)
+    {
+        var stored = new StoredVariable(
+            variable.Name.Value,
+            variable.Description.Value,
+            _areas[variable.Range.Area],
+            variable.Range.Start.Value,
+            (int)variable.Base,
+            State,
+            Order: null,
+            Bit: null,
+            Registers: null,
+            SwapsBytes: null,
+            Scale: null,
+            Offset: null,
+            Decimals: null,
+            Unit: null,
+            variable.IsObserved);
+        return variable.Interpretation switch
+        {
+            Kind.State => stored,
+            Kind.Bit(var number) => stored with { Interpretation = SingleBit, Bit = number.Value },
+            Kind.Text(var length, var swaps) => stored with { Interpretation = Characters, Registers = length.Value, SwapsBytes = swaps },
+            Kind.Number number => stored with
+            {
+                Interpretation = _types[number.Type],
+                Order = _orders[number.Order],
+                Scale = "1",
+                Offset = "0",
+                Unit = "",
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(variable)),
+        };
+    }
 
     /// <summary>The variable, or null when some value of it makes no sense.</summary>
     public Variable? ToVariable(VariableId id) =>
         VariableName.Create(Name).Value is { } name
         && VariableDescription.Create(Description).Value is { } description
-        && _areas.Where(area => area.Value == Area).Select(area => (ModbusArea?)area.Key).SingleOrDefault() is { } area
+        && KeyOf(_areas, Area) is { } area
         && ModbusAddress.Create(Address ?? -1, Domain.Variables.AddressBase.Zero).Value is { } address
         && AddressBase is 0 or 1
-        && Interpretation == UInt16
+        && ToInterpretation() is { } interpretation
         && IsObserved is { } isObserved
-            ? Variable.Create(id, name, description, area, address, (AddressBase)AddressBase, new Interpretation.Number(NumberType.UInt16), isObserved).Value
+            ? Variable.Create(id, name, description, area, address, (AddressBase)AddressBase, interpretation, isObserved).Value
             : null;
+
+    private Kind? ToInterpretation() => Interpretation switch
+    {
+        State => new Kind.State(),
+        SingleBit when BitNumber.Create(Bit ?? -1).Value is { } number => new Kind.Bit(number),
+        Characters when TextLength.Create(Registers ?? -1).Value is { } length && SwapsBytes is { } swaps => new Kind.Text(length, swaps),
+        _ when KeyOf(_types, Interpretation) is { } type && KeyOf(_orders, Order) is { } order => new Kind.Number(type, order),
+        _ => null,
+    };
+
+    private static T? KeyOf<T>(IReadOnlyDictionary<T, string> names, string? name)
+        where T : struct => names.Where(known => known.Value == name).Select(known => (T?)known.Key).SingleOrDefault();
 }

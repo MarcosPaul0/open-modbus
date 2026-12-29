@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
@@ -95,13 +96,50 @@ internal abstract class Texts
     public abstract string Observed { get; }
     public abstract string VariableNameInUse { get; }
     public abstract string TextLength(int max);
-    public abstract string UInt16 { get; }
+    public abstract string InterpretationLabel { get; }
+    public abstract string AsciiText { get; }
+    public abstract string SingleBit { get; }
+    public abstract string OrderLabel { get; }
+    public abstract string Registers { get; }
+    public abstract string RegistersHint { get; }
+    public abstract string SwapsBytes { get; }
+    public abstract string BitHint { get; }
+    public abstract string StateHint { get; }
+    public abstract string TextOfRegisters(int registers);
+    public abstract string OrderDetail(RegisterOrder order);
+    protected abstract string UnsignedInteger(int bits);
+    protected abstract string SignedInteger(int bits);
+    protected abstract string FloatingPoint(int bits);
 
-    public string Interpretation(Interpretation interpretation) => interpretation switch
+    /// <summary>The decimal separator of the language. It does not depend on what the system knows about it.</summary>
+    public abstract NumberFormatInfo Numbers { get; }
+
+    /// <summary>In few characters, with the names that manuals of devices use. Null where there is nothing to interpret.</summary>
+    public string? Interpretation(Interpretation interpretation) => interpretation switch
     {
-        Domain.Variables.Interpretation.Number => UInt16,
+        Domain.Variables.Interpretation.State => null,
+        Domain.Variables.Interpretation.Bit(var position) => $"bit {position.Value}",
+        Domain.Variables.Interpretation.Text(var length, _) => TextOfRegisters(length.Value),
+        Domain.Variables.Interpretation.Number number when number.Quantity == 1 => CodeOf(number.Type),
+        Domain.Variables.Interpretation.Number number => $"{CodeOf(number.Type)} · {OrderName(number.Order)}",
         _ => throw new ArgumentOutOfRangeException(nameof(interpretation)),
     };
+
+    /// <summary>In words, for who chooses it.</summary>
+    public string NumberName(NumberType type)
+    {
+        var bits = type.Registers() * 16;
+        return type switch
+        {
+            NumberType.UInt16 or NumberType.UInt32 or NumberType.UInt64 => UnsignedInteger(bits),
+            NumberType.Int16 or NumberType.Int32 or NumberType.Int64 => SignedInteger(bits),
+            _ => FloatingPoint(bits),
+        };
+    }
+
+    public static string OrderName(RegisterOrder order) => order.ToString().ToUpperInvariant();
+
+    private static string CodeOf(NumberType type) => type.ToString().ToLowerInvariant();
 
     public string AreaName(ModbusArea area) => area switch
     {

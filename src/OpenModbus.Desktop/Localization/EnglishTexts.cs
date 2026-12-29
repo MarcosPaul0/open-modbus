@@ -1,3 +1,6 @@
+using System.Globalization;
+using OpenModbus.Domain.Variables;
+
 namespace OpenModbus.Desktop.Localization;
 
 internal sealed class EnglishTexts : Texts
@@ -82,7 +85,28 @@ internal sealed class EnglishTexts : Texts
     public override string Observed => "Observed";
     public override string VariableNameInUse => "Another variable of this connection has this name";
     public override string TextLength(int max) => $"Up to {max} characters";
-    public override string UInt16 => "uint16";
+    public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "." };
+    public override string InterpretationLabel => "Interpretation";
+    public override string AsciiText => "ASCII text";
+    public override string SingleBit => "Single bit";
+    public override string OrderLabel => "Order of bytes and words";
+    public override string Registers => "Registers";
+    public override string RegistersHint => "2 characters in each";
+    public override string SwapsBytes => "Swap the two bytes of each register";
+    public override string BitHint => "0 is the least significant";
+    public override string StateHint => "It is read as 0 or 1, with no interpretation.";
+    public override string TextOfRegisters(int registers) => $"text, {registers} reg.";
+    protected override string UnsignedInteger(int bits) => $"Unsigned integer, {bits} bits";
+    protected override string SignedInteger(int bits) => $"Signed integer, {bits} bits";
+    protected override string FloatingPoint(int bits) => $"Floating point, {bits} bits";
+    public override string OrderDetail(RegisterOrder order) => order switch
+    {
+        RegisterOrder.Abcd => "As received",
+        RegisterOrder.Cdab => "Words reversed",
+        RegisterOrder.Badc => "Bytes swapped",
+        RegisterOrder.Dcba => "Words and bytes",
+        _ => throw new ArgumentOutOfRangeException(nameof(order)),
+    };
 
     public override string Reading => "One-off reading";
     public override string Area => "Data type";

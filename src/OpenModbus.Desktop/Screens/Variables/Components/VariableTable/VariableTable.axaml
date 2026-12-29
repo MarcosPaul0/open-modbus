@@ -50,9 +50,13 @@
                   <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center">
                     <TextBlock Name="VariableValue"
                                Classes="value reading"
+                               Classes.long="{Binding IsLong}"
                                HorizontalAlignment="Right"
                                Text="{Binding Value}"
                                IsVisible="{Binding Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               TextAlignment="Right"
+                               TextWrapping="Wrap"
+                               MaxLines="2"
                                TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding Value}" />
                     <TextBlock Name="VariableState"

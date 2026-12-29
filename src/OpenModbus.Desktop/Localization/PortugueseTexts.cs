@@ -1,3 +1,6 @@
+using System.Globalization;
+using OpenModbus.Domain.Variables;
+
 namespace OpenModbus.Desktop.Localization;
 
 internal sealed class PortugueseTexts : Texts
@@ -82,7 +85,28 @@ internal sealed class PortugueseTexts : Texts
     public override string Observed => "Observada";
     public override string VariableNameInUse => "Outra variável desta conexão já tem este nome";
     public override string TextLength(int max) => $"Até {max} caracteres";
-    public override string UInt16 => "uint16";
+    public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "," };
+    public override string InterpretationLabel => "Interpretação";
+    public override string AsciiText => "Texto ASCII";
+    public override string SingleBit => "Um bit";
+    public override string OrderLabel => "Ordem dos bytes e das palavras";
+    public override string Registers => "Registradores";
+    public override string RegistersHint => "2 caracteres em cada um";
+    public override string SwapsBytes => "Trocar os dois bytes de cada registrador";
+    public override string BitHint => "0 é o menos significativo";
+    public override string StateHint => "É lido como 0 ou 1, sem interpretação.";
+    public override string TextOfRegisters(int registers) => $"texto, {registers} reg.";
+    protected override string UnsignedInteger(int bits) => $"Inteiro sem sinal, {bits} bits";
+    protected override string SignedInteger(int bits) => $"Inteiro com sinal, {bits} bits";
+    protected override string FloatingPoint(int bits) => $"Ponto flutuante, {bits} bits";
+    public override string OrderDetail(RegisterOrder order) => order switch
+    {
+        RegisterOrder.Abcd => "Como recebido",
+        RegisterOrder.Cdab => "Palavras invertidas",
+        RegisterOrder.Badc => "Bytes trocados",
+        RegisterOrder.Dcba => "Palavras e bytes",
+        _ => throw new ArgumentOutOfRangeException(nameof(order)),
+    };
 
     public override string Reading => "Leitura avulsa";
     public override string Area => "Tipo de dado";

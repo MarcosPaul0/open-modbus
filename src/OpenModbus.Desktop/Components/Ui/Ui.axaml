@@ -46,6 +46,10 @@
   <Style Selector="TextBlock.reading">
     <Setter Property="FontSize" Value="20" />
   </Style>
+  <Style Selector="TextBlock.reading.long">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="LineHeight" Value="18" />
+  </Style>
   <Style Selector="TextBlock.digit">
     <Setter Property="Margin" Value="0" />
     <Setter Property="FontSize" Value="12" />
@@ -233,6 +237,33 @@
     <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
   </Style>
 
+  <!-- One of a few choices that the user compares side by side. -->
+  <Style Selector="RadioButton.tile">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-3" BorderBrush="{DynamicResource InkBrush}" BorderThickness="2" CornerRadius="15" />
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Tile" Padding="{TemplateBinding Padding}" Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1" CornerRadius="12">
+          <ContentPresenter Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.tile:pointerover /template/ Border#Tile">
+    <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
+  </Style>
+  <Style Selector="RadioButton.tile:checked /template/ Border#Tile">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Padding" Value="11,7" />
+  </Style>
+
   <Style Selector="CheckBox">
     <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
     <Setter Property="MinHeight" Value="28" />
@@ -346,7 +377,8 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Panel Background="{DynamicResource ScrimBrush}">
-          <Border Width="440"
+          <Border Width="{TemplateBinding CardWidth}"
+                  Margin="16"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center"
                   Padding="24"
@@ -354,11 +386,14 @@
                   BorderBrush="{DynamicResource HairlineBrush}"
                   BorderThickness="1"
                   CornerRadius="16">
-            <StackPanel Spacing="16">
-              <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-              <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap" IsVisible="{TemplateBinding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0,8,0,0" />
-            </StackPanel>
+            <!-- The content gets what is left of the window, so that a long form can scroll inside it. -->
+            <Grid RowDefinitions="Auto,*" RowSpacing="16">
+              <StackPanel Spacing="16">
+                <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap" IsVisible="{TemplateBinding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+              <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0,8,0,0" />
+            </Grid>
           </Border>
         </Panel>
       </ControlTemplate>

@@ -6,5 +6,5 @@ if (server is null)
     return 1;
 }
 
-await Task.Delay(Timeout.Infinite);
+await ProcessValues.CountAsync(server);
 return 0;

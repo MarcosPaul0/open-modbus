@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Localization;
@@ -48,9 +47,12 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
 
     public string SentAddress => Texts.WillSendAddress(Variable.Range.Start.Value);
 
-    public string Interpretation => Texts.Interpretation(Variable.Interpretation);
+    public string? Interpretation => Texts.Interpretation(Variable.Interpretation);
 
-    public string? Value => _reading is VariableReading.Value(VariableValue.Exact(var number), _) ? number.ToString(CultureInfo.InvariantCulture) : null;
+    public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Texts.Numbers) : null;
+
+    /// <summary>Whether the value needs smaller letters to show every digit of the largest numbers.</summary>
+    public bool IsLong => Value?.Length > 14;
 
     /// <summary>What the user should know about the value. A good one needs no words.</summary>
     public string? State => (Variable.IsObserved, _reading) switch

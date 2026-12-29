@@ -10,6 +10,15 @@ internal sealed class Dialog : ContentControl
 
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<Dialog, string?>(nameof(Text));
 
+    public static readonly StyledProperty<double> CardWidthProperty = AvaloniaProperty.Register<Dialog, double>(nameof(CardWidth), 440);
+
+    /// <summary>The width of what is over the window, and not of what covers it.</summary>
+    public double CardWidth
+    {
+        get => GetValue(CardWidthProperty);
+        set => SetValue(CardWidthProperty, value);
+    }
+
     public string? Title
     {
         get => GetValue(TitleProperty);
