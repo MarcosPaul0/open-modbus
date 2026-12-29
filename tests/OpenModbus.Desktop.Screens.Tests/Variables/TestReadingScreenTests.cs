@@ -261,6 +261,28 @@ public sealed class TestReadingScreenTests
         Assert.Single(run.Server.Requests);
     }
 
+    [AvaloniaFact(DisplayName = "VAR-56 a test that waits for its turn while the connection drops shows the reason in the modal")]
+    public async Task TellsWhyWaitingTestFailed()
+    {
+        using var run = new ScreenRun();
+        await run.ConnectAsync(timeout: "1000");
+        run.ShowVariables();
+        run.Server.StaySilent();
+        await run.CreateVariableAsync("Level", "7");
+        await run.Server.WaitForRequestsAsync(1, Token);
+        run.Pick("NewVariable");
+        run.Type("VariableEditAddress", "9");
+
+        run.Click("TestVariable");
+        run.Time.Advance(TimeSpan.FromMilliseconds(1000));
+        await run.Variables.Editor!.TestCommand.ExecutionTask!;
+        await run.UntilAsync(() => run.IsShown("CannotTest"));
+
+        Assert.Equal(["The device did not answer within 1000 ms"], run.TextsOf("VariableEditMessage"));
+        Assert.Equal(["", "", "9"], run.VariableForm);
+        Assert.Single(run.Server.Requests);
+    }
+
     private static async Task<ScreenRun> OpenAsync(string address)
     {
         var run = new ScreenRun();
