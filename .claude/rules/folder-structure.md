@@ -17,7 +17,7 @@ src/
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
-    Configuration/                profiles in memory as they are stored, and the ports to store them
+    Configuration/                profiles and preferences in memory as they are stored, and the ports to store them
     Connections/                  session with a device and its ports
     Variables/ Reading/ Alerts/   planned: same contexts as Domain
   OpenModbus.Infrastructure/      adapters that implement the ports

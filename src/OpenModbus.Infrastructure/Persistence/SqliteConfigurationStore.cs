@@ -16,6 +16,8 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
     public const int FormatVersion = 1;
 
     private const string Tcp = "tcp";
+    private const string Portuguese = "pt-BR";
+    private const string English = "en-US";
 
     private const string CreateTables = """
         CREATE TABLE profile (
@@ -153,10 +155,30 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             }
         }
 
-        using var preferences = Command(connection, "SELECT selected_profile FROM preference");
-        var selected = preferences.ExecuteScalar() as string;
-        return new(profiles, selected is null ? null : new(Guid.Parse(selected)));
+        using var preferences = Command(connection, "SELECT selected_profile, language FROM preference");
+        using var preference = preferences.ExecuteReader();
+        return preference.Read()
+            ? new(
+                profiles,
+                preference.IsDBNull(0) ? null : new(Guid.Parse(preference.GetString(0))),
+                preference.IsDBNull(1) ? null : ReadLanguage(preference.GetString(1)))
+            : new(profiles, null, null);
     }
+
+    private static Language ReadLanguage(string stored) => stored switch
+    {
+        Portuguese => Language.BrazilianPortuguese,
+        English => Language.English,
+        _ => throw new FormatException($"Unknown language: {stored}"),
+    };
+
+    private static string? Text(Language? language) => language switch
+    {
+        null => null,
+        Language.BrazilianPortuguese => Portuguese,
+        Language.English => English,
+        _ => throw new ArgumentOutOfRangeException(nameof(language)),
+    };
 
     private static TcpSettings ReadSettings(SqliteDataReader row)
     {
@@ -222,10 +244,13 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         Execute(
             connection,
             """
-            INSERT INTO preference (id, selected_profile) VALUES (1, (SELECT id FROM profile WHERE id = $selected))
-            ON CONFLICT (id) DO UPDATE SET selected_profile = coalesce(excluded.selected_profile, selected_profile)
+            INSERT INTO preference (id, selected_profile, language) VALUES (1, (SELECT id FROM profile WHERE id = $selected), $language)
+            ON CONFLICT (id) DO UPDATE SET
+              selected_profile = coalesce(excluded.selected_profile, selected_profile),
+              language = coalesce(excluded.language, language)
             """,
-            ("$selected", Text(change.Selected)));
+            ("$selected", Text(change.Selected)),
+            ("$language", Text(change.Language)));
         transaction.Commit();
         _mayCreate = false;
         return null;

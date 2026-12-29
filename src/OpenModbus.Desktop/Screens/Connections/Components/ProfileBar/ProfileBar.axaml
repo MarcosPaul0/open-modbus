@@ -6,9 +6,9 @@
              x:Class="OpenModbus.Desktop.Screens.Connections.Components.ProfileBar"
              x:ClassModifier="internal"
              x:DataType="screen:ProfilesViewModel">
-  <StackPanel Orientation="Horizontal" Spacing="8">
+  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
     <ComboBox Name="Profile"
-              Width="220"
+              HorizontalAlignment="Stretch"
               ItemsSource="{Binding Profiles}"
               SelectedItem="{Binding Selected}"
               IsEnabled="{Binding CanSelect}"
@@ -20,8 +20,8 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
-    <ui:Button Name="NewProfile" Variant="Outline" Content="{Binding Texts.NewProfile}" Command="{Binding NewCommand}" />
-    <ui:Button Name="More" Variant="Outline" Content="{Binding Texts.MoreActions}">
+    <ui:Button Grid.Column="1" Name="NewProfile" Variant="Outline" Content="{Binding Texts.NewProfile}" Command="{Binding NewCommand}" />
+    <ui:Button Grid.Column="2" Name="More" Variant="Outline" Content="{Binding Texts.MoreActions}">
       <ui:Button.Flyout>
         <MenuFlyout Placement="BottomEdgeAlignedLeft">
           <MenuItem Name="Duplicate" Header="{Binding Texts.Duplicate}" Command="{Binding DuplicateCommand}" />
@@ -33,5 +33,5 @@
         </MenuFlyout>
       </ui:Button.Flyout>
     </ui:Button>
-  </StackPanel>
+  </Grid>
 </UserControl>

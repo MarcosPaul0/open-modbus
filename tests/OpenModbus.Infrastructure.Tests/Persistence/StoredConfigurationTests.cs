@@ -60,4 +60,20 @@ public sealed class StoredConfigurationTests : StoreTestBase
 
         Assert.Equal([renamed], Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token)).Profiles);
     }
+
+    [Theory(DisplayName = "PROF-21 the language is stored without changing the profiles or the selection, and stays when they change")]
+    [InlineData(Language.BrazilianPortuguese, "pt-BR")]
+    [InlineData(Language.English, "en-US")]
+    public async Task KeepsLanguage(Language language, string stored)
+    {
+        var pump = Profile("Pump");
+        await Open().WriteAsync(new() { Put = [pump], Selected = pump.Id }, Token);
+        await Open().WriteAsync(new() { Language = language }, Token);
+        await Open().WriteAsync(new() { Put = [pump with { Name = Profile("Mill").Name }] }, Token);
+
+        var loaded = Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token));
+
+        Assert.Equal((language, pump.Id, "Mill"), (loaded.Language, loaded.Selected, Assert.Single(loaded.Profiles).Name.Value));
+        Assert.Equal(stored, Query("SELECT language FROM preference"));
+    }
 }

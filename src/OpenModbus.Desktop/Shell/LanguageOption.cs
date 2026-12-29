@@ -1,4 +1,4 @@
-using OpenModbus.Desktop.Localization;
+using OpenModbus.Application.Configuration;
 
 namespace OpenModbus.Desktop.Shell;
 

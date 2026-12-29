@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Shell;
@@ -21,7 +22,8 @@ internal static class CompositionRoot
             .AddApplication()
             .AddInfrastructure(new ConfigurationFolder(configurationFolder))
             .AddSingleton(TimeProvider.System)
-            .AddSingleton(_ => new Localizer(Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
+            .AddSingleton(services => new Localizer(
+                services.GetRequiredService<Workspace>().Language ?? Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
             .AddSingleton<IFilePicker, WindowFilePicker>()
             .AddSingleton<ProfileForm>()
             .AddSingleton<OperationMessage>()

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using OpenModbus.Desktop.Components.Ui;
+using OpenModbus.Desktop.Shell;
 using OpenModbus.Simulator;
 
 namespace OpenModbus.Desktop.Screens.Tests.Localization;
@@ -85,6 +86,52 @@ public sealed class LanguageScreenTests
         run.Choose("Language", English);
 
         Assert.Equal(["Connected, but Unit ID 1 did not answer within 100 ms"], run.TextsOf("Message"));
+    }
+
+    [AvaloniaTheory(DisplayName = "PROF-21 the chosen language returns, whatever the language of the system is, also when the window closes at once")]
+    [InlineData("en-US", Portuguese, "Idioma")]
+    [InlineData("pt-BR", English, "Language")]
+    public void RemembersChoice(string systemLanguage, int chosen, string label)
+    {
+        using var folder = new TemporaryFolder();
+        using (var run = new ScreenRun(systemLanguage, folder))
+        {
+            run.Choose("Language", chosen);
+            run.Window.Close();
+        }
+
+        using var again = new ScreenRun(systemLanguage, folder);
+
+        Assert.Equal(chosen, again.Find<ComboBox>("Language").SelectedIndex);
+        Assert.Equal([label], again.TextsOf("LanguageLabel"));
+    }
+
+    [AvaloniaFact(DisplayName = "PROF-21 a language that was not chosen is not stored, so the application still follows the system")]
+    public async Task StoresOnlyChoice()
+    {
+        using var folder = new TemporaryFolder();
+        using (var run = new ScreenRun("en-US", folder))
+        {
+            await run.CreateProfilesAsync("Boiler");
+        }
+
+        using var again = new ScreenRun("pt-BR", folder);
+
+        Assert.Equal(["Idioma"], again.TextsOf("LanguageLabel"));
+    }
+
+    [AvaloniaFact(DisplayName = "PROF-23 a language that cannot be stored changes the window, and the user is told")]
+    public async Task TellsWhenNotStored()
+    {
+        using var run = new ScreenRun();
+        await run.CreateProfilesAsync("Boiler");
+        File.Delete(Path.Combine(run.Folder.Path, "openmodbus.db"));
+
+        run.Choose("Language", Portuguese);
+        await ((MainWindowViewModel)run.Window.DataContext!).WhenLanguageIsStoredAsync();
+
+        Assert.Equal(["Idioma"], run.TextsOf("LanguageLabel"));
+        Assert.Equal(["Não foi salvo. Não foi possível abrir o arquivo."], run.TextsOf("Message"));
     }
 
     /// <summary>The visible words of the window, without the typed values and the names of the languages.</summary>

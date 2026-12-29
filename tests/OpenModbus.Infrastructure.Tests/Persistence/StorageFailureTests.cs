@@ -107,6 +107,7 @@ public sealed class StorageFailureTests : StoreTestBase
     [InlineData("UPDATE profile SET name = ''")]
     [InlineData("UPDATE profile SET type = 'other'")]
     [InlineData("UPDATE profile SET id = 'x'")]
+    [InlineData("INSERT INTO preference (id, language) VALUES (1, 'fr-FR') ON CONFLICT (id) DO UPDATE SET language = excluded.language")]
     [InlineData("DROP TABLE profile")]
     [InlineData("PRAGMA user_version = 0")]
     [InlineData("PRAGMA user_version = -1")]

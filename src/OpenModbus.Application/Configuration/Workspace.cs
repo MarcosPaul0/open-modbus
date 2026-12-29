@@ -16,6 +16,9 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     /// <summary>The last profile that was selected.</summary>
     public ConnectionProfile? Selected { get; private set; }
 
+    /// <summary>The language that the user chose, or null while the one of the system is in use.</summary>
+    public Language? Language { get; private set; }
+
     /// <summary>What was found when the application opened.</summary>
     public LoadOutcome Startup { get; private set; } = new LoadOutcome.Empty();
 
@@ -27,6 +30,7 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         if (Startup is LoadOutcome.Loaded loaded)
         {
             Profiles = Sort(loaded.Profiles);
+            Language = loaded.Language;
             Selected = Profiles.FirstOrDefault(profile => profile.Id == loaded.Selected);
         }
     }
@@ -103,6 +107,14 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         {
             Selected = profile;
             return WriteAsync(new() { Selected = profile.Id });
+        });
+
+    /// <summary>Remembers the language for the next run. Where nothing can be stored, it holds in this run and that is no failure.</summary>
+    public Task<StorageFailure?> SetLanguageAsync(Language language) =>
+        RunAloneAsync(() =>
+        {
+            Language = language;
+            return CanSave ? WriteAsync(new() { Language = language }) : Task.FromResult<StorageFailure?>(null);
         });
 
     public void Dispose() => _oneWrite.Dispose();
