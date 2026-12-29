@@ -2,9 +2,12 @@
   <Import Project="../Directory.Build.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <!-- The simulator is a program that the tests use, not a test project. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
     <PackageReference Include="xunit.v3" />
     <Using Include="Xunit" />
   </ItemGroup>

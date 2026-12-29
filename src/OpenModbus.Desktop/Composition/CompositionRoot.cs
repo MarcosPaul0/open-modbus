@@ -1,5 +1,8 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application;
+using OpenModbus.Desktop.Localization;
+using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Infrastructure;
 
@@ -12,6 +15,9 @@ internal static class CompositionRoot
         new ServiceCollection()
             .AddApplication()
             .AddInfrastructure()
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton(_ => new Localizer(Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
+            .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<MainWindowViewModel>();
 
     /// <summary>Fails here, before any window opens, when a registration is incomplete.</summary>

@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:sys="using:System"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Connections.Components"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.ReadResults"
+             x:ClassModifier="internal"
+             x:DataType="screen:ConnectionsViewModel">
+  <ui:Card Padding="0">
+    <Grid RowDefinitions="Auto,*" RowSpacing="4">
+      <Grid ColumnDefinitions="68,72,*" Margin="16,12,16,0" IsVisible="{Binding ShowsBits}">
+        <TextBlock Classes="columnHeader" Text="{Binding Texts.Address}" />
+        <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.SentAddress}" />
+        <TextBlock Grid.Column="2" Classes="columnHeader" Text="{Binding Texts.Value}" />
+      </Grid>
+      <Grid ColumnDefinitions="68,72,68,68,80,*" Margin="16,12,16,0" IsVisible="{Binding ShowsRegisters}">
+        <TextBlock Classes="columnHeader" Text="{Binding Texts.Address}" />
+        <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.SentAddress}" />
+        <TextBlock Grid.Column="2" Classes="columnHeader" Text="{Binding Texts.Unsigned}" />
+        <TextBlock Grid.Column="3" Classes="columnHeader" Text="{Binding Texts.Signed}" />
+        <TextBlock Grid.Column="4" Classes="columnHeader" Text="{Binding Texts.Hexadecimal}" />
+        <StackPanel Grid.Column="5" VerticalAlignment="Bottom">
+          <TextBlock Classes="columnHeader" Text="{Binding Texts.Bits}" />
+          <ItemsControl ItemsSource="{x:Static parts:BitLayout.Numbers}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sys:Int32">
+                <Border Width="20" Classes.groupEnd="{Binding Converter={x:Static parts:BitLayout.IsGroupEnd}}">
+                  <Border.Styles>
+                    <Style Selector="Border">
+                      <Setter Property="Margin" Value="0,0,2,0" />
+                    </Style>
+                    <Style Selector="Border.groupEnd">
+                      <Setter Property="Margin" Value="0,0,8,0" />
+                    </Style>
+                  </Border.Styles>
+                  <TextBlock Name="BitNumber" Classes="columnHeader digit" Text="{Binding}" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Grid>
+      <ListBox Grid.Row="1" Name="Rows" ItemsSource="{Binding Rows}">
+        <ListBox.DataTemplates>
+          <DataTemplate x:DataType="screen:BitReadRow">
+            <Grid ColumnDefinitions="68,72,*">
+              <TextBlock Name="RowAddress" Classes="value" Text="{Binding Address}" />
+              <TextBlock Grid.Column="1" Name="RowSentAddress" Classes="value" Text="{Binding SentAddress}" />
+              <TextBlock Grid.Column="2" Name="RowValue" Classes="value" Text="{Binding Value}" />
+            </Grid>
+          </DataTemplate>
+          <DataTemplate x:DataType="screen:RegisterReadRow">
+            <Grid ColumnDefinitions="68,72,68,68,80,*">
+              <TextBlock Name="RowAddress" Classes="value" Text="{Binding Address}" />
+              <TextBlock Grid.Column="1" Name="RowSentAddress" Classes="value" Text="{Binding SentAddress}" />
+              <TextBlock Grid.Column="2" Name="RowUnsigned" Classes="value" Text="{Binding Value.Unsigned}" />
+              <TextBlock Grid.Column="3" Name="RowSigned" Classes="value" Text="{Binding Value.Signed}" />
+              <TextBlock Grid.Column="4" Name="RowHexadecimal" Classes="value" Text="{Binding Value.Hexadecimal}" />
+              <parts:BitRow Grid.Column="5" DataContext="{Binding Value}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.DataTemplates>
+      </ListBox>
+      <TextBlock Grid.Row="1"
+                 Name="NothingRead"
+                 Classes="caption"
+                 Text="{Binding Texts.NothingRead}"
+                 IsVisible="{Binding ShowsNothingRead}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center" />
+    </Grid>
+  </ui:Card>
+</UserControl>

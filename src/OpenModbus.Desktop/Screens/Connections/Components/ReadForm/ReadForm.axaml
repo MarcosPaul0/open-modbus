@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             xmlns:localization="using:OpenModbus.Desktop.Localization"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.ReadForm"
+             x:ClassModifier="internal"
+             x:DataType="screen:ConnectionsViewModel">
+  <ui:Card>
+    <StackPanel Spacing="12">
+      <ui:CardHeader Text="{Binding Texts.Reading}" />
+      <ui:CardContent>
+        <Grid ColumnDefinitions="*,110,120,110,Auto" ColumnSpacing="8">
+          <ui:Field Label="{Binding Texts.Area}">
+            <ComboBox Name="Area" HorizontalAlignment="Stretch" ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="localization:LocalizedOption">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </ui:Field>
+          <ui:Field Grid.Column="1" Label="{Binding Texts.AddressBase}">
+            <ComboBox Name="Base" HorizontalAlignment="Stretch" ItemsSource="{Binding AddressBases}" SelectedItem="{Binding SelectedBase}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="localization:LocalizedOption">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </ui:Field>
+          <ui:Field Grid.Column="2" Label="{Binding Texts.Address}" Error="{Binding Address.Error}" Hint="{Binding SentAddress}">
+            <TextBox Name="Address" Text="{Binding Address.Text}" />
+          </ui:Field>
+          <ui:Field Grid.Column="3" Label="{Binding Texts.Quantity}" Error="{Binding Quantity.Error}">
+            <TextBox Name="Quantity" Text="{Binding Quantity.Text}" />
+          </ui:Field>
+          <ui:Button Grid.Column="4" Name="Read" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Read}" Command="{Binding ReadCommand}" />
+        </Grid>
+      </ui:CardContent>
+    </StackPanel>
+  </ui:Card>
+</UserControl>

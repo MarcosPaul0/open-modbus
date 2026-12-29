@@ -13,7 +13,7 @@ internal static class Program
     }
 
     internal static AppBuilder CreateAppBuilder(IServiceProvider services) =>
-        AppBuilder.Configure(() => new App(services)).LogToTrace();
+        AppBuilder.Configure(() => new App(services)).WithInterFont().LogToTrace();
 
     /// <summary>Entry point that the Avalonia previewer finds by name.</summary>
     public static AppBuilder BuildAvaloniaApp() =>

@@ -1,0 +1,69 @@
+namespace OpenModbus.Desktop.Localization;
+
+internal sealed class PortugueseTexts : Texts
+{
+    public override string Connection => "Conexão";
+    public override string Language => "Idioma";
+    public override string Host => "Host";
+    public override string Port => "Porta";
+    public override string UnitId => "Unit ID";
+    public override string Timeout => "Timeout (ms)";
+    public override string Connected => "Conectado";
+    public override string Disconnected => "Desconectado";
+    public override string Disconnect => "Desconectar";
+    public override string Test => "Testar conexão";
+    public override string TestSucceeded => "Conexão bem-sucedida";
+    public override string TestFailed(string cause) => $"O teste de conexão falhou. {cause}";
+    public override string TestNoAnswer(int unit, int milliseconds) => $"Conectado, mas o Unit ID {unit} não respondeu em {milliseconds} ms";
+    public override string HostRequired => "Informe um nome ou endereço IP";
+    public override string AcceptedRange(int min, int max) => $"De {min} a {max}";
+
+    public override string Reading => "Leitura avulsa";
+    public override string Area => "Tipo de dado";
+    public override string Coils => "Coils (FC01)";
+    public override string DiscreteInputs => "Discrete inputs (FC02)";
+    public override string HoldingRegisters => "Holding registers (FC03)";
+    public override string InputRegisters => "Input registers (FC04)";
+    public override string Address => "Endereço";
+    public override string AddressBase => "Base do endereço";
+    public override string BaseZero => "Base 0";
+    public override string BaseOne => "Base 1";
+    public override string WillSendAddress(int address) => $"Enviado: {address}";
+    public override string Quantity => "Quantidade";
+    public override string Read => "Ler";
+    public override string Cancel => "Cancelar";
+    public override string Running => "Aguardando o dispositivo…";
+    public override string NothingRead => "Nada foi lido ainda";
+
+    public override string SentAddress => "Endereço enviado";
+    public override string Value => "Valor";
+    public override string Unsigned => "Sem sinal";
+    public override string Signed => "Com sinal";
+    public override string Hexadecimal => "Hex";
+    public override string Bits => "Bits";
+    public override string HostNotFound => "Host não encontrado";
+    public override string Refused => "O servidor recusou a conexão";
+    public override string NetworkUnreachable => "A rede ou o servidor está inacessível";
+    public override string ConnectTimeout(int milliseconds) => $"A conexão não abriu em {milliseconds} ms";
+    public override string ResponseTimeout(int milliseconds) => $"O dispositivo não respondeu em {milliseconds} ms";
+    public override string ClosedByServer => "O servidor fechou a conexão";
+    public override string MalformedResponse => "A resposta do dispositivo está malformada";
+    public override string Cancelled => "Cancelado";
+    public override string ConnectionFailed => "A conexão falhou";
+
+    public override string DeviceException(byte code) => $"Exceção {code:X2}: {ExceptionName(code)}";
+
+    private static string ExceptionName(byte code) => code switch
+    {
+        0x01 => "Função inválida",
+        0x02 => "Endereço de dados inválido",
+        0x03 => "Valor de dados inválido",
+        0x04 => "Falha no dispositivo servidor",
+        0x05 => "Confirmação: o dispositivo ainda processa a requisição",
+        0x06 => "Dispositivo servidor ocupado",
+        0x08 => "Erro de paridade na memória",
+        0x0A => "Caminho do gateway indisponível",
+        0x0B => "O dispositivo atrás do gateway não respondeu",
+        _ => "Exceção desconhecida",
+    };
+}

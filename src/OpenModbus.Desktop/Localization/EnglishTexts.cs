@@ -1,0 +1,69 @@
+namespace OpenModbus.Desktop.Localization;
+
+internal sealed class EnglishTexts : Texts
+{
+    public override string Connection => "Connection";
+    public override string Language => "Language";
+    public override string Host => "Host";
+    public override string Port => "Port";
+    public override string UnitId => "Unit ID";
+    public override string Timeout => "Timeout (ms)";
+    public override string Connected => "Connected";
+    public override string Disconnected => "Disconnected";
+    public override string Disconnect => "Disconnect";
+    public override string Test => "Test connection";
+    public override string TestSucceeded => "Connection successful";
+    public override string TestFailed(string cause) => $"The connection test failed. {cause}";
+    public override string TestNoAnswer(int unit, int milliseconds) => $"Connected, but Unit ID {unit} did not answer within {milliseconds} ms";
+    public override string HostRequired => "Enter a name or an IP address";
+    public override string AcceptedRange(int min, int max) => $"From {min} to {max}";
+
+    public override string Reading => "One-off reading";
+    public override string Area => "Data type";
+    public override string Coils => "Coils (FC01)";
+    public override string DiscreteInputs => "Discrete inputs (FC02)";
+    public override string HoldingRegisters => "Holding registers (FC03)";
+    public override string InputRegisters => "Input registers (FC04)";
+    public override string Address => "Address";
+    public override string AddressBase => "Address base";
+    public override string BaseZero => "Base 0";
+    public override string BaseOne => "Base 1";
+    public override string WillSendAddress(int address) => $"Sent: {address}";
+    public override string Quantity => "Quantity";
+    public override string Read => "Read";
+    public override string Cancel => "Cancel";
+    public override string Running => "Waiting for the device…";
+    public override string NothingRead => "Nothing was read yet";
+
+    public override string SentAddress => "Sent address";
+    public override string Value => "Value";
+    public override string Unsigned => "Unsigned";
+    public override string Signed => "Signed";
+    public override string Hexadecimal => "Hex";
+    public override string Bits => "Bits";
+    public override string HostNotFound => "Host not found";
+    public override string Refused => "The server refused the connection";
+    public override string NetworkUnreachable => "The network or the server is unreachable";
+    public override string ConnectTimeout(int milliseconds) => $"The connection did not open within {milliseconds} ms";
+    public override string ResponseTimeout(int milliseconds) => $"The device did not answer within {milliseconds} ms";
+    public override string ClosedByServer => "The server closed the connection";
+    public override string MalformedResponse => "The response of the device is malformed";
+    public override string Cancelled => "Cancelled";
+    public override string ConnectionFailed => "The connection failed";
+
+    public override string DeviceException(byte code) => $"Exception {code:X2}: {ExceptionName(code)}";
+
+    private static string ExceptionName(byte code) => code switch
+    {
+        0x01 => "Illegal function",
+        0x02 => "Illegal data address",
+        0x03 => "Illegal data value",
+        0x04 => "Server device failure",
+        0x05 => "Acknowledge",
+        0x06 => "Server device busy",
+        0x08 => "Memory parity error",
+        0x0A => "Gateway path unavailable",
+        0x0B => "Gateway target device failed to respond",
+        _ => "Unknown exception",
+    };
+}

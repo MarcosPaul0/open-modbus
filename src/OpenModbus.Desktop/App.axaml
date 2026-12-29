@@ -4,7 +4,15 @@
              x:ClassModifier="internal"
              Name="OpenModbus"
              RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://OpenModbus.Desktop/Components/Ui/Tokens.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://OpenModbus.Desktop/Components/Ui/Ui.axaml" />
   </Application.Styles>
 </Application>

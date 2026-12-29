@@ -2,6 +2,10 @@
   <ItemGroup>
     <ProjectReference Include="../OpenModbus.Application/OpenModbus.Application.csproj" />
     <ProjectReference Include="../OpenModbus.Domain/OpenModbus.Domain.csproj" />
+    <PackageReference Include="FluentModbus" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenModbus.Infrastructure.Tests" />
   </ItemGroup>
 </Project>

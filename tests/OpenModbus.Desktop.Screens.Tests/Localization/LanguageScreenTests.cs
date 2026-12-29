@@ -1,0 +1,100 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using OpenModbus.Desktop.Components.Ui;
+using OpenModbus.Simulator;
+
+namespace OpenModbus.Desktop.Screens.Tests.Localization;
+
+public sealed class LanguageScreenTests
+{
+    private const int Portuguese = 0;
+    private const int English = 1;
+
+    [AvaloniaTheory(DisplayName = "TCP-31 the application opens in pt-BR where the system is in Portuguese and in en-US anywhere else")]
+    [InlineData("pt-BR", Portuguese, "Idioma", "Ler")]
+    [InlineData("pt-PT", Portuguese, "Idioma", "Ler")]
+    [InlineData("en-GB", English, "Language", "Read")]
+    [InlineData("de-DE", English, "Language", "Read")]
+    public void FollowsSystem(string systemLanguage, int selected, string label, string read)
+    {
+        using var run = new ScreenRun(systemLanguage);
+
+        Assert.Equal(selected, run.Find<ComboBox>("Language").SelectedIndex);
+        Assert.Equal([label], run.TextsOf("LanguageLabel"));
+        Assert.Equal(read, run.Find<ContentControl>("Read").Content);
+    }
+
+    [AvaloniaFact(DisplayName = "TCP-32 choosing the other language translates every text at once, with the message, the errors and the selections")]
+    public async Task TranslatesEverything()
+    {
+        using var run = new ScreenRun();
+        run.PointToServer();
+        run.Type("Address", "5000");
+        await run.ReadAsync();
+        Assert.Equal(["Exception 02: Illegal data address"], run.TextsOf("Message"));
+        run.Type("Port", "0");
+        await run.ReadAsync();
+        var english = AllTexts(run);
+
+        run.Choose("Language", Portuguese);
+
+        Assert.Equal(["Exceção 02: Endereço de dados inválido"], run.TextsOf("Message"));
+        Assert.Equal("De 1 a 65535", run.ErrorOf("Port"));
+        Assert.Equal(["Enviado: 5000"], run.TextsOf("PART_Hint"));
+        Assert.Equal("Conectado", run.Find<Badge>("ConnectionState").Text);
+
+        // These are the same words in both languages.
+        string[] shared = ["Host", "Unit ID", "Timeout (ms)", "Holding registers (FC03)", "Base 0"];
+        Assert.Equal(shared.Order(), english.Intersect(AllTexts(run)).Order());
+    }
+
+    [AvaloniaFact(DisplayName = "TCP-32 the typed settings, the values read and the connection survive the change")]
+    public async Task KeepsState()
+    {
+        using var run = new ScreenRun();
+        run.PointToServer();
+        run.Choose("Base", 1);
+        run.Type("Address", "2");
+        run.Type("Quantity", "3");
+        await run.ReadAsync();
+        string[] fields = ["Host", "Port", "Unit", "Timeout", "Address", "Quantity"];
+        var typed = fields.Select(field => run.Find<TextBox>(field).Text).ToList();
+        var rows = run.Rows;
+
+        run.Choose("Language", Portuguese);
+
+        Assert.Equal(typed, fields.Select(field => run.Find<TextBox>(field).Text));
+        Assert.Equal((2, 1), (run.Find<ComboBox>("Area").SelectedIndex, run.Find<ComboBox>("Base").SelectedIndex));
+        Assert.Equal(rows, run.Rows);
+        await run.ReadAsync();
+        Assert.Equal(1, run.Server.AcceptedConnections);
+    }
+
+    [AvaloniaFact(DisplayName = "TCP-32 a result already on screen keeps the Unit ID and the timeout of its test")]
+    public async Task TranslatesTestResult()
+    {
+        using var run = new ScreenRun("pt-BR");
+        run.PointToServer();
+        run.Type("Timeout", "100");
+        run.Server.StaySilent();
+        await run.ClickAndTimeOutAsync("Test", 100);
+        Assert.Equal(["Conectado, mas o Unit ID 1 não respondeu em 100 ms"], run.TextsOf("Message"));
+        run.Type("Unit", "77");
+
+        run.Choose("Language", English);
+
+        Assert.Equal(["Connected, but Unit ID 1 did not answer within 100 ms"], run.TextsOf("Message"));
+    }
+
+    /// <summary>The visible words of the window, without the typed values and the names of the languages.</summary>
+    private static List<string> AllTexts(ScreenRun run) =>
+        [.. run.Window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(text => text.IsEffectivelyVisible
+                && text.Text is { } shown
+                && shown.Any(char.IsLetter)
+                && text.FindAncestorOfType<TextBox>() is null
+                && text.FindAncestorOfType<ComboBox>()?.Name != "Language")
+            .Select(text => text.Text!)
+            .Distinct()];
+}

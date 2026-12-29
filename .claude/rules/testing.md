@@ -13,7 +13,7 @@ xUnit v3 on Microsoft Testing Platform. The version stays below 4.0 because Aval
 | Domain | Unit | Every rule, boundary and edge case; generated configurations for the read plan |
 | Application | Unit, with hand-written fakes for the ports | Every use case, failures included |
 | Infrastructure | Integration, with a simulated Modbus server and temporary files | Each adapter: success, timeout, exception, reconnection |
-| Desktop | Avalonia Headless, without a display | What the user does and what the screen then shows |
+| Desktop | Avalonia Headless, without a display | What the user does and what the screen then shows. Screens have their own project, because the run of the whole application cannot share a process with them |
 | Architecture | Dependency and document checks | Every rule in these files that a machine can check |
 
 Create `tests/OpenModbus.<Layer>.Tests` with the first code of that layer, and add it to [Folder structure](folder-structure.md).
