@@ -11,16 +11,17 @@ docs/                             product requirements
 .claude/rules/                    these rules
 src/
   OpenModbus.Domain/              business rules, no dependencies
-    Connections/                  planned: profiles, transport settings
-    Variables/                    planned: address, data type, byte order, scale, quality
-    Reading/                      planned: read plan, grouping, estimated load
+    Connections/                  transport settings; planned: profiles
+    Variables/                    area, address; planned: data type, byte order, scale, quality
+    Reading/                      range of a request; planned: read plan, grouping, estimated load
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
-    Connections/ Variables/ Reading/ Alerts/    planned: same contexts as Domain
+    Connections/                  session with a device and its ports
+    Variables/ Reading/ Alerts/   planned: same contexts as Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
-    Modbus/                       planned: FluentModbus client, TCP and RTU
+    Modbus/                       FluentModbus client for TCP; planned: RTU
     Persistence/                  planned: versioned JSON configuration file
     Notifications/                planned: operating system notifications
     Logging/                      planned: rotating error log
@@ -29,17 +30,23 @@ src/
     App.axaml                     theme and main window creation
     Composition/                  composition root, the only user of Infrastructure
     Shell/                        main window
+    Localization/                 every text, in pt-BR and en-US
     Components/
-      Ui/                         planned: generic parts, one folder per component
+      Ui/                         generic parts, one folder per component
       Shared/                     planned: domain parts used by two or more screens
-    Screens/                      planned
-      <Screen>/                   Connections, Variables, Alerts
+    Screens/
+      <Screen>/                   Connections; planned: Variables, Alerts
         <Screen>View.axaml
         <Screen>ViewModel.cs
         Components/               parts of this screen only
 tests/
   OpenModbus.Architecture.Tests/  layers, folder rules, read-only rule and these documents
-  OpenModbus.Desktop.Tests/       composition root and interface, without a display
+  OpenModbus.Domain.Tests/        rules, boundaries and edge cases
+  OpenModbus.Application.Tests/   use cases, with fakes for the ports
+  OpenModbus.Infrastructure.Tests/ adapters, against the simulator
+  OpenModbus.Desktop.Tests/       composition root and the life of the application
+  OpenModbus.Desktop.Screens.Tests/ screens, used through mouse and keyboard, without a display
+  OpenModbus.Simulator/           simulated Modbus server, a program that the tests also use
 ```
 
 ## Where does it go?
@@ -51,6 +58,7 @@ tests/
 | Code that uses a library, the disk, the network or a serial port | `Infrastructure/<Technology>/` |
 | A screen | `Desktop/Screens/<Screen>/` |
 | A visual part | Start in the screen's `Components/`, then see [UI components](ui-components.md) |
+| A text of the interface | `Desktop/Localization/`, in both languages |
 | A test | `tests/OpenModbus.<Layer>.Tests/`, in the same folders as the code it tests |
 
 For example, an alert rule with hysteresis goes in `Domain/Alerts/`. The use case that silences it goes in `Application/Alerts/`, and its form goes in `Desktop/Screens/Alerts/Components/`.

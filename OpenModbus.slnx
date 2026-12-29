@@ -6,7 +6,12 @@
     <Project Path="src/OpenModbus.Desktop/OpenModbus.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/OpenModbus.Application.Tests/OpenModbus.Application.Tests.csproj" />
     <Project Path="tests/OpenModbus.Architecture.Tests/OpenModbus.Architecture.Tests.csproj" />
+    <Project Path="tests/OpenModbus.Desktop.Screens.Tests/OpenModbus.Desktop.Screens.Tests.csproj" />
     <Project Path="tests/OpenModbus.Desktop.Tests/OpenModbus.Desktop.Tests.csproj" />
+    <Project Path="tests/OpenModbus.Domain.Tests/OpenModbus.Domain.Tests.csproj" />
+    <Project Path="tests/OpenModbus.Infrastructure.Tests/OpenModbus.Infrastructure.Tests.csproj" />
+    <Project Path="tests/OpenModbus.Simulator/OpenModbus.Simulator.csproj" />
   </Folder>
 </Solution>

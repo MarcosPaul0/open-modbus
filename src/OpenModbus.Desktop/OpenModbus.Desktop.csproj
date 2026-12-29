@@ -9,9 +9,11 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenModbus.Desktop.Screens.Tests" />
     <InternalsVisibleTo Include="OpenModbus.Desktop.Tests" />
   </ItemGroup>
 </Project>

@@ -42,6 +42,7 @@ Use one word per concept, in code and in specs.
 | Requirements (Portuguese) | Code |
 | --- | --- |
 | Perfil de conexão | `ConnectionProfile` |
+| Tipo de dado do Modbus: coils, discrete inputs, holding e input registers | `ModbusArea` |
 | Variável | `Variable` |
 | Plano de leitura | `ReadPlan` |
 | Carga estimada | `EstimatedLoad` |

@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.ConnectionForm"
+             x:ClassModifier="internal"
+             x:DataType="screen:ConnectionsViewModel">
+  <ui:Card>
+    <ui:CardHeader Text="{Binding Texts.Connection}" />
+    <ui:CardContent>
+      <Grid ColumnDefinitions="*,90,90,110" ColumnSpacing="8">
+        <ui:Field Label="{Binding Texts.Host}">
+          <TextBox Name="Host" Text="{Binding Host}" />
+        </ui:Field>
+        <ui:Field Grid.Column="1" Label="{Binding Texts.Port}">
+          <TextBox Name="Port" Text="{Binding Port}" />
+        </ui:Field>
+        <ui:Field Grid.Column="2" Label="{Binding Texts.UnitId}">
+          <TextBox Name="Unit" Text="{Binding Unit}" />
+        </ui:Field>
+        <ui:Field Grid.Column="3" Label="{Binding Texts.Timeout}">
+          <TextBox Name="Timeout" Text="{Binding Timeout}" />
+        </ui:Field>
+      </Grid>
+    </ui:CardContent>
+  </ui:Card>
+</UserControl>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/OpenModbus.Infrastructure/OpenModbus.Infrastructure.csproj" />
+    <ProjectReference Include="../OpenModbus.Simulator/OpenModbus.Simulator.csproj" />
+  </ItemGroup>
+</Project>

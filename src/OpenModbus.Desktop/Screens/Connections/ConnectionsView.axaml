@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Connections.Components"
+             x:Class="OpenModbus.Desktop.Screens.Connections.ConnectionsView"
+             x:ClassModifier="internal"
+             x:DataType="screen:ConnectionsViewModel">
+  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16">
+    <parts:ConnectionForm />
+    <parts:ReadForm Grid.Row="1" />
+    <TextBlock Grid.Row="2" Name="Message" Text="{Binding Message}" TextWrapping="Wrap" />
+    <parts:ReadResults Grid.Row="3" />
+  </Grid>
+</UserControl>

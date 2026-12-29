@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             xmlns:localization="using:OpenModbus.Desktop.Localization"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.ReadForm"
+             x:ClassModifier="internal"
+             x:DataType="screen:ConnectionsViewModel">
+  <ui:Card>
+    <ui:CardHeader Text="{Binding Texts.Reading}" />
+    <ui:CardContent>
+      <Grid ColumnDefinitions="*,130,130,Auto" ColumnSpacing="8">
+        <ui:Field Label="{Binding Texts.Area}">
+          <ComboBox Name="Area" HorizontalAlignment="Stretch" ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="localization:LocalizedOption">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </ui:Field>
+        <ui:Field Grid.Column="1" Label="{Binding Texts.Address}">
+          <TextBox Name="Address" Text="{Binding Address}" />
+        </ui:Field>
+        <ui:Field Grid.Column="2" Label="{Binding Texts.Quantity}">
+          <TextBox Name="Quantity" Text="{Binding Quantity}" />
+        </ui:Field>
+        <ui:Button Grid.Column="3" Name="Read" Margin="0,20,0,0" Content="{Binding Texts.Read}" Command="{Binding ReadCommand}" />
+      </Grid>
+    </ui:CardContent>
+  </ui:Card>
+</UserControl>
