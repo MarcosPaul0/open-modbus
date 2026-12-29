@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using OpenModbus.Simulator;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
@@ -163,5 +164,105 @@ public sealed class ConnectionEditorScreenTests
         run.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Assert.False(run.IsEditing);
         Assert.True(run.Find<Control>("NewConnection").IsFocused);
+    }
+
+    [AvaloniaFact(DisplayName = "PROF-11 PROF-47 during a test and after it no key reaches the list behind the modal, and nothing typed is lost")]
+    public async Task KeepsKeysDuringTest()
+    {
+        using var run = new ScreenRun();
+        await run.CreateAsync("Boiler");
+        run.OpenEdit("Boiler");
+        run.Type("Unit", "99");
+        run.Server.StaySilent();
+        run.Find<Control>("Test").Focus();
+        run.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await run.Server.WaitForRequestsAsync(1, Token);
+        Assert.True(run.Find<Control>("StopTest").IsFocused);
+        AssertTabStaysInModal(run, "StopTest", "CancelEdit");
+
+        run.Find<Control>("StopTest").Focus();
+        run.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await run.Editor.TestCommand.ExecutionTask!;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(run.Find<Control>("Test").IsFocused);
+        AssertTabStaysInModal(run, "EditName", "Host", "Port", "Unit", "Timeout", "Test", "CancelEdit", "Save");
+        Assert.Equal("99", run.Form[3]);
+    }
+
+    [AvaloniaFact(DisplayName = "PROF-04 PROF-11 after a name is refused no key reaches the list behind the modal")]
+    public async Task KeepsKeysAfterRefusal()
+    {
+        using var run = new ScreenRun();
+        await run.CreateAsync("Boiler", "Pump");
+        run.OpenEdit("Pump");
+        run.Type("EditName", "Boiler");
+        await run.SaveAsync();
+        Assert.Equal("Another connection has this name", run.ErrorOf("EditName"));
+
+        Assert.True(run.Find<Control>("Save").IsFocused);
+        AssertTabStaysInModal(run, "EditName", "Host", "Port", "Unit", "Timeout", "Test", "CancelEdit", "Save");
+    }
+
+    [AvaloniaFact(DisplayName = "PROF-11 PROF-47 keeping the changes after Escape stopped a test returns the focus to the modal")]
+    public async Task KeepsKeysAfterEscape()
+    {
+        using var run = new ScreenRun();
+        await run.CreateAsync("Boiler");
+        run.OpenEdit("Boiler");
+        run.Type("Unit", "99");
+        run.Server.StaySilent();
+        run.Click("Test");
+        await run.Server.WaitForRequestsAsync(1, Token);
+
+        run.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        await run.Editor.TestCommand.ExecutionTask!;
+        await run.SettleAsync();
+        Assert.True(run.IsAsking);
+        Assert.True(run.Find<Control>("AnswerCancel").IsFocused);
+        await run.AnswerAsync("AnswerCancel");
+
+        Assert.True(run.Find<Control>("Test").IsFocused);
+        Assert.Equal("99", run.Form[3]);
+    }
+
+    [AvaloniaFact(DisplayName = "PROF-11 PROF-47 no action of the list behind the modal does anything, however it is reached")]
+    public async Task IgnoresListWhileEditing()
+    {
+        using var run = new ScreenRun();
+        await run.CreateAsync("Boiler");
+        run.OpenEdit("Boiler");
+        run.Type("Unit", "99");
+        var (list, editor, boiler) = (run.ViewModel, run.Editor, run.ViewModel.Connections[0].Connection);
+
+        await list.ConnectCommand.ExecuteAsync(boiler);
+        await list.NewCommand.ExecuteAsync(null);
+        await list.EditCommand.ExecuteAsync(boiler);
+        await list.DuplicateCommand.ExecuteAsync(boiler);
+        await list.RemoveCommand.ExecuteAsync(boiler);
+        await list.ExportCommand.ExecuteAsync(boiler);
+        await list.ExportAllCommand.ExecuteAsync(null);
+        await list.ImportCommand.ExecuteAsync(null);
+        list.OpenSettingsCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(editor, run.Editor);
+        Assert.True(run.IsEditing);
+        Assert.False(run.IsAsking);
+        Assert.False(run.ShowsReadings);
+        Assert.Equal(["Boiler"], run.Connections);
+        Assert.Equal("99", run.Form[3]);
+    }
+
+    private static void AssertTabStaysInModal(ScreenRun run, params string[] controls)
+    {
+        HashSet<string?> visited = [];
+        for (var step = 0; step < 12; step++)
+        {
+            run.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            visited.Add((run.Window.FocusManager!.GetFocusedElement() as Control)?.Name);
+        }
+
+        Assert.Equal(controls.Order(), visited.Order());
     }
 }

@@ -79,6 +79,12 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
 
+    /// <summary>
+    /// Whether the modal covers the list. Its actions then do nothing, instead of being disabled, because
+    /// a disabled button could not take the focus back.
+    /// </summary>
+    private bool IsCovered => Editor is not null;
+
     private bool CanAct => !IsBusy && !IsConnecting;
 
     private bool CanChange => CanAct && _workspace.CanSave;
@@ -88,6 +94,11 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task ConnectAsync(ConnectionProfile connection, CancellationToken cancellationToken)
     {
+        if (IsCovered)
+        {
+            return;
+        }
+
         Message.Clear();
         IsConnecting = true;
         ConnectionFailure? failure;
@@ -162,7 +173,13 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         await RunAsync(() => ExportAsync(connection, Texts.Export, $"{FileNameOf(connection.Name)}.json"));
 
     [RelayCommand(CanExecute = nameof(CanAct))]
-    private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+    private void OpenSettings()
+    {
+        if (!IsCovered)
+        {
+            SettingsRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanExportAll))]
     private async Task ExportAllAsync() => await RunAsync(() => ExportAsync(null, Texts.ExportAll, "openmodbus.json"));
@@ -241,6 +258,11 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     private async Task OpenEditorAsync(ConnectionProfile? connection)
     {
+        if (IsCovered)
+        {
+            return;
+        }
+
         Message.Clear();
         var editor = _createEditor(connection);
         Editor = editor;
@@ -259,6 +281,11 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     private async Task RunAsync(Func<Task> action)
     {
+        if (IsCovered)
+        {
+            return;
+        }
+
         Message.Clear();
         IsBusy = true;
         var done = new TaskCompletionSource();

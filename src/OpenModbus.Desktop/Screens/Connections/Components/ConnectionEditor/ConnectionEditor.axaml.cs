@@ -12,8 +12,18 @@ internal sealed partial class ConnectionEditor : UserControl
     private TopLevel? _window;
     private Control? _screen;
     private IInputElement? _focusedBefore;
+    private Control? _pressed;
 
-    public ConnectionEditor() => InitializeComponent();
+    public ConnectionEditor()
+    {
+        InitializeComponent();
+        Test.Click += (_, _) => _pressed = Test;
+        Save.Click += (_, _) => _pressed = Save;
+        foreach (var button in new Control[] { Test, StopTest, Save })
+        {
+            button.PropertyChanged += OnButtonChanged;
+        }
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -42,6 +52,22 @@ internal sealed partial class ConnectionEditor : UserControl
         if (_focusedBefore is not Visual before || TopLevel.GetTopLevel(before) is null || !_focusedBefore.Focus())
         {
             _screen?.FindControl<Control>("NewConnection")?.Focus();
+        }
+    }
+
+    /// <summary>A test and a save disable the button that started them, which drops the focus. This picks it up again.</summary>
+    private void OnButtonChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != IsEffectivelyEnabledProperty || sender is not Control { IsEffectivelyEnabled: true } button || (button != StopTest && button != _pressed))
+        {
+            return;
+        }
+
+        // Wherever else the user went in the meantime, the focus stays.
+        var focused = _window?.FocusManager?.GetFocusedElement();
+        if (focused is null || focused == StopTest)
+        {
+            button.Focus();
         }
     }
 

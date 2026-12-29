@@ -6,8 +6,14 @@
              x:Class="OpenModbus.Desktop.Screens.Connections.ConnectionsView"
              x:ClassModifier="internal"
              x:DataType="screen:ConnectionsViewModel">
+  <UserControl.Styles>
+    <!-- The list stays enabled under the modal, so that the focus can return to it, but no Tab reaches it. -->
+    <Style Selector="Grid.covered">
+      <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
+    </Style>
+  </UserControl.Styles>
   <Panel>
-    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16" Classes.covered="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
         <TextBlock Name="ScreenTitle" Classes="title" Text="{Binding Texts.Connections}" VerticalAlignment="Center" />
         <ui:Button Grid.Column="1" Name="Settings" Variant="Outline" Content="{Binding Texts.Settings}" Command="{Binding OpenSettingsCommand}" />
