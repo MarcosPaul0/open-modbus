@@ -100,6 +100,71 @@ public sealed class VariableObserverTests : IAsyncLifetime
         await ShowsAsync(level, Value(5));
     }
 
+    [Fact(DisplayName = "VAR-06 VAR-07 a variable that is no longer observed is not read and has no value, and waits for a new one when it is observed again")]
+    public async Task StopsAndStartsOne()
+    {
+        var (level, pump) = (Variable("Level", 7), Variable("Pump", 3));
+        _observer.Start([level, pump]);
+        await _device.AnswerAsync(70);
+        await _device.AnswerAsync(30);
+        await ShowsAsync(pump, Value(30));
+
+        _observer.Update([level.WithObserved(false), pump]);
+        Assert.Null(_observer.ReadingOf(level.Id));
+        Assert.Equal(Value(30), _observer.ReadingOf(pump.Id));
+        await _time.PassAsync(_second);
+        Assert.Equal(3, await _device.AnswerAsync(31));
+
+        _observer.Update([level, pump]);
+        Assert.Null(_observer.ReadingOf(level.Id));
+        await _time.PassAsync(_second);
+        Assert.Equal(7, await _device.AnswerAsync(71));
+        await ShowsAsync(level, Value(71));
+    }
+
+    [Theory(DisplayName = "VAR-43 a change of the address or the type of data removes the value, and the answer to an earlier request is ignored, also when the change was undone")]
+    [InlineData(8, ModbusArea.HoldingRegisters, false)]
+    [InlineData(7, ModbusArea.InputRegisters, false)]
+    [InlineData(8, ModbusArea.HoldingRegisters, true)]
+    public async Task IgnoresEarlierAnswer(int address, ModbusArea area, bool isUndone)
+    {
+        var level = Variable("Level", 7);
+        var changed = Variable("Level", address, area: area, id: level.Id);
+        _observer.Start([level]);
+        await _device.AnswerAsync(70);
+        await ShowsAsync(level, Value(70));
+        await _time.PassAsync(_second);
+        var earlier = await _device.NextAsync();
+
+        _observer.Update([changed]);
+        Assert.Null(_observer.ReadingOf(level.Id));
+        if (isUndone)
+        {
+            _observer.Update([level]);
+        }
+
+        earlier.Reply(new ReadOutcome.Values([71]));
+        await _time.PassAsync(_second);
+        var next = await _device.NextAsync();
+        Assert.Null(_observer.ReadingOf(level.Id));
+        Assert.Equal(isUndone ? level.Range : changed.Range, next.Range);
+        next.Reply(new ReadOutcome.Values([80]));
+        await ShowsAsync(level, Value(80));
+    }
+
+    [Fact(DisplayName = "VAR-43 another name, description or base keeps the value")]
+    public async Task KeepsValue()
+    {
+        var level = Variable("Level", 7);
+        _observer.Start([level]);
+        await _device.AnswerAsync(70);
+        await ShowsAsync(level, Value(70));
+
+        _observer.Update([Variable("Height", 7, id: level.Id, addressBase: AddressBase.One)]);
+
+        Assert.Equal(Value(70), _observer.ReadingOf(level.Id));
+    }
+
     [Fact(DisplayName = "VAR-44 stopping ends the pending request, forgets every value and sends nothing more")]
     public async Task Stops()
     {
@@ -128,13 +193,13 @@ public sealed class VariableObserverTests : IAsyncLifetime
 
     private static VariableReading Value(decimal number, bool isStale = false) => new VariableReading.Value(new VariableValue.Exact(number), isStale);
 
-    private static Variable Variable(string name, int address, bool isObserved = true) => Domain.Variables.Variable.Create(
-        VariableId.New(),
+    private static Variable Variable(string name, int address, bool isObserved = true, ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, VariableId? id = null) => Domain.Variables.Variable.Create(
+        id ?? VariableId.New(),
         VariableName.Create(name).Value!,
         VariableDescription.Create("").Value!,
-        ModbusArea.HoldingRegisters,
+        area,
         ModbusAddress.Create(address, AddressBase.Zero).Value!,
-        AddressBase.Zero,
+        addressBase,
         new Interpretation.Number(NumberType.UInt16),
         isObserved).Value!;
 

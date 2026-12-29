@@ -8,7 +8,7 @@ public abstract record SaveVariableOutcome
     {
     }
 
-    /// <summary>The variable is stored, and this is its connection now.</summary>
+    /// <summary>The change is stored, and this is its connection now.</summary>
     public sealed record Saved(ConnectionProfile Profile) : SaveVariableOutcome;
 
     /// <summary>Another variable of the connection has the same name.</summary>

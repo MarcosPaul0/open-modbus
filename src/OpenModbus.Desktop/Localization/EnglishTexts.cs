@@ -79,7 +79,8 @@ internal sealed class EnglishTexts : Texts
     public override string WaitingForValue => "Waiting for the first value…";
     public override string OutOfDate => "Out of date";
     public override string NotObserved => "Not observed";
-    public override string VariableNameInUse => "Another variable of this connection already has this name";
+    public override string Observed => "Observed";
+    public override string VariableNameInUse => "Another variable of this connection has this name";
     public override string TextLength(int max) => $"Up to {max} characters";
     public override string UInt16 => "uint16";
 

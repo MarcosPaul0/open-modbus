@@ -110,10 +110,10 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         try
         {
             await Reading.StopAsync();
-
-            // A change that is still being stored would start observing again after the end.
-            await Variables.WhenIdleAsync();
             await _observer.StopAsync();
+
+            // Nothing may come between the last change and the list, which would miss it.
+            await Variables.WhenIdleAsync();
             _session.Disconnect();
             IsConnected = false;
         }

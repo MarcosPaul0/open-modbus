@@ -13,6 +13,7 @@ namespace OpenModbus.Desktop.Screens.Variables;
 internal sealed class VariableRow(Variable variable, VariablesViewModel table) : ObservableObject
 {
     private VariableReading? _reading;
+    private bool? _asked;
 
     public VariablesViewModel Table => table;
 
@@ -22,7 +23,23 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
 
     public string? Description => Variable.Description.Value is { Length: > 0 } text ? text : null;
 
-    public bool IsObserved => Variable.IsObserved;
+    /// <summary>Whether it is read. A change by the user shows at once, and is undone if it cannot be stored.</summary>
+    public bool IsObserved
+    {
+        get => _asked ?? Variable.IsObserved;
+        set
+        {
+            if (value != IsObserved)
+            {
+                _asked = value;
+                OnPropertyChanged();
+                table.Observe(this, value);
+            }
+        }
+    }
+
+    /// <summary>Names the checkbox for a screen reader, which does not see the row around it.</summary>
+    public string ObservedLabel => $"{Texts.Observed}: {Name}";
 
     public string Area => Texts.AreaName(Variable.Range.Area);
 
@@ -36,7 +53,7 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     public string? Value => _reading is VariableReading.Value(VariableValue.Exact(var number), _) ? number.ToString(CultureInfo.InvariantCulture) : null;
 
     /// <summary>What the user should know about the value. A good one needs no words.</summary>
-    public string? State => (IsObserved, _reading) switch
+    public string? State => (Variable.IsObserved, _reading) switch
     {
         (false, _) => Texts.NotObserved,
         (_, null) => Texts.WaitingForValue,
@@ -57,6 +74,13 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
         }
 
         (Variable, _reading) = (variable, reading);
+        Refresh();
+    }
+
+    /// <summary>Shows what is stored, whether or not it is what the user asked for.</summary>
+    public void Settle()
+    {
+        _asked = null;
         Refresh();
     }
 

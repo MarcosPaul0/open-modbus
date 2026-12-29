@@ -16,7 +16,7 @@ public sealed class VariableObserver : IDisposable
 
     private readonly Lock _gate = new();
     private readonly Dictionary<VariableId, VariableReading> _readings = [];
-    private IReadOnlyList<Variable> _observed = [];
+    private IReadOnlyList<Question> _observed = [];
     private TaskCompletionSource _woken = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _stop;
     private Task _loop = Task.CompletedTask;
@@ -62,10 +62,13 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            var previous = _observed.ToDictionary(variable => variable.Id);
-            _observed = [.. variables.Where(variable => variable.IsObserved)];
-            var unchanged = _observed.Where(variable => previous.GetValueOrDefault(variable.Id)?.ReadsTheSameAs(variable) == true).Select(variable => variable.Id).ToHashSet();
-            foreach (var id in _readings.Keys.Where(id => !unchanged.Contains(id)).ToList())
+            var previous = _observed.ToDictionary(question => question.Variable.Id);
+            _observed = [.. variables.Where(variable => variable.IsObserved).Select(variable =>
+                previous.GetValueOrDefault(variable.Id) is { } asked && asked.Variable.ReadsTheSameAs(variable)
+                    ? asked with { Variable = variable }
+                    : new Question(variable, new()))];
+            var kept = _observed.Where(question => previous.GetValueOrDefault(question.Variable.Id)?.Version == question.Version).Select(question => question.Variable.Id).ToHashSet();
+            foreach (var id in _readings.Keys.Where(id => !kept.Contains(id)).ToList())
             {
                 _readings.Remove(id);
             }
@@ -137,21 +140,22 @@ public sealed class VariableObserver : IDisposable
         foreach (var id in ids)
         {
             // The user may have changed or removed it since the cycle started.
-            if (Current(id) is not { } variable)
+            if (Current(id) is not { } question)
             {
                 continue;
             }
 
+            var variable = question.Variable;
             var outcome = await _session.ReadIfOpenAsync(variable.Range, isUser: false, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             switch (outcome)
             {
                 case ReadOutcome.Values(var items):
                     var value = variable.Interpretation.Decode(items);
-                    Keep(variable, () => new VariableReading.Value(value, IsStale: !_session.IsConnected));
+                    Keep(question, () => new VariableReading.Value(value, IsStale: !_session.IsConnected));
                     break;
                 case ReadOutcome.DeviceException(var code):
-                    Keep(variable, () => new VariableReading.Refused(code));
+                    Keep(question, () => new VariableReading.Refused(code));
                     break;
                 case ReadOutcome.Failed:
                     lock (_gate)
@@ -172,16 +176,16 @@ public sealed class VariableObserver : IDisposable
 
     /// <summary>Keeps an answer only if the question is still the one that the user wants answered.</summary>
     // The reading is made under the lock, so that a connection that drops meanwhile cannot leave it looking fresh.
-    private void Keep(Variable asked, Func<VariableReading> reading)
+    private void Keep(Question asked, Func<VariableReading> reading)
     {
         lock (_gate)
         {
-            if (Current(asked.Id)?.ReadsTheSameAs(asked) != true)
+            if (Current(asked.Variable.Id)?.Version != asked.Version)
             {
                 return;
             }
 
-            _readings[asked.Id] = reading();
+            _readings[asked.Variable.Id] = reading();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -208,11 +212,11 @@ public sealed class VariableObserver : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private Variable? Current(VariableId id)
+    private Question? Current(VariableId id)
     {
         lock (_gate)
         {
-            return _observed.FirstOrDefault(variable => variable.Id == id);
+            return _observed.FirstOrDefault(question => question.Variable.Id == id);
         }
     }
 
@@ -220,7 +224,7 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            return [.. _observed.Select(variable => variable.Id)];
+            return [.. _observed.Select(question => question.Variable.Id)];
         }
     }
 
@@ -240,4 +244,10 @@ public sealed class VariableObserver : IDisposable
             _woken = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
     }
+
+    /// <param name="Version">
+    /// Another object after each change of what is read. The definition is not enough: a change that was
+    /// undone while a request ran would accept its answer, which is older than the change.
+    /// </param>
+    private sealed record Question(Variable Variable, object Version);
 }

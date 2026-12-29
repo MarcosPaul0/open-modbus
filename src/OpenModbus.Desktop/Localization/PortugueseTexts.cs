@@ -79,6 +79,7 @@ internal sealed class PortugueseTexts : Texts
     public override string WaitingForValue => "Aguardando o primeiro valor…";
     public override string OutOfDate => "Desatualizado";
     public override string NotObserved => "Não observada";
+    public override string Observed => "Observada";
     public override string VariableNameInUse => "Outra variável desta conexão já tem este nome";
     public override string TextLength(int max) => $"Até {max} caracteres";
     public override string UInt16 => "uint16";

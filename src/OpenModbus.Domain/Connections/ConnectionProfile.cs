@@ -20,6 +20,8 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettin
             : this with { Variables = [.. others, variable] };
     }
 
+    public ConnectionProfile Without(VariableId id) => this with { Variables = [.. Variables.Where(variable => variable.Id != id)] };
+
     // A list is equal only to itself, and two profiles are the same when their variables are.
     public bool Equals(ConnectionProfile? other) =>
         other is not null && Id == other.Id && Name == other.Name && Settings == other.Settings && Variables.SequenceEqual(other.Variables);

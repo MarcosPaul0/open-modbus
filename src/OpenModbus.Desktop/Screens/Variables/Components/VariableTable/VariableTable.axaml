@@ -8,10 +8,11 @@
   <ui:Card Padding="0">
     <Grid RowDefinitions="Auto,*">
       <Border Classes="row" Padding="16,12,16,8">
-        <Grid ColumnDefinitions="*,176,240" ColumnSpacing="16">
-          <TextBlock Classes="columnHeader" Text="{Binding Texts.ConnectionName}" />
-          <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.Address}" />
-          <TextBlock Grid.Column="2" Classes="columnHeader" Margin="0" HorizontalAlignment="Right" Text="{Binding Texts.Value}" />
+        <Grid ColumnDefinitions="72,*,176,176,36" ColumnSpacing="16">
+          <TextBlock Classes="columnHeader" Text="{Binding Texts.Observed}" />
+          <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.ConnectionName}" />
+          <TextBlock Grid.Column="2" Classes="columnHeader" Text="{Binding Texts.Address}" />
+          <TextBlock Grid.Column="3" Classes="columnHeader" Margin="0" HorizontalAlignment="Right" Text="{Binding Texts.Value}" />
         </Grid>
       </Border>
       <ScrollViewer Grid.Row="1" Name="VariablesScroll">
@@ -24,8 +25,13 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="screen:VariableRow">
               <Border Classes="row" Padding="16,8">
-                <Grid ColumnDefinitions="*,176,240" ColumnSpacing="16">
-                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="72,*,176,176,36" ColumnSpacing="16">
+                  <CheckBox Name="VariableObserved"
+                            VerticalAlignment="Center"
+                            IsChecked="{Binding IsObserved, Mode=TwoWay}"
+                            ToolTip.Tip="{Binding Table.Texts.Observed}"
+                            AutomationProperties.Name="{Binding ObservedLabel}" />
+                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                     <TextBlock Name="VariableName" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Name="VariableDescription"
                                Classes="caption"
@@ -34,14 +40,14 @@
                                TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding Description}" />
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding SentAddress}">
+                  <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding SentAddress}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Name="VariableAddress" Classes="value" Text="{Binding Address}" />
                       <TextBlock Name="VariableInterpretation" Classes="caption" VerticalAlignment="Center" Text="{Binding Interpretation}" />
                     </StackPanel>
                     <TextBlock Name="VariableArea" Classes="caption" Text="{Binding Area}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                  <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center">
                     <TextBlock Name="VariableValue"
                                Classes="value reading"
                                HorizontalAlignment="Right"
@@ -58,6 +64,21 @@
                                Text="{Binding State}"
                                IsVisible="{Binding State, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </StackPanel>
+                  <ui:Button Grid.Column="4"
+                             Name="VariableActions"
+                             Variant="Outline"
+                             VerticalAlignment="Center"
+                             ToolTip.Tip="{Binding Table.Texts.MoreActions}"
+                             AutomationProperties.Name="{Binding Table.Texts.MoreActions}">
+                    <ui:Button.Flyout>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Name="Edit" Header="{Binding Table.Texts.Edit}" Command="{Binding Table.EditCommand}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Name="Remove" Header="{Binding Table.Texts.Remove}" Command="{Binding Table.RemoveCommand}" CommandParameter="{Binding}" />
+                      </MenuFlyout>
+                    </ui:Button.Flyout>
+                    <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
+                  </ui:Button>
                 </Grid>
               </Border>
             </DataTemplate>

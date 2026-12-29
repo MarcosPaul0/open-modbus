@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Reading;
+using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Connections;
@@ -12,18 +14,23 @@ namespace OpenModbus.Desktop.Screens.Variables;
 /// <summary>The variables of the open connection, with the values that the observation brings.</summary>
 internal sealed partial class VariablesViewModel : ObservableObject
 {
+    private readonly Workspace _workspace;
     private readonly VariableObserver _observer;
     private readonly Func<ProfileId, Variable?, VariableEditorViewModel> _createEditor;
+    private readonly Questions _questions;
     private readonly Localizer _localizer;
+    private Task _action = Task.CompletedTask;
     private ConnectionProfile? _connection;
 
     public VariablesViewModel(
+        Workspace workspace,
         VariableObserver observer,
         Func<ProfileId, Variable?, VariableEditorViewModel> createEditor,
+        Questions questions,
         OperationMessage message,
         Localizer localizer)
     {
-        (_observer, _createEditor, Message, _localizer) = (observer, createEditor, message, localizer);
+        (_workspace, _observer, _createEditor, _questions, Message, _localizer) = (workspace, observer, createEditor, questions, message, localizer);
         var refresh = new PostedRefresh(ShowReadings);
         observer.Changed += (_, _) => refresh.Request();
         localizer.PropertyChanged += (_, _) =>
@@ -64,17 +71,29 @@ internal sealed partial class VariablesViewModel : ObservableObject
         List(connection);
     }
 
+    /// <summary>Whether nothing is being written and no modal is open.</summary>
+    public bool IsIdle => _action.IsCompleted && Editor is null;
+
     /// <summary>Ends when nothing is being written.</summary>
-    public Task WhenIdleAsync() => Editor?.SaveCommand.ExecutionTask ?? Task.CompletedTask;
+    public async Task WhenIdleAsync()
+    {
+        while (!_action.IsCompleted)
+        {
+            await _action;
+        }
+
+        await (Editor?.SaveCommand.ExecutionTask ?? Task.CompletedTask);
+    }
 
     // It is not disabled while the modal is open, because the modal covers it and returns the focus to it.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task NewAsync() => OpenEditorAsync(null);
 
-    [RelayCommand]
-    private void GoToReading() => ReadingRequested?.Invoke(this, EventArgs.Empty);
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task EditAsync(VariableRow row) => OpenEditorAsync(row);
 
-    private async Task OpenEditorAsync(Variable? variable)
+    [RelayCommand]
+    private async Task RemoveAsync(VariableRow row)
     {
         if (Editor is not null)
         {
@@ -82,7 +101,46 @@ internal sealed partial class VariablesViewModel : ObservableObject
         }
 
         Message.Clear();
-        var editor = _createEditor(_connection!.Id, variable);
+        var answer = await _questions.AskAsync(new(
+            _localizer,
+            texts => texts.RemoveTitle(row.Name),
+            texts => texts.RemoveWarning,
+            texts => texts.Remove,
+            texts => texts.Cancel,
+            ButtonVariant.Destructive));
+        if (answer == Answer.Confirm)
+        {
+            await ChangeAsync(row, () => _workspace.RemoveVariableAsync(_connection!.Id, row.Variable.Id));
+        }
+    }
+
+    /// <summary>Starts or stops observing a variable, as the user marked in its row.</summary>
+    public void Observe(VariableRow row, bool isObserved)
+    {
+        Message.Clear();
+        _ = ChangeAsync(row, () => _workspace.SaveVariableAsync(_connection!.Id, row.Variable.WithObserved(isObserved)));
+    }
+
+    [RelayCommand]
+    private void GoToReading() => ReadingRequested?.Invoke(this, EventArgs.Empty);
+
+    private async Task OpenEditorAsync(VariableRow? row)
+    {
+        if (Editor is not null)
+        {
+            return;
+        }
+
+        Message.Clear();
+
+        // The modal must start from what the change before it stored. Mostly there is none.
+        await WhenIdleAsync();
+        if (Editor is not null || (row is not null && !Rows.Contains(row)))
+        {
+            return;
+        }
+
+        var editor = _createEditor(_connection!.Id, row?.Variable);
         Editor = editor;
         var stored = await editor.Closed;
 
@@ -94,6 +152,35 @@ internal sealed partial class VariablesViewModel : ObservableObject
         }
 
         Editor = null;
+    }
+
+    /// <summary>Makes one change after the other, so that each one starts from what the previous one stored.</summary>
+    private Task ChangeAsync(VariableRow row, Func<Task<SaveVariableOutcome>> change)
+    {
+        return _action = RunAsync(_action);
+
+        async Task RunAsync(Task previous)
+        {
+            await previous;
+
+            // The previous change may have removed it, and storing it again would bring it back.
+            if (!Rows.Contains(row))
+            {
+                return;
+            }
+
+            switch (await change())
+            {
+                case SaveVariableOutcome.Saved(var stored):
+                    Apply(stored);
+                    break;
+                case SaveVariableOutcome.Failed(var failure):
+                    Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
+                    break;
+            }
+
+            row.Settle();
+        }
     }
 
     /// <summary>Shows and observes what was just stored.</summary>

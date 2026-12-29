@@ -92,6 +92,7 @@ internal abstract class Texts
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }
     public abstract string NotObserved { get; }
+    public abstract string Observed { get; }
     public abstract string VariableNameInUse { get; }
     public abstract string TextLength(int max);
     public abstract string UInt16 { get; }

@@ -1,4 +1,5 @@
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Application.Configuration;
 
@@ -16,6 +17,8 @@ public sealed record ConfigurationChange
 
     /// <summary>Variables to add, or to replace where the ID is already stored.</summary>
     public IReadOnlyList<OwnedVariable> PutVariables { get; init; } = [];
+
+    public VariableId? RemovedVariable { get; init; }
 
     public Language? Language { get; init; }
 }

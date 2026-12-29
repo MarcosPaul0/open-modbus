@@ -45,7 +45,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     public partial object Screen { get; private set; }
 
     /// <summary>Whether the window may close at once, with nothing to ask and nothing to wait for.</summary>
-    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && OpenConnection.Variables.Editor is null && Settings.IsIdle;
+    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && OpenConnection.Variables.IsIdle && Settings.IsIdle;
 
     /// <summary>Waits for what is being written and asks about what was not saved.</summary>
     /// <returns>Whether the window may close now.</returns>

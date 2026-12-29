@@ -122,7 +122,7 @@ internal sealed class ScreenRun : IDisposable
         Click(Find<Control>(name));
     }
 
-    private void Click(Control control)
+    public void Click(Control control)
     {
         var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value;
         Window.MouseDown(center, MouseButton.Left);
@@ -259,6 +259,27 @@ internal sealed class ScreenRun : IDisposable
         }
     }
 
+    /// <summary>The connections as they are stored.</summary>
+    public IReadOnlyList<ConnectionProfile> Stored => _services.GetRequiredService<Workspace>().Profiles;
+
+    /// <summary>Stores variables in the only connection without typing them. The next opening shows them.</summary>
+    public async Task StoreVariablesAsync(IEnumerable<string> names)
+    {
+        var workspace = _services.GetRequiredService<Workspace>();
+        foreach (var name in names)
+        {
+            await workspace.SaveVariableAsync(Stored[0].Id, Variable.Create(
+                VariableId.New(),
+                VariableName.Create(name).Value!,
+                VariableDescription.Create("").Value!,
+                ModbusArea.HoldingRegisters,
+                ModbusAddress.Create(1, AddressBase.Zero).Value!,
+                AddressBase.Zero,
+                new Interpretation.Number(NumberType.UInt16),
+                isObserved: true).Value!);
+        }
+    }
+
     /// <summary>Clicks an action of the list or, given a connection, of its menu, without waiting for its end.</summary>
     public void Pick(string action, string? connection = null)
     {
@@ -268,27 +289,38 @@ internal sealed class ScreenRun : IDisposable
         }
         else
         {
-            var item = OpenMenu(connection).Single(item => item.Name == action);
-            var popup = TopLevel.GetTopLevel(item)!;
-            var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
-            popup.MouseDown(center, MouseButton.Left);
-            popup.MouseUp(center, MouseButton.Left);
+            PickItem(InRow<Avalonia.Controls.Button>(connection, "More"), action);
         }
 
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Clicks an action in the menu of a variable, without waiting for its end.</summary>
+    public void PickVariable(string action, string variable)
+    {
+        PickItem(InVariable<Avalonia.Controls.Button>(variable, "VariableActions"), action);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void PickItem(Avalonia.Controls.Button menu, string action)
+    {
+        var item = OpenMenu(menu).Single(item => item.Name == action);
+        var popup = TopLevel.GetTopLevel(item)!;
+        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+        popup.MouseDown(center, MouseButton.Left);
+        popup.MouseUp(center, MouseButton.Left);
+    }
+
     /// <summary>The actions in the menu of a connection that can be used now.</summary>
     public IReadOnlyList<string?> EnabledActions(string connection)
     {
-        IReadOnlyList<string?> names = [.. OpenMenu(connection).Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
+        IReadOnlyList<string?> names = [.. OpenMenu(InRow<Avalonia.Controls.Button>(connection, "More")).Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
         InRow<Avalonia.Controls.Button>(connection, "More").Flyout!.Hide();
         return names;
     }
 
-    private List<MenuItem> OpenMenu(string connection)
+    private List<MenuItem> OpenMenu(Avalonia.Controls.Button more)
     {
-        var more = InRow<Avalonia.Controls.Button>(connection, "More");
         Click(more);
         Dispatcher.UIThread.RunJobs();
         return [.. ((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>()];
@@ -296,10 +328,21 @@ internal sealed class ScreenRun : IDisposable
 
     /// <summary>A control in the row of a connection, which the list scrolls to.</summary>
     public T InRow<T>(string connection, string control)
+        where T : Control => InRow<T>(control, row => (row as ConnectionRow)?.Name == connection);
+
+    /// <summary>A control in the row of a variable that is on screen.</summary>
+    public T InVariable<T>(string variable, string control)
+        where T : Control => InRow<T>(control, row => (row as VariableRow)?.Name == variable);
+
+    /// <summary>A control in the row of a variable, without scrolling to it.</summary>
+    public Control InVariableAsItIs(string variable, string control) =>
+        Window.GetVisualDescendants().OfType<Control>().Single(shown => shown.Name == control && shown.IsEffectivelyVisible && (shown.DataContext as VariableRow)?.Name == variable);
+
+    private T InRow<T>(string control, Func<object?, bool> isRow)
         where T : Control
     {
         Dispatcher.UIThread.RunJobs();
-        var found = Window.GetVisualDescendants().OfType<T>().Single(shown => shown.Name == control && (shown.DataContext as ConnectionRow)?.Name == connection);
+        var found = Window.GetVisualDescendants().OfType<T>().Single(shown => shown.Name == control && shown.IsEffectivelyVisible && isRow(shown.DataContext));
         found.BringIntoView();
         Dispatcher.UIThread.RunJobs();
         return found;
@@ -355,6 +398,23 @@ internal sealed class ScreenRun : IDisposable
         Type("VariableEditAddress", address);
     }
 
+    /// <summary>Stores a variable through the modal.</summary>
+    public async Task CreateVariableAsync(string name, string address)
+    {
+        OpenNewVariable(name, address);
+        await SaveVariableAsync();
+    }
+
+    /// <summary>Name, description and address as the open modal of a variable shows them.</summary>
+    public IReadOnlyList<string?> VariableForm => [.. new[] { "VariableEditName", "VariableEditDescription", "VariableEditAddress" }.Select(name => Find<TextBox>(name).Text)];
+
+    /// <summary>Clicks the checkbox of a variable and waits until the choice is stored.</summary>
+    public async Task ToggleObservedAsync(string variable)
+    {
+        Click(InVariable<CheckBox>(variable, "VariableObserved"));
+        await SettleAsync();
+    }
+
     /// <summary>Clicks Save in the modal of a variable and waits for what follows it.</summary>
     public async Task SaveVariableAsync()
     {
@@ -368,6 +428,7 @@ internal sealed class ScreenRun : IDisposable
     public async Task SettleAsync()
     {
         await ViewModel.WhenIdleAsync();
+        await Variables.WhenIdleAsync();
         Dispatcher.UIThread.RunJobs();
     }
 

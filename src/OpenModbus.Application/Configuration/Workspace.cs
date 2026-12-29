@@ -63,6 +63,19 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
             return new SaveVariableOutcome.Saved(changed);
         });
 
+    public Task<SaveVariableOutcome> RemoveVariableAsync(ProfileId owner, VariableId id) =>
+        RunAloneAsync<SaveVariableOutcome>(async () =>
+        {
+            if (await WriteAsync(new() { RemovedVariable = id }).ConfigureAwait(false) is { } failure)
+            {
+                return new SaveVariableOutcome.Failed(failure);
+            }
+
+            var changed = Profiles.Single(profile => profile.Id == owner).Without(id);
+            Replace(changed);
+            return new SaveVariableOutcome.Saved(changed);
+        });
+
     /// <param name="marker">What tells the copy from the original, in the language of the user.</param>
     public Task<SaveOutcome> DuplicateAsync(ConnectionProfile profile, string marker) =>
         RunAloneAsync(() => PutAsync(new(ProfileId.New(), profile.Name.FirstFree(marker, TakenKeys()), profile.Settings)));

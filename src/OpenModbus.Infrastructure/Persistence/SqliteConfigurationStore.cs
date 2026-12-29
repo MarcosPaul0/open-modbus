@@ -338,6 +338,11 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             Execute(connection, "DELETE FROM profile WHERE id = $id", ("$id", Text(change.Removed)));
         }
 
+        if (change.RemovedVariable is { } removed)
+        {
+            Execute(connection, "DELETE FROM variable WHERE id = $id", ("$id", Text(removed)));
+        }
+
         foreach (var profile in change.Put)
         {
             Put(connection, profile);
@@ -396,7 +401,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
               swaps_bytes = excluded.swaps_bytes, scale = excluded.scale, value_offset = excluded.value_offset,
               decimals = excluded.decimals, unit = excluded.unit, is_observed = excluded.is_observed
             """,
-            ("$id", variable.Id.Value.ToString("D", CultureInfo.InvariantCulture)),
+            ("$id", Text(variable.Id)),
             ("$owner", Text(owner)),
             ("$name", stored.Name),
             ("$key", variable.Name.Key),
@@ -417,6 +422,8 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
     }
 
     private static string? Text(ProfileId? id) => id?.Value.ToString("D", CultureInfo.InvariantCulture);
+
+    private static string Text(VariableId id) => id.Value.ToString("D", CultureInfo.InvariantCulture);
 
     private static long Version(SqliteConnection connection) => Number(connection, "PRAGMA user_version");
 
