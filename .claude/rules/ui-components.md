@@ -8,6 +8,8 @@ paths:
 
 Components are ours, in the project's code, composed from small parts in the style of shadcn/ui.
 
+Before creating or changing anything visual, use the [openmodbus-design](../skills/openmodbus-design/SKILL.md) skill: it defines colors, type, shape and space.
+
 | Folder | Contains | May use |
 | --- | --- | --- |
 | `Components/Ui` | Generic parts that know nothing about Modbus, screens or ViewModels | `Ui` |
