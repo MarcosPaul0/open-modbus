@@ -79,5 +79,12 @@
         </DataTemplate>
       </ListBox.DataTemplates>
     </ListBox>
+    <TextBlock Grid.Row="1"
+               Name="NothingRead"
+               Text="{Binding Texts.NothingRead}"
+               IsVisible="{Binding ShowsNothingRead}"
+               Opacity="0.7"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center" />
   </Grid>
 </UserControl>

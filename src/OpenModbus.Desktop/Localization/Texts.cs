@@ -8,6 +8,10 @@ internal abstract class Texts
     public abstract string Port { get; }
     public abstract string UnitId { get; }
     public abstract string Timeout { get; }
+    public abstract string Connected { get; }
+    public abstract string Disconnected { get; }
+    public abstract string HostRequired { get; }
+    public abstract string AcceptedRange(int min, int max);
 
     public abstract string Reading { get; }
     public abstract string Area { get; }
@@ -22,6 +26,7 @@ internal abstract class Texts
     public abstract string WillSendAddress(int address);
     public abstract string Quantity { get; }
     public abstract string Read { get; }
+    public abstract string NothingRead { get; }
 
     public abstract string SentAddress { get; }
     public abstract string Value { get; }

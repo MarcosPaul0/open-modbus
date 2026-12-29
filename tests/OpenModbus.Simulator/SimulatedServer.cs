@@ -21,6 +21,8 @@ public sealed class SimulatedServer : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<SimulatedRequest> _requests = new();
 
+    private int _acceptedConnections;
+
     private SimulatedServer(int port)
     {
         _listener = new TcpListener(IPAddress.Loopback, port);
@@ -32,6 +34,8 @@ public sealed class SimulatedServer : IDisposable
     public int Port { get; }
 
     public IReadOnlyList<SimulatedRequest> Requests => [.. _requests];
+
+    public int AcceptedConnections => Volatile.Read(ref _acceptedConnections);
 
     /// <param name="port">0 takes any free port.</param>
     public static SimulatedServer Start(int port = 0) => new(port);
@@ -46,9 +50,10 @@ public sealed class SimulatedServer : IDisposable
     {
         try
         {
-            for (var number = 1; ; number++)
+            while (true)
             {
-                _ = ServeAsync(await _listener.AcceptTcpClientAsync(_stop.Token), number);
+                var client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                _ = ServeAsync(client, Interlocked.Increment(ref _acceptedConnections));
             }
         }
         catch (Exception error) when (error is OperationCanceledException or SocketException or ObjectDisposedException)

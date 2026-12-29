@@ -28,11 +28,11 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </ui:Field>
-        <ui:Field Grid.Column="2" Label="{Binding Texts.Address}" Hint="{Binding SentAddress}">
-          <TextBox Name="Address" Text="{Binding Address}" />
+        <ui:Field Grid.Column="2" Label="{Binding Texts.Address}" Error="{Binding Address.Error}" Hint="{Binding SentAddress}">
+          <TextBox Name="Address" Text="{Binding Address.Text}" />
         </ui:Field>
-        <ui:Field Grid.Column="3" Label="{Binding Texts.Quantity}">
-          <TextBox Name="Quantity" Text="{Binding Quantity}" />
+        <ui:Field Grid.Column="3" Label="{Binding Texts.Quantity}" Error="{Binding Quantity.Error}">
+          <TextBox Name="Quantity" Text="{Binding Quantity.Text}" />
         </ui:Field>
         <ui:Button Grid.Column="4" Name="Read" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Read}" Command="{Binding ReadCommand}" />
       </Grid>

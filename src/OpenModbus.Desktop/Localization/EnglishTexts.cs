@@ -7,6 +7,10 @@ internal sealed class EnglishTexts : Texts
     public override string Port => "Port";
     public override string UnitId => "Unit ID";
     public override string Timeout => "Timeout (ms)";
+    public override string Connected => "Connected";
+    public override string Disconnected => "Disconnected";
+    public override string HostRequired => "Enter a name or an IP address";
+    public override string AcceptedRange(int min, int max) => $"From {min} to {max}";
 
     public override string Reading => "One-off reading";
     public override string Area => "Data type";
@@ -21,6 +25,7 @@ internal sealed class EnglishTexts : Texts
     public override string WillSendAddress(int address) => $"Sent: {address}";
     public override string Quantity => "Quantity";
     public override string Read => "Read";
+    public override string NothingRead => "Nothing was read yet";
 
     public override string SentAddress => "Sent address";
     public override string Value => "Value";

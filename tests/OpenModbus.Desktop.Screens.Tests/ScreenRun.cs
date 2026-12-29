@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Shell;
@@ -43,6 +44,14 @@ internal sealed class ScreenRun : IDisposable
             .Where(text => text.Name == name && text.IsEffectivelyVisible)
             .OrderBy(text => text.TranslatePoint(default, Window)!.Value.Y)
             .Select(text => text.Text)];
+    }
+
+    /// <summary>The error shown next to a field, or null.</summary>
+    public string? ErrorOf(string field)
+    {
+        Dispatcher.UIThread.RunJobs();
+        var shown = Find<Control>(field).FindAncestorOfType<Field>()!.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Error");
+        return shown.IsEffectivelyVisible ? shown.Text : null;
     }
 
     public void Type(string field, string text)

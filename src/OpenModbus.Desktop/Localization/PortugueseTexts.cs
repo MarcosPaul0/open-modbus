@@ -7,6 +7,10 @@ internal sealed class PortugueseTexts : Texts
     public override string Port => "Porta";
     public override string UnitId => "Unit ID";
     public override string Timeout => "Timeout (ms)";
+    public override string Connected => "Conectado";
+    public override string Disconnected => "Desconectado";
+    public override string HostRequired => "Informe um nome ou endereço IP";
+    public override string AcceptedRange(int min, int max) => $"De {min} a {max}";
 
     public override string Reading => "Leitura avulsa";
     public override string Area => "Tipo de dado";
@@ -21,6 +25,7 @@ internal sealed class PortugueseTexts : Texts
     public override string WillSendAddress(int address) => $"Enviado: {address}";
     public override string Quantity => "Quantidade";
     public override string Read => "Ler";
+    public override string NothingRead => "Nada foi lido ainda";
 
     public override string SentAddress => "Endereço enviado";
     public override string Value => "Valor";

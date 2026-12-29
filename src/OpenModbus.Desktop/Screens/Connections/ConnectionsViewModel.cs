@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Connections;
@@ -32,6 +31,19 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             new(AddressBase.One, localizer, texts => texts.BaseOne),
         ];
         SelectedBase = AddressBases[0];
+        Host = new(localizer, "");
+        Port = new(localizer, "502");
+        Unit = new(localizer, "1");
+        Timeout = new(localizer, "1000");
+        Address = new(localizer, "0");
+        Quantity = new(localizer, "10");
+        Address.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(InputField.Text))
+            {
+                AcceptRange();
+            }
+        };
     }
 
     public Texts Texts => _localizer.Texts;
@@ -40,37 +52,35 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     public IReadOnlyList<LocalizedOption<AddressBase>> AddressBases { get; }
 
-    [ObservableProperty]
-    public partial string Host { get; set; } = "";
+    public InputField Host { get; }
+
+    public InputField Port { get; }
+
+    public InputField Unit { get; }
+
+    public InputField Timeout { get; }
+
+    public InputField Address { get; }
+
+    public InputField Quantity { get; }
 
     [ObservableProperty]
-    public partial string Port { get; set; } = "502";
+    [NotifyPropertyChangedFor(nameof(ConnectionState))]
+    public partial bool IsConnected { get; private set; }
 
-    [ObservableProperty]
-    public partial string Unit { get; set; } = "1";
-
-    [ObservableProperty]
-    public partial string Timeout { get; set; } = "1000";
+    public string ConnectionState => IsConnected ? Texts.Connected : Texts.Disconnected;
 
     [ObservableProperty]
     public partial LocalizedOption<ModbusArea> SelectedArea { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SentAddress))]
     public partial LocalizedOption<AddressBase> SelectedBase { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SentAddress))]
-    public partial string Address { get; set; } = "0";
 
     /// <summary>The address that goes to the device for what is typed now.</summary>
     public string? SentAddress => EnteredAddress().Value is { } address ? Texts.WillSendAddress(address.Value) : null;
 
     [ObservableProperty]
-    public partial string Quantity { get; set; } = "10";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters))]
+    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters), nameof(ShowsNothingRead))]
     public partial IReadOnlyList<ReadRow> Rows { get; private set; } = [];
 
     public bool ShowsBits => Rows is [BitReadRow, ..];
@@ -78,14 +88,18 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     public bool ShowsRegisters => Rows is [RegisterReadRow, ..];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNothingRead))]
     public partial string? Message { get; private set; }
+
+    public bool ShowsNothingRead => Rows.Count == 0 && Message is null;
 
     [RelayCommand]
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
-        if (CreateSettings() is not { } settings || CreateRange() is not { } range)
+        // Both run, so that every wrong field is marked at once.
+        var (settings, range) = (CreateSettings(), CreateRange());
+        if (settings is null || range is null)
         {
-            Message = Texts.ReadFailed;
             return;
         }
 
@@ -112,22 +126,56 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             : [.. values.Select((value, index) => new RegisterReadRow(entered + index, sent + index, new RegisterValue(value)))];
     }
 
-    private Result<ModbusAddress> EnteredAddress() => ModbusAddress.Create(Parse(Address), SelectedBase.Value);
+    partial void OnSelectedAreaChanged(LocalizedOption<ModbusArea> value) => AcceptRange();
 
-    private TcpSettings? CreateSettings() =>
-        ServerHost.Create(Host).Value is { } host
-        && TcpPort.Create(Parse(Port)).Value is { } port
-        && UnitId.Create(Parse(Unit)).Value is { } unit
-        && ResponseTimeout.Create(Parse(Timeout)).Value is { } timeout
-            ? new TcpSettings(new TcpEndpoint(host, port), unit, timeout)
-            : null;
+    partial void OnSelectedBaseChanged(LocalizedOption<AddressBase> value) => AcceptRange();
 
-    private ReadRange? CreateRange() =>
-        EnteredAddress().Value is { } start
-            ? ReadRange.Create(SelectedArea.Value, start, Parse(Quantity)).Value
-            : null;
+    /// <summary>The accepted range depends on area, base and address together, so changing one clears the old errors.</summary>
+    private void AcceptRange()
+    {
+        // The constructor selects the first options before the fields exist.
+        Address?.Accept();
+        Quantity?.Accept();
+        OnPropertyChanged(nameof(SentAddress));
+    }
 
-    // No field accepts a negative number, so -1 is refused by every rule of the domain.
-    private static int Parse(string entered) =>
-        int.TryParse(entered.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : -1;
+    private Result<ModbusAddress> EnteredAddress() => ModbusAddress.Create(Address.Number, SelectedBase.Value);
+
+    private TcpSettings? CreateSettings()
+    {
+        var host = Check(Host, ServerHost.Create(Host.Text), texts => texts.HostRequired);
+        var port = Check(Port, TcpPort.Create(Port.Number), texts => texts.AcceptedRange(TcpPort.Min, TcpPort.Max));
+        var unit = Check(Unit, UnitId.Create(Unit.Number), texts => texts.AcceptedRange(UnitId.Min, UnitId.Max));
+        var timeout = Check(Timeout, ResponseTimeout.Create(Timeout.Number), texts => texts.AcceptedRange(ResponseTimeout.Min, ResponseTimeout.Max));
+        return host is null || port is null || unit is null || timeout is null
+            ? null
+            : new TcpSettings(new TcpEndpoint(host, port), unit, timeout);
+    }
+
+    private ReadRange? CreateRange()
+    {
+        var first = (int)SelectedBase.Value;
+        var start = Check(Address, EnteredAddress(), texts => texts.AcceptedRange(first, ModbusAddress.Max + first));
+
+        // Without a valid address, the quantity is still checked against the limit of the area.
+        var known = start ?? ModbusAddress.Create(0, AddressBase.Zero).Value!;
+        var max = ReadRange.MaxQuantity(SelectedArea.Value, known);
+        var range = Check(Quantity, ReadRange.Create(SelectedArea.Value, known, Quantity.Number), texts => texts.AcceptedRange(1, max));
+        return start is null ? null : range;
+    }
+
+    private static T? Check<T>(InputField field, Result<T> result, Func<Texts, string> error)
+        where T : class
+    {
+        if (result.IsValid)
+        {
+            field.Accept();
+        }
+        else
+        {
+            field.Refuse(error);
+        }
+
+        return result.Value;
+    }
 }

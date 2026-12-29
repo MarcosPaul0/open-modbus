@@ -24,8 +24,33 @@
           <TextBlock Text="{TemplateBinding Label}" FontSize="12" />
           <ContentPresenter Content="{TemplateBinding Content}" />
           <TextBlock Name="PART_Hint" Text="{TemplateBinding Hint}" FontSize="12" Opacity="0.7" IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Name="PART_Error" Text="{TemplateBinding Error}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SystemErrorTextColor}" IsVisible="{TemplateBinding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
       </ControlTemplate>
     </Setter>
+  </Style>
+
+  <Style Selector="ui|Badge">
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ui|Badge[IsHighlighted=True]">
+    <Setter Property="Background" Value="{DynamicResource SystemAccentColorDark1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorDark1}" />
+    <Setter Property="Foreground" Value="White" />
   </Style>
 </Styles>
