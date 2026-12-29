@@ -11,18 +11,19 @@ docs/                             product requirements
 .claude/rules/                    these rules
 src/
   OpenModbus.Domain/              business rules, no dependencies
-    Connections/                  transport settings; planned: profiles
+    Connections/                  connection profiles and transport settings
     Variables/                    area, address; planned: data type, byte order, scale, quality
     Reading/                      range of a request; planned: read plan, grouping, estimated load
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
+    Configuration/                profiles in memory as they are stored, and the ports to store them
     Connections/                  session with a device and its ports
     Variables/ Reading/ Alerts/   planned: same contexts as Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       FluentModbus client for TCP; planned: RTU
-    Persistence/                  planned: versioned JSON configuration file
+    Persistence/                  versioned SQLite database of the configuration
     Notifications/                planned: operating system notifications
     Logging/                      planned: rotating error log
   OpenModbus.Desktop/             Avalonia interface

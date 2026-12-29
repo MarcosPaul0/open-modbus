@@ -7,10 +7,12 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Shell;
+using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Simulator;
 
@@ -20,15 +22,22 @@ namespace OpenModbus.Desktop.Screens.Tests;
 internal sealed class ScreenRun : IDisposable
 {
     private readonly ServiceProvider _services;
+    private readonly TemporaryFolder? _ownFolder;
 
     /// <param name="systemLanguage">The language of the operating system. Tests must not depend on the real one.</param>
-    public ScreenRun(string systemLanguage = "en-US")
+    /// <param name="folder">The configuration to open. Without one, the application opens for the first time.</param>
+    public ScreenRun(string systemLanguage = "en-US", TemporaryFolder? folder = null)
     {
+        _ownFolder = folder is null ? new() : null;
+        Folder = folder ?? _ownFolder!;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
-        _services = CompositionRoot.Build(CompositionRoot.CreateServices().AddSingleton<TimeProvider>(Time));
+        _services = CompositionRoot.Build(CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time));
+        _services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
     }
+
+    public TemporaryFolder Folder { get; }
 
     /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
     public FakeTimeProvider Time { get; } = new();
@@ -52,6 +61,13 @@ internal sealed class ScreenRun : IDisposable
             .Where(text => text.Name == name && text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text))
             .OrderBy(text => text.TranslatePoint(default, Window)!.Value.Y)
             .Select(text => text.Text)];
+    }
+
+    /// <summary>Every visible text inside a control.</summary>
+    public IReadOnlyList<string?> TextsIn(string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        return [.. Find<Control>(name).GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text)];
     }
 
     /// <summary>The error shown next to a field, or null.</summary>
@@ -118,6 +134,26 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    public async Task SaveAsync()
+    {
+        Click("Save");
+        await (ViewModel.Profiles.SaveCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a save."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Fills the form of a profile that points to the simulated server.</summary>
+    public void Describe(string name)
+    {
+        PointToServer();
+        Type("ProfileName", name);
+    }
+
+    public IReadOnlyList<string?> Form => [.. new[] { "ProfileName", "Host", "Port", "Unit", "Timeout" }.Select(name => Find<TextBox>(name).Text)];
+
+    public string? SelectedProfile => (Find<ComboBox>("Profile").SelectedItem as ConnectionProfile)?.Name.Value;
+
+    public IReadOnlyList<string> Profiles => [.. Find<ComboBox>("Profile").Items.Cast<ConnectionProfile>().Select(profile => profile.Name.Value)];
+
     public async Task TestAsync()
     {
         Click("Test");
@@ -130,5 +166,6 @@ internal sealed class ScreenRun : IDisposable
         Window.Close();
         Server.Dispose();
         _services.Dispose();
+        _ownFolder?.Dispose();
     }
 }

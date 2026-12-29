@@ -50,7 +50,8 @@ public sealed class ApplicationRun
     {
         using var server = SimulatedServer.Start();
         server.StaySilent();
-        var services = CompositionRoot.Build(CompositionRoot.CreateServices());
+        var folder = Directory.CreateTempSubdirectory("openmodbus-test-");
+        var services = CompositionRoot.Build(CompositionRoot.CreateServices(folder.FullName));
         RegisteredViewModel = services.GetRequiredService<MainWindowViewModel>();
 
         var thread = new Thread(() => ExitCode = Program.CreateAppBuilder(services)
@@ -65,6 +66,7 @@ public sealed class ApplicationRun
 
         // Program does the same when the lifetime returns.
         services.Dispose();
+        folder.Delete(recursive: true);
         ServerSawDeparture = server.WaitForDeparturesAsync(1, CancellationToken.None).Wait(_timeout);
     }
 

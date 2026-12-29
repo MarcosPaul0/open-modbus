@@ -21,6 +21,14 @@ internal abstract class Texts
     public abstract string HostRequired { get; }
     public abstract string AcceptedRange(int min, int max);
 
+    public abstract string Profile { get; }
+    public abstract string ProfileName { get; }
+    public abstract string NewProfile { get; }
+    public abstract string NoProfileSaved { get; }
+    public abstract string Save { get; }
+    public abstract string ProfileSaved { get; }
+    public abstract string NameLength(int max);
+
     public abstract string Reading { get; }
     public abstract string Area { get; }
     public abstract string Coils { get; }

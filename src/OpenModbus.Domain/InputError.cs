@@ -3,6 +3,8 @@ namespace OpenModbus.Domain;
 /// <summary>Why a value entered by the user was refused.</summary>
 public enum InputError
 {
+    NameRequired,
+    NameTooLong,
     HostRequired,
     PortOutOfRange,
     UnitIdOutOfRange,

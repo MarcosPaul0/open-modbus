@@ -24,7 +24,7 @@ public sealed class LongResultScreenTests
         await run.ReadAsync();
         Assert.Equal(2000, run.Rows.Count);
         Assert.Equal("0", run.TextsOf("RowAddress")[0]);
-        string[] fixedControls = ["Host", "Port", "Unit", "Timeout", "Area", "Base", "Address", "Quantity", "Read", "Test", "Disconnect"];
+        string[] fixedControls = ["Host", "Port", "Unit", "Timeout", "Area", "Base", "Address", "Quantity", "Read", "Test", "Disconnect", "Profile", "ProfileName", "Save"];
         var before = fixedControls.Select(name => Place(run, name)).ToList();
 
         var list = Place(run, "Rows");

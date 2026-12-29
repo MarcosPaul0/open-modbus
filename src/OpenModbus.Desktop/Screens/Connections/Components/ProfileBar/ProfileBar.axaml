@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:connections="using:OpenModbus.Domain.Connections"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.ProfileBar"
+             x:ClassModifier="internal"
+             x:DataType="screen:ProfilesViewModel">
+  <StackPanel Orientation="Horizontal" Spacing="8">
+    <ComboBox Name="Profile"
+              Width="220"
+              ItemsSource="{Binding Profiles}"
+              SelectedItem="{Binding Selected, Mode=OneWay}"
+              PlaceholderText="{Binding NothingSelected}"
+              AutomationProperties.Name="{Binding Texts.Profile}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="connections:ConnectionProfile">
+          <TextBlock Text="{Binding Name.Value}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+  </StackPanel>
+</UserControl>

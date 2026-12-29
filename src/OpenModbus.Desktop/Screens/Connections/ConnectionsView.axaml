@@ -10,7 +10,8 @@
     <parts:ConnectionForm />
     <parts:ReadForm Grid.Row="1" />
     <Panel Grid.Row="2" MinHeight="36">
-      <TextBlock Name="Message" Classes="message" Classes.success="{Binding IsSuccess}" Text="{Binding Message}" />
+      <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+      <TextBlock Name="Message" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
       <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsRunning}">
         <ProgressBar IsIndeterminate="{Binding IsRunning}" Width="120" VerticalAlignment="Center" />
         <TextBlock Name="Running" Text="{Binding Texts.Running}" VerticalAlignment="Center" />

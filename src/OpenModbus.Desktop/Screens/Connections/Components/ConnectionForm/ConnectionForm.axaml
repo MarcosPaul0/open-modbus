@@ -16,22 +16,26 @@
                   HorizontalAlignment="Left"
                   VerticalAlignment="Center" />
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+          <ui:Button Name="Save" Content="{Binding Texts.Save}" Command="{Binding Profiles.SaveCommand}" />
           <ui:Button Name="Test" Variant="Outline" Content="{Binding Texts.Test}" Command="{Binding TestCommand}" />
           <ui:Button Name="Disconnect" Variant="Outline" Content="{Binding Texts.Disconnect}" Command="{Binding DisconnectCommand}" />
         </StackPanel>
       </Grid>
       <ui:CardContent>
-        <Grid ColumnDefinitions="*,120,100,130" ColumnSpacing="8">
-          <ui:Field Label="{Binding Texts.Host}" Error="{Binding Host.Error}">
+        <Grid ColumnDefinitions="*,*,100,90,120" ColumnSpacing="8">
+          <ui:Field Label="{Binding Texts.ProfileName}" Error="{Binding Name.Error}">
+            <TextBox Name="ProfileName" Text="{Binding Name.Text}" />
+          </ui:Field>
+          <ui:Field Grid.Column="1" Label="{Binding Texts.Host}" Error="{Binding Host.Error}">
             <TextBox Name="Host" Text="{Binding Host.Text}" />
           </ui:Field>
-          <ui:Field Grid.Column="1" Label="{Binding Texts.Port}" Error="{Binding Port.Error}">
+          <ui:Field Grid.Column="2" Label="{Binding Texts.Port}" Error="{Binding Port.Error}">
             <TextBox Name="Port" Text="{Binding Port.Text}" />
           </ui:Field>
-          <ui:Field Grid.Column="2" Label="{Binding Texts.UnitId}" Error="{Binding Unit.Error}">
+          <ui:Field Grid.Column="3" Label="{Binding Texts.UnitId}" Error="{Binding Unit.Error}">
             <TextBox Name="Unit" Text="{Binding Unit.Text}" />
           </ui:Field>
-          <ui:Field Grid.Column="3" Label="{Binding Texts.Timeout}" Error="{Binding Timeout.Error}">
+          <ui:Field Grid.Column="4" Label="{Binding Texts.Timeout}" Error="{Binding Timeout.Error}">
             <TextBox Name="Timeout" Text="{Binding Timeout.Text}" />
           </ui:Field>
         </Grid>

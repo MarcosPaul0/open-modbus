@@ -18,6 +18,14 @@ internal sealed class EnglishTexts : Texts
     public override string HostRequired => "Enter a name or an IP address";
     public override string AcceptedRange(int min, int max) => $"From {min} to {max}";
 
+    public override string Profile => "Profile";
+    public override string ProfileName => "Profile name";
+    public override string NewProfile => "New profile";
+    public override string NoProfileSaved => "No profile was saved yet";
+    public override string Save => "Save";
+    public override string ProfileSaved => "Profile saved";
+    public override string NameLength(int max) => $"From 1 to {max} characters";
+
     public override string Reading => "One-off reading";
     public override string Area => "Data type";
     public override string Coils => "Coils (FC01)";

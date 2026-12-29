@@ -5,18 +5,26 @@ using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Infrastructure;
+using OpenModbus.Infrastructure.Persistence;
 
 namespace OpenModbus.Desktop.Composition;
 
 /// <summary>The only place in Desktop that may use Infrastructure.</summary>
 internal static class CompositionRoot
 {
-    public static IServiceCollection CreateServices() =>
+    /// <summary>Where the configuration of the user of this computer lives.</summary>
+    public static string UserConfigurationFolder => ConfigurationFolder.OfUser.Path;
+
+    /// <param name="configurationFolder">It has no default, so that no test reaches the configuration of the user by omission.</param>
+    public static IServiceCollection CreateServices(string configurationFolder) =>
         new ServiceCollection()
             .AddApplication()
-            .AddInfrastructure()
+            .AddInfrastructure(new ConfigurationFolder(configurationFolder))
             .AddSingleton(TimeProvider.System)
             .AddSingleton(_ => new Localizer(Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
+            .AddSingleton<ProfileForm>()
+            .AddSingleton<OperationMessage>()
+            .AddSingleton<ProfilesViewModel>()
             .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<MainWindowViewModel>();
 

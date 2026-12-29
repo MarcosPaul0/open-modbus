@@ -8,7 +8,7 @@ public sealed class CompositionRootTests
     [Fact(DisplayName = "FOUND-10 building the container fails when a dependency is not registered")]
     public void BuildRejectsMissingDependency()
     {
-        var services = CompositionRoot.CreateServices().AddSingleton<ServiceWithDependency>();
+        var services = CompositionRoot.CreateServices(Path.GetTempPath()).AddSingleton<ServiceWithDependency>();
 
         var error = Assert.Throws<AggregateException>(() => CompositionRoot.Build(services));
 

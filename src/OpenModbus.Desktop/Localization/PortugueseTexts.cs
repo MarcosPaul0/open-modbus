@@ -18,6 +18,14 @@ internal sealed class PortugueseTexts : Texts
     public override string HostRequired => "Informe um nome ou endereço IP";
     public override string AcceptedRange(int min, int max) => $"De {min} a {max}";
 
+    public override string Profile => "Perfil";
+    public override string ProfileName => "Nome do perfil";
+    public override string NewProfile => "Novo perfil";
+    public override string NoProfileSaved => "Nenhum perfil salvo ainda";
+    public override string Save => "Salvar";
+    public override string ProfileSaved => "Perfil salvo";
+    public override string NameLength(int max) => $"De 1 a {max} caracteres";
+
     public override string Reading => "Leitura avulsa";
     public override string Area => "Tipo de dado";
     public override string Coils => "Coils (FC01)";
