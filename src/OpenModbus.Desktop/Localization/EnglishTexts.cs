@@ -81,6 +81,10 @@ internal sealed class EnglishTexts : Texts
     public override string PickFromReading => "Look for addresses in a one-off reading";
     public override string WaitingForValue => "Waiting for the first value…";
     public override string OutOfDate => "Out of date";
+    public override string Reconnect => "Reconnect";
+    public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";
+    public override string Dropped(string reason) => $"The connection was closed. {reason}.";
+    public override string DroppedBy(string variable, string reason) => $"The connection dropped while \"{variable}\" was being read. {reason}.";
     public override string NotObserved => "Not observed";
     public override string Observed => "Observed";
     public override string VariableNameInUse => "Another variable of this connection has this name";

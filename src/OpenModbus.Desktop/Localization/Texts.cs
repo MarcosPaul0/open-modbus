@@ -92,6 +92,10 @@ internal abstract class Texts
     public abstract string PickFromReading { get; }
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }
+    public abstract string Reconnect { get; }
+    public abstract string NotReconnected(string reason);
+    public abstract string Dropped(string reason);
+    public abstract string DroppedBy(string variable, string reason);
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
     public abstract string VariableNameInUse { get; }

@@ -18,6 +18,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     private readonly Questions _questions;
     private readonly Localizer _localizer;
     private ConnectionProfile? _connection;
+    private ConnectionFailure? _notReconnected;
 
     public OpenConnectionViewModel(
         DeviceSession session,
@@ -34,9 +35,13 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(ConnectionState));
             OnPropertyChanged(nameof(Server));
+            OnPropertyChanged(nameof(Notice));
         };
-        var refresh = new PostedRefresh(() => IsConnected = session.IsConnected);
+        var refresh = new PostedRefresh(Refresh);
         session.ConnectionChanged += (_, _) => refresh.Request();
+
+        // Which variable made the connection drop is known only after it is closed.
+        observer.Changed += (_, _) => refresh.Request();
         variables.ReadingRequested += (_, _) => ShowsReading = true;
     }
 
@@ -55,14 +60,36 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     public string? Server => _connection is { } connection ? Texts.Server(connection.Settings) : null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConnectionState))]
+    [NotifyPropertyChangedFor(nameof(ConnectionState), nameof(IsDropped))]
+    [NotifyCanExecuteChangedFor(nameof(ReconnectCommand))]
     public partial bool IsConnected { get; private set; }
 
     public string ConnectionState => IsConnected ? Texts.Connected : Texts.Disconnected;
 
+    /// <summary>Whether there is a connection on screen that is not open.</summary>
+    public bool IsDropped => !IsConnected;
+
+    /// <summary>Why the connection is not open, or null when the screen below already tells it.</summary>
+    public string? Notice => (IsConnected, IsReconnecting, _notReconnected, _session.Drop) switch
+    {
+        (true, _, _, _) => null,
+        (_, true, _, _) => Texts.Running,
+        (_, _, { } failure, _) => Texts.NotReconnected(Reason(failure)),
+        (_, _, _, { } failure) when _observer.DroppedBy is { } variable => Texts.DroppedBy(variable.Name.Value, Reason(failure)),
+        (_, _, _, { } failure) when !(ShowsReading && Reading.HasDropped) => Texts.Dropped(Reason(failure)),
+        _ => null,
+    };
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Notice))]
+    [NotifyCanExecuteChangedFor(nameof(ReconnectCommand), nameof(CancelReconnectCommand))]
+    public partial bool IsReconnecting { get; private set; }
+
+    private bool CanReconnect => !IsConnected && !IsReconnecting && !IsLeaving;
+
     /// <summary>One of the two screens below.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsVariables), nameof(ShowsReading))]
+    [NotifyPropertyChangedFor(nameof(ShowsVariables), nameof(ShowsReading), nameof(Notice))]
     public partial object Screen { get; private set; }
 
     public bool ShowsVariables
@@ -78,7 +105,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(BackCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(ReconnectCommand))]
     private partial bool IsLeaving { get; set; }
 
     private bool IsStaying => !IsLeaving;
@@ -91,7 +118,8 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         Variables.Open(connection);
         _observer.Start(connection.Variables);
         Screen = Variables;
-        IsConnected = _session.IsConnected;
+        _notReconnected = null;
+        Refresh();
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Server));
     }
@@ -110,6 +138,8 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         try
         {
             await Reading.StopAsync();
+            ReconnectCommand.Cancel();
+            await (ReconnectCommand.ExecutionTask ?? Task.CompletedTask);
             await _observer.StopAsync();
 
             // Nothing may come between the last change and the list, which would miss it.
@@ -124,6 +154,40 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
         Left?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Opens the connection again. The values stay as they are until they are read again.</summary>
+    [RelayCommand(CanExecute = nameof(CanReconnect))]
+    private async Task ReconnectAsync(CancellationToken cancellationToken)
+    {
+        IsReconnecting = true;
+        try
+        {
+            _notReconnected = await _session.ConnectAsync(_connection!.Settings, cancellationToken);
+        }
+        finally
+        {
+            IsReconnecting = false;
+        }
+
+        Refresh();
+    }
+
+    [RelayCommand(CanExecute = nameof(IsReconnecting))]
+    private void CancelReconnect() => ReconnectCommand.Cancel();
+
+    private void Refresh()
+    {
+        IsConnected = _session.IsConnected;
+        if (IsConnected)
+        {
+            _notReconnected = null;
+            Reading.ForgetDrop();
+        }
+
+        OnPropertyChanged(nameof(Notice));
+    }
+
+    private string Reason(ConnectionFailure failure) => Texts.Failure(failure, _connection!.Settings.Timeout.Value);
 
     private async Task<bool> MayDisconnectAsync()
     {

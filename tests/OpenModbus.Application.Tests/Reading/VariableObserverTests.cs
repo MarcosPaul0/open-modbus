@@ -167,6 +167,56 @@ public sealed class VariableObserverTests : IAsyncLifetime
         Assert.Equal(Value(70), _observer.ReadingOf(level.Id));
     }
 
+    [Fact(DisplayName = "VAR-45 an exception stays on its own variable, the connection stays open, and every variable is read again in the next cycle")]
+    public async Task IsolatesException()
+    {
+        var (bad, good) = (Variable("Bad", 7), Variable("Good", 3));
+        _observer.Start([bad, good]);
+        (await _device.NextAsync()).Reply(new ReadOutcome.DeviceException(2));
+        await _device.AnswerAsync(30);
+
+        await ShowsAsync(bad, new VariableReading.Refused(2));
+        await ShowsAsync(good, Value(30));
+        Assert.True(_session.IsConnected);
+        await _time.PassAsync(_second);
+        Assert.Equal(7, await _device.AnswerAsync(70));
+        Assert.Equal(3, await _device.AnswerAsync(31));
+        await ShowsAsync(bad, Value(70));
+        await ShowsAsync(good, Value(31));
+    }
+
+    [Fact(DisplayName = "VAR-47 VAR-48 a drop marks the last values, names the variable and stops the reading, which resumes when the connection opens again")]
+    public async Task SurvivesDrop()
+    {
+        var (level, pump) = (Variable("Level", 7), Variable("Pump", 3));
+        _observer.Start([level, pump]);
+        await _device.AnswerAsync(70);
+        await _device.AnswerAsync(30);
+        await ShowsAsync(pump, Value(30));
+        await _time.PassAsync(_second);
+        await _device.AnswerAsync(71);
+
+        (await _device.NextAsync()).Reply(new ReadOutcome.Failed(ConnectionFailure.ResponseTimeout));
+        await ShowsAsync(level, Value(71, isStale: true));
+        await ShowsAsync(pump, Value(30, isStale: true));
+        while (_observer.DroppedBy is null)
+        {
+            await _changed.WaitAsync(Token);
+        }
+
+        Assert.Equal((pump, ConnectionFailure.ResponseTimeout), (_observer.DroppedBy, _session.Drop));
+        _time.Advance(10 * _second);
+        Assert.False(_device.HasRequest);
+
+        await _session.ConnectAsync(Settings, Token);
+        Assert.Null(_observer.DroppedBy);
+        Assert.Equal(7, await _device.AnswerAsync(72));
+        await ShowsAsync(level, Value(72));
+        Assert.Equal(Value(30, isStale: true), _observer.ReadingOf(pump.Id));
+        Assert.Equal(3, await _device.AnswerAsync(32));
+        await ShowsAsync(pump, Value(32));
+    }
+
     [Fact(DisplayName = "VAR-44 stopping ends the pending request, forgets every value and sends nothing more")]
     public async Task Stops()
     {

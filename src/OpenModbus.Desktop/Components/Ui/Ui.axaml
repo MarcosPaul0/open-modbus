@@ -70,6 +70,16 @@
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
   </Style>
 
+  <!-- Something that holds until the user acts on it. -->
+  <Style Selector="Border.notice">
+    <Setter Property="Padding" Value="16,8,8,8" />
+    <Setter Property="MinHeight" Value="52" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="16" />
+  </Style>
+
   <Style Selector="Border.row">
     <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />

@@ -81,6 +81,10 @@ internal sealed class PortugueseTexts : Texts
     public override string PickFromReading => "Procurar endereços em uma leitura avulsa";
     public override string WaitingForValue => "Aguardando o primeiro valor…";
     public override string OutOfDate => "Desatualizado";
+    public override string Reconnect => "Reconectar";
+    public override string NotReconnected(string reason) => $"Não foi possível reconectar. {reason}.";
+    public override string Dropped(string reason) => $"A conexão foi encerrada. {reason}.";
+    public override string DroppedBy(string variable, string reason) => $"A conexão caiu ao ler \"{variable}\". {reason}.";
     public override string NotObserved => "Não observada";
     public override string Observed => "Observada";
     public override string VariableNameInUse => "Outra variável desta conexão já tem este nome";

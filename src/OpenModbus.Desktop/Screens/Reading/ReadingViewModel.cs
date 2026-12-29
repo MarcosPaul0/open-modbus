@@ -59,6 +59,9 @@ internal sealed partial class ReadingViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(CancelCommand))]
     public partial bool IsRunning { get; private set; }
 
+    /// <summary>Whether the last read closed the connection, which <see cref="Message"/> tells already.</summary>
+    public bool HasDropped { get; private set; }
+
     [ObservableProperty]
     public partial LocalizedOption<ModbusArea> SelectedArea { get; set; }
 
@@ -95,8 +98,12 @@ internal sealed partial class ReadingViewModel : ObservableObject
         AcceptRange();
         (Rows, ShowsNothingRead) = ([], true);
         Message.Clear();
+        ForgetDrop();
         IsStopped = false;
     }
+
+    /// <summary>The connection is open, so whatever closes it from now on is something else.</summary>
+    public void ForgetDrop() => HasDropped = false;
 
     /// <summary>Ends the running read, and lets no other one start until the next connection.</summary>
     public async Task StopAsync()
@@ -128,6 +135,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
                     Message.ShowFailure(texts => texts.DeviceException(code));
                     break;
                 case ReadOutcome.Failed(var failure):
+                    HasDropped = true;
                     Message.ShowFailure(texts => texts.Failure(failure, settings.Timeout.Value));
                     break;
             }

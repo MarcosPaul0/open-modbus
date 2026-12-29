@@ -376,6 +376,14 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Clicks Reconnect and waits for the result.</summary>
+    public async Task ReconnectAsync()
+    {
+        Pick("Reconnect");
+        await (OpenConnection.ReconnectCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a connection."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>Waits until the observation makes the screen show something.</summary>
     public async Task UntilAsync(Func<bool> isShown)
     {

@@ -15,7 +15,7 @@
     </Style>
   </UserControl.Styles>
   <Panel>
-    <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="16" Classes.covered="{Binding Variables.Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="16" Classes.covered="{Binding Variables.Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
         <ui:Button Name="Back" Variant="Outline" Content="{Binding Texts.BackToConnections}" Command="{Binding BackCommand}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1">
@@ -34,7 +34,15 @@
                   IsHighlighted="{Binding IsConnected}"
                   VerticalAlignment="Center" />
       </Grid>
-      <ContentControl Grid.Row="1" Name="ConnectionScreen" Content="{Binding Screen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <!-- What happened to the connection concerns both screens. -->
+      <Border Grid.Row="1" Name="DropNotice" Classes="notice" Margin="0,12,0,0" IsVisible="{Binding IsDropped}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Name="DropReason" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ui:Button Grid.Column="1" Name="CancelReconnect" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelReconnectCommand}" IsVisible="{Binding IsReconnecting}" />
+          <ui:Button Grid.Column="2" Name="Reconnect" Variant="Outline" Content="{Binding Texts.Reconnect}" Command="{Binding ReconnectCommand}" />
+        </Grid>
+      </Border>
+      <ContentControl Grid.Row="2" Margin="0,12,0,0" Name="ConnectionScreen" Content="{Binding Screen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
         <ContentControl.DataTemplates>
           <DataTemplate x:DataType="variables:VariablesViewModel">
             <variables:VariablesView />
