@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Application.Connections;
 
@@ -10,6 +11,12 @@ namespace OpenModbus.Application.Connections;
 /// </summary>
 public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 {
+    private const byte GatewayPathUnavailable = 0x0A;
+    private const byte GatewayTargetFailed = 0x0B;
+
+    private static readonly ReadRange _testRange =
+        ReadRange.Create(ModbusArea.HoldingRegisters, ModbusAddress.Create(0, AddressBase.Zero).Value!, 1).Value!;
+
     private readonly CancellationTokenSource _closing = new();
 
     // Dispose may run while an operation is opening a connection.
@@ -22,6 +29,10 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
     public Task<ReadOutcome> ReadAsync(TcpSettings settings, ReadRange range, CancellationToken cancellationToken) =>
         RunAloneAsync(token => ReadCoreAsync(settings, range, token), cancellationToken);
+
+    /// <summary>Opens a new connection, reads one register to prove that the device answers, and closes it.</summary>
+    public Task<TestOutcome> TestAsync(TcpSettings settings, CancellationToken cancellationToken) =>
+        RunAloneAsync(token => TestCoreAsync(settings, token), cancellationToken);
 
     public void Disconnect()
     {
@@ -90,6 +101,27 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
         }
 
         return outcome;
+    }
+
+    private async Task<TestOutcome> TestCoreAsync(TcpSettings settings, CancellationToken cancellationToken)
+    {
+        Close();
+        try
+        {
+            return await ReadCoreAsync(settings, _testRange, cancellationToken).ConfigureAwait(false) switch
+            {
+                ReadOutcome.Values => new TestOutcome.Succeeded(),
+                ReadOutcome.DeviceException(GatewayPathUnavailable or GatewayTargetFailed) gateway => new TestOutcome.GatewayFailed(gateway.Code),
+                ReadOutcome.DeviceException => new TestOutcome.Succeeded(),
+                ReadOutcome.Failed(ConnectionFailure.ResponseTimeout) => new TestOutcome.NoAnswer(),
+                ReadOutcome.Failed(var failure) => new TestOutcome.Failed(failure),
+                _ => throw new UnreachableException(),
+            };
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private bool TryKeep(IModbusConnection connection, TcpEndpoint endpoint)

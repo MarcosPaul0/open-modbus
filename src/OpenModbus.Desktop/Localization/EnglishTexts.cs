@@ -10,6 +10,10 @@ internal sealed class EnglishTexts : Texts
     public override string Connected => "Connected";
     public override string Disconnected => "Disconnected";
     public override string Disconnect => "Disconnect";
+    public override string Test => "Test connection";
+    public override string TestSucceeded => "Connection successful";
+    public override string TestFailed(string cause) => $"The connection test failed. {cause}";
+    public override string TestNoAnswer(int unit, int milliseconds) => $"Connected, but Unit ID {unit} did not answer within {milliseconds} ms";
     public override string HostRequired => "Enter a name or an IP address";
     public override string AcceptedRange(int min, int max) => $"From {min} to {max}";
 

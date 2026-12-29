@@ -171,6 +171,48 @@ public sealed class DeviceSessionTests
         Assert.Empty(connection.Reads);
     }
 
+    [Fact(DisplayName = "TCP-04 a test closes the open connection, reads holding register 0 once over a new one and closes it")]
+    public async Task Tests()
+    {
+        await _session.ReadAsync(Settings(), Range(), Token);
+
+        await _session.TestAsync(Settings(unit: 7), Token);
+
+        Assert.Equal(2, _connector.Connections.Count);
+        Assert.All(_connector.Connections, connection => Assert.True(connection.IsClosed));
+        Assert.False(_session.IsConnected);
+        var (unit, range) = Assert.Single(_connector.Connections[1].Reads);
+        Assert.Equal((7, ModbusArea.HoldingRegisters, 0, 1), (unit.Value, range.Area, range.Start.Value, range.Quantity));
+    }
+
+    [Theory(DisplayName = "TCP-05 any exception but 0A and 0B proves that the device answers")]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(0x0C)]
+    public async Task TestAcceptsException(byte code) => Assert.IsType<TestOutcome.Succeeded>(await TestAsync(new ReadOutcome.DeviceException(code)));
+
+    [Theory(DisplayName = "TCP-06 exceptions 0A and 0B of a gateway fail the test")]
+    [InlineData(0x0A)]
+    [InlineData(0x0B)]
+    public async Task TestRefusesGatewayException(byte code) =>
+        Assert.Equal(new TestOutcome.GatewayFailed(code), await TestAsync(new ReadOutcome.DeviceException(code)));
+
+    [Fact(DisplayName = "TCP-07 an open connection without an answer is told apart from a connection that does not open")]
+    public async Task TestTellsSilenceApart()
+    {
+        Assert.IsType<TestOutcome.NoAnswer>(await TestAsync(new ReadOutcome.Failed(ConnectionFailure.ResponseTimeout)));
+
+        _connector.ConnectFailure = ConnectionFailure.ConnectTimeout;
+        Assert.Equal(new TestOutcome.Failed(ConnectionFailure.ConnectTimeout), await _session.TestAsync(Settings(), Token));
+    }
+
+    private Task<TestOutcome> TestAsync(ReadOutcome answer)
+    {
+        _connector.Answer = _ => Task.FromResult(answer);
+        return _session.TestAsync(Settings(), Token);
+    }
+
     private static TcpSettings Settings(string host = "plc", int port = 502, int unit = 1, int timeout = 1000) => new(
         new TcpEndpoint(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!),
         UnitId.Create(unit).Value!,

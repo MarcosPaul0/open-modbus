@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Connections;
@@ -71,7 +72,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     public partial bool IsConnected { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(CancelCommand), nameof(DisconnectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(TestCommand), nameof(CancelCommand), nameof(DisconnectCommand))]
     public partial bool IsRunning { get; private set; }
 
     public string ConnectionState => IsConnected ? Texts.Connected : Texts.Disconnected;
@@ -132,8 +133,35 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         });
     }
 
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task TestAsync(CancellationToken cancellationToken)
+    {
+        if (CreateSettings() is not { } settings)
+        {
+            return;
+        }
+
+        var (unit, timeout) = (settings.Unit.Value, settings.Timeout.Value);
+        await RunAsync(async () =>
+        {
+            var outcome = await _session.TestAsync(settings, cancellationToken);
+            Show(outcome switch
+            {
+                TestOutcome.Succeeded => texts => texts.TestSucceeded,
+                TestOutcome.GatewayFailed(var code) => texts => texts.TestFailed(texts.DeviceException(code)),
+                TestOutcome.NoAnswer => texts => texts.TestNoAnswer(unit, timeout),
+                TestOutcome.Failed(var failure) => texts => texts.Failure(failure, timeout),
+                _ => throw new UnreachableException(),
+            });
+        });
+    }
+
     [RelayCommand(CanExecute = nameof(IsRunning))]
-    private void Cancel() => ReadCommand.Cancel();
+    private void Cancel()
+    {
+        ReadCommand.Cancel();
+        TestCommand.Cancel();
+    }
 
     [RelayCommand(CanExecute = nameof(CanDisconnect))]
     private void Disconnect()

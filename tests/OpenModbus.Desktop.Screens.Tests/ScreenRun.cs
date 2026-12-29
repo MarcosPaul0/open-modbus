@@ -100,6 +100,13 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    public async Task TestAsync()
+    {
+        Click("Test");
+        await (ViewModel.TestCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a test."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     public void Dispose()
     {
         Window.Close();

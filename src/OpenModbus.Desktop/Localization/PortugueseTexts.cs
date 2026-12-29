@@ -10,6 +10,10 @@ internal sealed class PortugueseTexts : Texts
     public override string Connected => "Conectado";
     public override string Disconnected => "Desconectado";
     public override string Disconnect => "Desconectar";
+    public override string Test => "Testar conexão";
+    public override string TestSucceeded => "Conexão bem-sucedida";
+    public override string TestFailed(string cause) => $"O teste de conexão falhou. {cause}";
+    public override string TestNoAnswer(int unit, int milliseconds) => $"Conectado, mas o Unit ID {unit} não respondeu em {milliseconds} ms";
     public override string HostRequired => "Informe um nome ou endereço IP";
     public override string AcceptedRange(int min, int max) => $"De {min} a {max}";
 

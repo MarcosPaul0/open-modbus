@@ -13,6 +13,10 @@ internal abstract class Texts
     public abstract string Connected { get; }
     public abstract string Disconnected { get; }
     public abstract string Disconnect { get; }
+    public abstract string Test { get; }
+    public abstract string TestSucceeded { get; }
+    public abstract string TestFailed(string cause);
+    public abstract string TestNoAnswer(int unit, int milliseconds);
     public abstract string HostRequired { get; }
     public abstract string AcceptedRange(int min, int max);
 
