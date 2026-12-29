@@ -16,6 +16,17 @@ dotnet run --project tests/OpenModbus.Simulator    # Modbus TCP server on 127.0.
 
 Build, tests and format must all pass before a commit. Warnings are errors.
 
+Pull requests to `main` and `develop` must pass the gates of `.github/workflows/quality-gates.yml`: tests, coverage, duplication, layers and lint. Lint is the build and the format above. The others, on your machine:
+
+```bash
+dotnet test --project tests/OpenModbus.Architecture.Tests    # layers
+npx --yes jscpd@5.5.0 src                                    # duplication: at most 3% of the lines, limits in .jscpd.json
+npx --yes jscpd@5.5.0 tests
+# Coverage: at least 90% of lines and 85% of branches, in each layer. Delete TestResults first: old results count too.
+dotnet test --solution OpenModbus.slnx --coverage --coverage-output-format cobertura --results-directory TestResults
+dotnet run --project tests/OpenModbus.QualityGates -- TestResults
+```
+
 ## Rules
 
 Read the rule for the area you are about to change.

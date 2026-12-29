@@ -1,0 +1,11 @@
+{
+  "threshold": 3,
+  "minTokens": 50,
+  "minLines": 1,
+  "maxLines": 100000,
+  "maxSize": "10mb",
+  "format": ["csharp", "xml"],
+  "formatsExts": { "csharp": ["cs"], "xml": ["axaml"] },
+  "ignore": ["**/bin/**", "**/obj/**"],
+  "reporters": ["console"]
+}

@@ -6,6 +6,8 @@ Folders marked *planned* do not exist yet. Create one when a feature adds the fi
 OpenModbus.slnx
 Directory.Build.props             compiler settings shared by every project
 Directory.Packages.props          every NuGet version; a .csproj never states one
+.jscpd.json                       limits of duplicated code
+.github/workflows/                quality gates of the pull requests
 docs/                             product requirements
 .specs/                           roadmap, decisions and feature specs; local, ignored by git
 .claude/rules/                    these rules
