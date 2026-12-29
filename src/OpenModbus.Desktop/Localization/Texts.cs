@@ -10,6 +10,7 @@ internal abstract class Texts
     public abstract string Timeout { get; }
     public abstract string Connected { get; }
     public abstract string Disconnected { get; }
+    public abstract string Disconnect { get; }
     public abstract string HostRequired { get; }
     public abstract string AcceptedRange(int min, int max);
 
@@ -35,4 +36,7 @@ internal abstract class Texts
     public abstract string Hexadecimal { get; }
     public abstract string Bits { get; }
     public abstract string ReadFailed { get; }
+
+    /// <summary>The code in two hexadecimal digits and the name that the Modbus specification gives it.</summary>
+    public abstract string DeviceException(byte code);
 }

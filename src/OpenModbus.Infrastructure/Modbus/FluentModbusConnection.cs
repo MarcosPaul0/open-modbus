@@ -19,16 +19,34 @@ internal sealed class FluentModbusConnection : IModbusConnection
         _modbus.Initialize(tcp, ModbusEndianness.BigEndian);
     }
 
+    public bool HasUnexpectedData
+    {
+        get
+        {
+            try
+            {
+                return _tcp.Available > 0;
+            }
+            catch (SocketException)
+            {
+                // The connection broke while idle, so it must not be used either.
+                return true;
+            }
+        }
+    }
+
     public async Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
         try
         {
             var data = await RequestAsync((byte)unit.Value, range, cancellationToken).ConfigureAwait(false);
-            return new ReadOutcome.Values(Decode(data.Span, range));
+            return data.Length == ExpectedLength(range)
+                ? new ReadOutcome.Values(Decode(data.Span, range))
+                : new ReadOutcome.Failed(ConnectionFailure.MalformedResponse);
         }
         catch (Exception error) when (error is ModbusException or IOException or InvalidOperationException)
         {
-            return new ReadOutcome.Failed(ConnectionFailure.Other);
+            return FailureMapper.FromRead(error);
         }
     }
 
@@ -51,6 +69,9 @@ internal sealed class FluentModbusConnection : IModbusConnection
             _ => throw new ArgumentOutOfRangeException(nameof(range)),
         };
     }
+
+    // FluentModbus accepts a response with more data than was requested.
+    private static int ExpectedLength(ReadRange range) => range.Area.IsBits() ? (range.Quantity + 7) / 8 : range.Quantity * 2;
 
     private static ushort[] Decode(ReadOnlySpan<byte> data, ReadRange range)
     {

@@ -13,6 +13,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 {
     private readonly DeviceSession _session;
     private readonly Localizer _localizer;
+    private Func<Texts, string>? _message;
 
     public ConnectionsViewModel(DeviceSession session, Localizer localizer)
     {
@@ -66,6 +67,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConnectionState))]
+    [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     public partial bool IsConnected { get; private set; }
 
     public string ConnectionState => IsConnected ? Texts.Connected : Texts.Disconnected;
@@ -80,18 +82,18 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     public string? SentAddress => EnteredAddress().Value is { } address ? Texts.WillSendAddress(address.Value) : null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters), nameof(ShowsNothingRead))]
+    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters))]
     public partial IReadOnlyList<ReadRow> Rows { get; private set; } = [];
 
     public bool ShowsBits => Rows is [BitReadRow, ..];
 
     public bool ShowsRegisters => Rows is [RegisterReadRow, ..];
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsNothingRead))]
-    public partial string? Message { get; private set; }
+    /// <summary>What happened to the last operation, in the language in use.</summary>
+    public string? Message => _message?.Invoke(Texts);
 
-    public bool ShowsNothingRead => Rows.Count == 0 && Message is null;
+    [ObservableProperty]
+    public partial bool ShowsNothingRead { get; private set; } = true;
 
     [RelayCommand]
     private async Task ReadAsync(CancellationToken cancellationToken)
@@ -104,17 +106,35 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
 
         var addressBase = SelectedBase.Value;
+        (ShowsNothingRead, Rows, _message) = (false, [], null);
+        OnPropertyChanged(nameof(Message));
         switch (await _session.ReadAsync(settings, range, cancellationToken))
         {
             case ReadOutcome.Values(var values):
-                Message = null;
                 Rows = CreateRows(values, range, addressBase);
                 break;
+            case ReadOutcome.DeviceException(var code):
+                Show(texts => texts.DeviceException(code));
+                break;
             case ReadOutcome.Failed:
-                Rows = [];
-                Message = Texts.ReadFailed;
+                Show(texts => texts.ReadFailed);
                 break;
         }
+
+        IsConnected = _session.IsConnected;
+    }
+
+    [RelayCommand(CanExecute = nameof(IsConnected))]
+    private void Disconnect()
+    {
+        _session.Disconnect();
+        IsConnected = _session.IsConnected;
+    }
+
+    private void Show(Func<Texts, string> message)
+    {
+        _message = message;
+        OnPropertyChanged(nameof(Message));
     }
 
     private static IReadOnlyList<ReadRow> CreateRows(IReadOnlyList<ushort> values, ReadRange range, AddressBase addressBase)

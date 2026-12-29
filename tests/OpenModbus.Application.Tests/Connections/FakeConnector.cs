@@ -33,6 +33,8 @@ internal sealed class FakeConnection(FakeConnector connector, TcpEndpoint endpoi
 
     public List<(UnitId Unit, ReadRange Range)> Reads { get; } = [];
 
+    public bool HasUnexpectedData { get; set; }
+
     public bool IsClosed { get; private set; }
 
     public Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)

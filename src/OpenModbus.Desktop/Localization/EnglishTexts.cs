@@ -9,6 +9,7 @@ internal sealed class EnglishTexts : Texts
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Connected";
     public override string Disconnected => "Disconnected";
+    public override string Disconnect => "Disconnect";
     public override string HostRequired => "Enter a name or an IP address";
     public override string AcceptedRange(int min, int max) => $"From {min} to {max}";
 
@@ -34,4 +35,20 @@ internal sealed class EnglishTexts : Texts
     public override string Hexadecimal => "Hex";
     public override string Bits => "Bits";
     public override string ReadFailed => "The read failed";
+
+    public override string DeviceException(byte code) => $"Exception {code:X2}: {ExceptionName(code)}";
+
+    private static string ExceptionName(byte code) => code switch
+    {
+        0x01 => "Illegal function",
+        0x02 => "Illegal data address",
+        0x03 => "Illegal data value",
+        0x04 => "Server device failure",
+        0x05 => "Acknowledge",
+        0x06 => "Server device busy",
+        0x08 => "Memory parity error",
+        0x0A => "Gateway path unavailable",
+        0x0B => "Gateway target device failed to respond",
+        _ => "Unknown exception",
+    };
 }

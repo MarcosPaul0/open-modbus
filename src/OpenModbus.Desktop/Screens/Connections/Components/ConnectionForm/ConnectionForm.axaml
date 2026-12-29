@@ -6,10 +6,16 @@
              x:ClassModifier="internal"
              x:DataType="screen:ConnectionsViewModel">
   <ui:Card>
-    <StackPanel Orientation="Horizontal" Spacing="12">
-      <ui:CardHeader Text="{Binding Texts.Connection}" />
-      <ui:Badge Name="ConnectionState" Text="{Binding ConnectionState}" IsHighlighted="{Binding IsConnected}" />
-    </StackPanel>
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <ui:CardHeader Text="{Binding Texts.Connection}" VerticalAlignment="Center" />
+      <ui:Badge Grid.Column="1"
+                Name="ConnectionState"
+                Text="{Binding ConnectionState}"
+                IsHighlighted="{Binding IsConnected}"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center" />
+      <ui:Button Grid.Column="2" Name="Disconnect" Variant="Outline" Content="{Binding Texts.Disconnect}" Command="{Binding DisconnectCommand}" />
+    </Grid>
     <ui:CardContent>
       <Grid ColumnDefinitions="*,120,100,130" ColumnSpacing="8">
         <ui:Field Label="{Binding Texts.Host}" Error="{Binding Host.Error}">

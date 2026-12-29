@@ -9,6 +9,7 @@ internal sealed class PortugueseTexts : Texts
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Conectado";
     public override string Disconnected => "Desconectado";
+    public override string Disconnect => "Desconectar";
     public override string HostRequired => "Informe um nome ou endereço IP";
     public override string AcceptedRange(int min, int max) => $"De {min} a {max}";
 
@@ -34,4 +35,20 @@ internal sealed class PortugueseTexts : Texts
     public override string Hexadecimal => "Hex";
     public override string Bits => "Bits";
     public override string ReadFailed => "A leitura falhou";
+
+    public override string DeviceException(byte code) => $"Exceção {code:X2}: {ExceptionName(code)}";
+
+    private static string ExceptionName(byte code) => code switch
+    {
+        0x01 => "Função inválida",
+        0x02 => "Endereço de dados inválido",
+        0x03 => "Valor de dados inválido",
+        0x04 => "Falha no dispositivo servidor",
+        0x05 => "Confirmação: o dispositivo ainda processa a requisição",
+        0x06 => "Dispositivo servidor ocupado",
+        0x08 => "Erro de paridade na memória",
+        0x0A => "Caminho do gateway indisponível",
+        0x0B => "O dispositivo atrás do gateway não respondeu",
+        _ => "Exceção desconhecida",
+    };
 }

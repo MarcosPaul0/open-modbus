@@ -21,6 +21,8 @@ public sealed class SimulatedServer : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<SimulatedRequest> _requests = new();
 
+    private readonly SemaphoreSlim _arrived = new(0);
+    private TcpClient? _lastClient;
     private int _acceptedConnections;
 
     private SimulatedServer(int port)
@@ -35,10 +37,27 @@ public sealed class SimulatedServer : IDisposable
 
     public IReadOnlyList<SimulatedRequest> Requests => [.. _requests];
 
+    /// <summary>Replaces the normal answers. It may wait, to keep a request pending.</summary>
+    public Func<SimulatedRequest, Task<SimulatedReply>> Behavior { get; set; } =
+        _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Normal());
+
     public int AcceptedConnections => Volatile.Read(ref _acceptedConnections);
 
     /// <param name="port">0 takes any free port.</param>
     public static SimulatedServer Start(int port = 0) => new(port);
+
+    /// <summary>Waits until that many requests arrived since the start.</summary>
+    public async Task WaitForRequestsAsync(int count, CancellationToken cancellationToken)
+    {
+        while (_requests.Count < count)
+        {
+            await _arrived.WaitAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Sends an answer that nobody asked for to the last client.</summary>
+    public async Task SendUnrequestedAsync(params byte[] answer) =>
+        await _lastClient!.GetStream().WriteAsync(Frame([0, 0, 0, 0, 0, 0, 1], answer), _stop.Token);
 
     public void Dispose()
     {
@@ -53,6 +72,7 @@ public sealed class SimulatedServer : IDisposable
             while (true)
             {
                 var client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                _lastClient = client;
                 _ = ServeAsync(client, Interlocked.Increment(ref _acceptedConnections));
             }
         }
@@ -80,7 +100,14 @@ public sealed class SimulatedServer : IDisposable
                         BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(8)),
                         BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(10)));
                     _requests.Enqueue(request);
-                    await stream.WriteAsync(Frame(frame, Answer(request)), _stop.Token);
+                    _arrived.Release();
+                    var answer = await Behavior(request).WaitAsync(_stop.Token) switch
+                    {
+                        SimulatedReply.DeviceException(var code) => ExceptionAnswer(request, code),
+                        SimulatedReply.Raw(var raw) => raw,
+                        _ => Answer(request),
+                    };
+                    await stream.WriteAsync(Frame(frame, answer), _stop.Token);
                 }
             }
             catch (Exception error) when (error is OperationCanceledException or IOException)

@@ -41,7 +41,7 @@ internal sealed class ScreenRun : IDisposable
     {
         Dispatcher.UIThread.RunJobs();
         return [.. Window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(text => text.Name == name && text.IsEffectivelyVisible)
+            .Where(text => text.Name == name && text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text))
             .OrderBy(text => text.TranslatePoint(default, Window)!.Value.Y)
             .Select(text => text.Text)];
     }

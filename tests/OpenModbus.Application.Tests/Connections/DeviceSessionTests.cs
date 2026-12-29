@@ -28,10 +28,97 @@ public sealed class DeviceSessionTests
         Assert.Equal<ushort>([7, 8], Assert.IsType<ReadOutcome.Values>(outcome).Items);
     }
 
-    private static TcpSettings Settings(string host = "plc", int port = 502, int unit = 1) => new(
+    [Fact(DisplayName = "TCP-26 the next read of the same server uses the same connection, also with another Unit ID and timeout")]
+    public async Task KeepsConnection()
+    {
+        await _session.ReadAsync(Settings(unit: 1, timeout: 1000), Range(), Token);
+        Assert.True(_session.IsConnected);
+        await _session.ReadAsync(Settings(unit: 2, timeout: 5000), Range(), Token);
+
+        var connection = Assert.Single(_connector.Connections);
+        Assert.Equal(2, connection.Reads.Count);
+        Assert.False(connection.IsClosed);
+    }
+
+    [Fact(DisplayName = "TCP-18 a Modbus exception keeps the same connection open")]
+    public async Task ExceptionKeepsConnection()
+    {
+        _connector.Answer = _ => Task.FromResult<ReadOutcome>(new ReadOutcome.DeviceException(2));
+
+        var outcome = await _session.ReadAsync(Settings(), Range(), Token);
+        Assert.Equal(new ReadOutcome.DeviceException(2), outcome);
+        Assert.True(_session.IsConnected);
+        await _session.ReadAsync(Settings(), Range(), Token);
+
+        Assert.False(Assert.Single(_connector.Connections).IsClosed);
+    }
+
+    [Theory(DisplayName = "TCP-28 a changed host or port closes the connection and opens one to the new server")]
+    [InlineData("other", 502)]
+    [InlineData("plc", 503)]
+    public async Task ChangesServer(string host, int port)
+    {
+        await _session.ReadAsync(Settings("plc", 502), Range(), Token);
+        await _session.ReadAsync(Settings(host, port), Range(), Token);
+
+        Assert.Equal([true, false], _connector.Connections.Select(connection => connection.IsClosed));
+        Assert.Equal((host, port), (_connector.Connections[1].Endpoint.Host.Value, _connector.Connections[1].Endpoint.Port.Value));
+    }
+
+    [Fact(DisplayName = "TCP-29 disconnecting closes the connection")]
+    public async Task Disconnects()
+    {
+        await _session.ReadAsync(Settings(), Range(), Token);
+
+        _session.Disconnect();
+
+        Assert.False(_session.IsConnected);
+        Assert.True(Assert.Single(_connector.Connections).IsClosed);
+    }
+
+    [Fact(DisplayName = "TCP-27 a read after a failure opens a new connection")]
+    public async Task ReconnectsAfterFailure()
+    {
+        _connector.Answer = _ => Task.FromResult<ReadOutcome>(new ReadOutcome.Failed(ConnectionFailure.Other));
+        await _session.ReadAsync(Settings(), Range(), Token);
+        Assert.False(_session.IsConnected);
+        Assert.True(_connector.Connections[0].IsClosed);
+
+        _connector.Answer = _ => Task.FromResult<ReadOutcome>(new ReadOutcome.Values([1]));
+        var outcome = await _session.ReadAsync(Settings(), Range(), Token);
+
+        Assert.IsType<ReadOutcome.Values>(outcome);
+        Assert.Equal(2, _connector.Connections.Count);
+    }
+
+    [Fact(DisplayName = "TCP-27 a read after a failed connection tries to connect again")]
+    public async Task ReconnectsAfterFailedConnection()
+    {
+        _connector.ConnectFailure = ConnectionFailure.Other;
+        Assert.Equal(new ReadOutcome.Failed(ConnectionFailure.Other), await _session.ReadAsync(Settings(), Range(), Token));
+        Assert.False(_session.IsConnected);
+
+        _connector.ConnectFailure = null;
+
+        Assert.IsType<ReadOutcome.Values>(await _session.ReadAsync(Settings(), Range(), Token));
+    }
+
+    [Fact(DisplayName = "TCP-38 a connection that received data nobody asked for is discarded before the next read")]
+    public async Task DiscardsUnexpectedData()
+    {
+        await _session.ReadAsync(Settings(), Range(), Token);
+        _connector.Connections[0].HasUnexpectedData = true;
+
+        await _session.ReadAsync(Settings(), Range(), Token);
+
+        Assert.Equal([true, false], _connector.Connections.Select(connection => connection.IsClosed));
+        Assert.Equal([1, 1], _connector.Connections.Select(connection => connection.Reads.Count));
+    }
+
+    private static TcpSettings Settings(string host = "plc", int port = 502, int unit = 1, int timeout = 1000) => new(
         new TcpEndpoint(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!),
         UnitId.Create(unit).Value!,
-        ResponseTimeout.Create(1000).Value!);
+        ResponseTimeout.Create(timeout).Value!);
 
     private static ReadRange Range(int start = 0, int quantity = 1) =>
         ReadRange.Create(ModbusArea.HoldingRegisters, ModbusAddress.Create(start, AddressBase.Zero).Value!, quantity).Value!;
