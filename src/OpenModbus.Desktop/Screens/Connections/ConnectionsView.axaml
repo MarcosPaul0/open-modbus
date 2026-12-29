@@ -6,11 +6,11 @@
              x:Class="OpenModbus.Desktop.Screens.Connections.ConnectionsView"
              x:ClassModifier="internal"
              x:DataType="screen:ConnectionsViewModel">
-  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16,4,16,16">
+  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16,8,16,16">
     <parts:ConnectionForm />
     <parts:ReadForm Grid.Row="1" />
-    <Panel Grid.Row="2" MinHeight="32">
-      <TextBlock Name="Message" Text="{Binding Message}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+    <Panel Grid.Row="2" MinHeight="36">
+      <TextBlock Name="Message" Classes="message" Classes.success="{Binding IsSuccess}" Text="{Binding Message}" />
       <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsRunning}">
         <ProgressBar IsIndeterminate="{Binding IsRunning}" Width="120" VerticalAlignment="Center" />
         <TextBlock Name="Running" Text="{Binding Texts.Running}" VerticalAlignment="Center" />

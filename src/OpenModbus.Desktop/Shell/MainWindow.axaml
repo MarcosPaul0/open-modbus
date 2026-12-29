@@ -12,7 +12,7 @@
         MinHeight="600">
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="16,8,16,0">
-      <TextBlock Name="LanguageLabel" Text="{Binding Texts.Language}" VerticalAlignment="Center" />
+      <TextBlock Name="LanguageLabel" Classes="caption" Text="{Binding Texts.Language}" VerticalAlignment="Center" />
       <ComboBox Name="Language" Width="170" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
         <ComboBox.ItemTemplate>
           <DataTemplate x:DataType="shell:LanguageOption">

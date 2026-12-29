@@ -33,6 +33,8 @@ src/
     Localization/                 every text, in pt-BR and en-US
     Components/
       Ui/                         generic parts, one folder per component
+        Tokens.axaml              every color, in the light and the dark theme
+        Fonts/                    fonts shipped with the app, with their license
       Shared/                     planned: domain parts used by two or more screens
     Screens/
       <Screen>/                   Connections; planned: Variables, Alerts
@@ -59,6 +61,7 @@ tests/
 | A screen | `Desktop/Screens/<Screen>/` |
 | A visual part | Start in the screen's `Components/`, then see [UI components](ui-components.md) |
 | A text of the interface | `Desktop/Localization/`, in both languages |
+| A color | `Desktop/Components/Ui/Tokens.axaml`, in both themes |
 | A test | `tests/OpenModbus.<Layer>.Tests/`, in the same folders as the code it tests |
 
 For example, an alert rule with hysteresis goes in `Domain/Alerts/`. The use case that silences it goes in `Application/Alerts/`, and its form goes in `Desktop/Screens/Alerts/Components/`.

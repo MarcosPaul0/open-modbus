@@ -8,9 +8,13 @@
     <ProjectReference Include="../OpenModbus.Infrastructure/OpenModbus.Infrastructure.csproj" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Components/Ui/Fonts/**" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenModbus.Desktop.Screens.Tests" />

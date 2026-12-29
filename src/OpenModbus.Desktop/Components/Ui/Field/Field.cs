@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Metadata;
 
 namespace OpenModbus.Desktop.Components.Ui;
 
 /// <summary>A label above any input control and an optional hint or error below it.</summary>
+[PseudoClasses(":invalid")]
 internal sealed class Field : ContentControl
 {
     public static readonly StyledProperty<string?> LabelProperty = AvaloniaProperty.Register<Field, string?>(nameof(Label));
@@ -26,5 +28,14 @@ internal sealed class Field : ContentControl
     {
         get => GetValue(ErrorProperty);
         set => SetValue(ErrorProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ErrorProperty)
+        {
+            PseudoClasses.Set(":invalid", Error is not null);
+        }
     }
 }

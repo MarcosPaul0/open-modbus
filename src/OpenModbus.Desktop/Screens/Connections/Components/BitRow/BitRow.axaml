@@ -11,15 +11,12 @@
       <Setter Property="Width" Value="20" />
       <Setter Property="Height" Value="20" />
       <Setter Property="Margin" Value="0,0,2,0" />
-      <Setter Property="CornerRadius" Value="3" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
     </Style>
     <Style Selector="Border.bit.active">
-      <Setter Property="Background" Value="{DynamicResource SystemAccentColorDark1}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorDark1}" />
-      <Setter Property="TextElement.Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimaryBrush}" />
       <Setter Property="TextElement.FontWeight" Value="Bold" />
     </Style>
     <Style Selector="Border.groupEnd">
@@ -39,11 +36,7 @@
                 Classes.groupEnd="{Binding Number, Converter={x:Static parts:BitLayout.IsGroupEnd}}"
                 ToolTip.Tip="{Binding Number, StringFormat='Bit {0}'}"
                 AutomationProperties.Name="{Binding Number, StringFormat='Bit {0}'}">
-          <TextBlock Name="Bit"
-                     Text="{Binding IsActive, Converter={x:Static parts:BitLayout.Digit}}"
-                     FontSize="12"
-                     HorizontalAlignment="Center"
-                     VerticalAlignment="Center" />
+          <TextBlock Name="Bit" Classes="digit" Text="{Binding IsActive, Converter={x:Static parts:BitLayout.Digit}}" />
         </Border>
       </DataTemplate>
     </ItemsControl.ItemTemplate>

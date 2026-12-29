@@ -104,6 +104,10 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     /// <summary>What happened to the last operation, in the language in use.</summary>
     public string? Message => _message?.Invoke(Texts);
 
+    /// <summary>Whether <see cref="Message"/> tells that the operation worked, and not why it failed.</summary>
+    [ObservableProperty]
+    public partial bool IsSuccess { get; private set; }
+
     [ObservableProperty]
     public partial bool ShowsNothingRead { get; private set; } = true;
 
@@ -159,7 +163,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
                 TestOutcome.NoAnswer => texts => texts.TestNoAnswer(unit, timeout),
                 TestOutcome.Failed(var failure) => texts => texts.Failure(failure, timeout),
                 _ => throw new UnreachableException(),
-            });
+            }, isSuccess: outcome is TestOutcome.Succeeded);
         });
     }
 
@@ -192,9 +196,9 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
     }
 
-    private void Show(Func<Texts, string>? message)
+    private void Show(Func<Texts, string>? message, bool isSuccess = false)
     {
-        _message = message;
+        (_message, IsSuccess) = (message, isSuccess);
         OnPropertyChanged(nameof(Message));
     }
 
