@@ -12,12 +12,12 @@ internal sealed class FluentModbusConnection : IModbusConnection
 {
     private readonly TcpClient _tcp;
     private readonly TimeProvider _timeProvider;
-    private readonly ModbusTcpClient _modbus = new();
+    private readonly CheckedModbusClient _modbus;
 
     public FluentModbusConnection(TcpClient tcp, TimeProvider timeProvider)
     {
         (_tcp, _timeProvider) = (tcp, timeProvider);
-        _modbus.Initialize(tcp, ModbusEndianness.BigEndian);
+        _modbus = new CheckedModbusClient(tcp.GetStream());
     }
 
     public bool HasUnexpectedData
@@ -46,7 +46,7 @@ internal sealed class FluentModbusConnection : IModbusConnection
                 ? new ReadOutcome.Values(Decode(data.Span, range))
                 : new ReadOutcome.Failed(ConnectionFailure.MalformedResponse);
         }
-        catch (Exception error) when (error is ModbusException or IOException or SocketException or InvalidOperationException or OperationCanceledException)
+        catch (Exception error) when (error is ModbusException or MalformedResponseException or DeviceRefusedException or IOException or SocketException or InvalidOperationException or OperationCanceledException)
         {
             return FailureMapper.FromRead(error, deadline);
         }
@@ -72,7 +72,7 @@ internal sealed class FluentModbusConnection : IModbusConnection
         };
     }
 
-    // FluentModbus accepts a response with more data than was requested.
+    // The answer may be complete in itself and still hold another quantity.
     private static int ExpectedLength(ReadRange range) => range.Area.IsBits() ? (range.Quantity + 7) / 8 : range.Quantity * 2;
 
     private static ushort[] Decode(ReadOnlySpan<byte> data, ReadRange range)

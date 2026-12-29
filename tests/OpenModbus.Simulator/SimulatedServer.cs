@@ -136,6 +136,12 @@ public sealed class SimulatedServer : IDisposable
                         SimulatedReply.Raw(var raw) => raw,
                         _ => Answer(request),
                     };
+                    if (await reply is SimulatedReply.WrongHeader(var transactionOffset, var unitOffset))
+                    {
+                        frame[1] += transactionOffset;
+                        frame[6] += unitOffset;
+                    }
+
                     await stream.WriteAsync(Frame(frame, answer), _stop.Token);
                 }
             }

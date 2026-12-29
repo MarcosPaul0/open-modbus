@@ -41,11 +41,38 @@ public sealed class ReadFailureTests : ModbusTestBase
     [InlineData(new byte[] { 3, 2, 0, 1 })]
     [InlineData(new byte[] { 3, 6, 0, 1, 0, 2, 0, 3 })]
     [InlineData(new byte[] { 4, 4, 0, 1, 0, 2 })]
+    [InlineData(new byte[] { 3, 9, 0, 1, 0, 2 })]
+    [InlineData(new byte[] { 0x83 })]
+    [InlineData(new byte[] { })]
     public async Task IsMalformed(byte[] answer)
     {
         Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Raw(answer));
 
         Assert.Equal(Failed(ConnectionFailure.MalformedResponse), await ReadAsync(ModbusArea.HoldingRegisters, 0, 2));
+    }
+
+    [Theory(DisplayName = "TCP-21 an answer to another request or from another device is never taken as the result")]
+    [InlineData(5, 0)]
+    [InlineData(0, 1)]
+    public async Task RefusesWrongHeader(byte transactionOffset, byte unitOffset)
+    {
+        Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.WrongHeader(transactionOffset, unitOffset));
+
+        Assert.Equal(Failed(ConnectionFailure.MalformedResponse), await ReadAsync(ModbusArea.HoldingRegisters, 0, 2));
+    }
+
+    [Fact(DisplayName = "TCP-21 a late answer that arrives while the next read waits is never taken as its result")]
+    public async Task RefusesLateAnswer()
+    {
+        using var connection = await OpenAsync();
+        await ReadAsync(connection, ModbusArea.HoldingRegisters, 0, 1);
+        Server.StaySilent();
+        var read = ReadAsync(connection, ModbusArea.HoldingRegisters, 50, 1);
+        await Server.WaitForRequestsAsync(2, Token);
+
+        await Server.SendUnrequestedAsync(3, 2, 0x11, 0x11);
+
+        Assert.Equal(Failed(ConnectionFailure.MalformedResponse), await read);
     }
 
     [Fact(DisplayName = "TCP-25 a server that closes the connection is told apart")]

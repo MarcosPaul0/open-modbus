@@ -7,9 +7,6 @@ namespace OpenModbus.Infrastructure.Modbus;
 /// <summary>Turns what the libraries throw into the outcomes that the application knows.</summary>
 internal static class FailureMapper
 {
-    // FluentModbus marks its own complaints about a response with this code, which a device may also send.
-    private const int LibraryCode = 255;
-
     public static ConnectionFailure FromConnect(Exception error, Deadline deadline) =>
         FromEnd(deadline, ConnectionFailure.ConnectTimeout)
         ?? FromSocket(error, ConnectionFailure.ConnectTimeout)
@@ -24,8 +21,8 @@ internal static class FailureMapper
 
         return error switch
         {
-            ModbusException modbus when IsLibraryComplaint(modbus) => new ReadOutcome.Failed(ConnectionFailure.MalformedResponse),
-            ModbusException modbus => new ReadOutcome.DeviceException((byte)modbus.ExceptionCode),
+            DeviceRefusedException refusal => new ReadOutcome.DeviceException(refusal.Code),
+            MalformedResponseException or ModbusException => new ReadOutcome.Failed(ConnectionFailure.MalformedResponse),
             _ => new ReadOutcome.Failed(FromSocket(error, ConnectionFailure.ResponseTimeout) ?? ConnectionFailure.ClosedByServer),
         };
     }
@@ -48,8 +45,4 @@ internal static class FailureMapper
             SocketError.ConnectionReset or SocketError.ConnectionAborted or SocketError.Shutdown => ConnectionFailure.ClosedByServer,
             _ => ConnectionFailure.Other,
         };
-
-    // Only the message tells them apart: an exception that came from the device is "Unknown 255 Modbus error received."
-    private static bool IsLibraryComplaint(ModbusException error) =>
-        (int)error.ExceptionCode == LibraryCode && !error.Message.StartsWith("Unknown 255", StringComparison.Ordinal);
 }

@@ -12,6 +12,9 @@ public abstract record SimulatedReply
 
     public sealed record DeviceException(byte Code) : SimulatedReply;
 
+    /// <summary>Answers normally, but as if to another request or from another device.</summary>
+    public sealed record WrongHeader(byte TransactionOffset, byte UnitOffset) : SimulatedReply;
+
     /// <summary>Closes the connection instead of answering.</summary>
     public sealed record Close : SimulatedReply;
 

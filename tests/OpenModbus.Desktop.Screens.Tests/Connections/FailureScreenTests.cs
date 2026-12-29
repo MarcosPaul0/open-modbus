@@ -29,6 +29,10 @@ public sealed class FailureScreenTests
         run.Click("Read");
         Assert.Single(run.Server.Requests);
         Assert.Equal(0, run.Server.OverlappingRequests);
+
+        // Nothing may outlive the window of the test.
+        run.Click("Cancel");
+        await run.ViewModel.ReadCommand.ExecutionTask!;
     }
 
     [AvaloniaFact(DisplayName = "TCP-23 clicking Cancel stops the read, closes the connection and shows Cancelled")]
