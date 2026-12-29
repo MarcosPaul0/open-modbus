@@ -93,12 +93,14 @@ public sealed class ApplicationRun
 
         var shown = (MainWindowViewModel)DataContext!;
         var connections = shown.Connections;
-        connections.Host.Text = SimulatedServer.Host;
-        connections.Port.Text = $"{server.Port}";
-        connections.Timeout.Text = "60000";
-        connections.Name.Text = "Boiler";
-        await connections.Profiles.SaveCommand.ExecuteAsync(null);
-        await connections.ConnectCommand.ExecuteAsync(null);
+        connections.NewCommand.Execute(null);
+        var editor = connections.Editor!;
+        editor.Form.Name.Text = "Boiler";
+        editor.Form.Host.Text = SimulatedServer.Host;
+        editor.Form.Port.Text = $"{server.Port}";
+        editor.Form.Timeout.Text = "60000";
+        await editor.SaveCommand.ExecuteAsync(null);
+        await connections.ConnectCommand.ExecuteAsync(connections.Connections[0]);
         var reading = shown.Reading;
         reading.ReadCommand.Execute(null);
         await server.WaitForRequestsAsync(1, CancellationToken.None);

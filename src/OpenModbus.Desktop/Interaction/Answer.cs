@@ -6,7 +6,4 @@ internal enum Answer
     Cancel,
 
     Confirm,
-
-    /// <summary>Goes on without the changes that were not saved.</summary>
-    Discard,
 }

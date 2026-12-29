@@ -13,17 +13,17 @@ public sealed class LanguageScreenTests
     private const int English = 1;
 
     [AvaloniaTheory(DisplayName = "TCP-31 the application opens in pt-BR where the system is in Portuguese and in en-US anywhere else")]
-    [InlineData("pt-BR", Portuguese, "Idioma", "Salvar")]
-    [InlineData("pt-PT", Portuguese, "Idioma", "Salvar")]
-    [InlineData("en-GB", English, "Language", "Save")]
-    [InlineData("de-DE", English, "Language", "Save")]
-    public void FollowsSystem(string systemLanguage, int selected, string label, string save)
+    [InlineData("pt-BR", Portuguese, "Idioma", "Nova conexão")]
+    [InlineData("pt-PT", Portuguese, "Idioma", "Nova conexão")]
+    [InlineData("en-GB", English, "Language", "New connection")]
+    [InlineData("de-DE", English, "Language", "New connection")]
+    public void FollowsSystem(string systemLanguage, int selected, string label, string create)
     {
         using var run = new ScreenRun(systemLanguage);
 
         Assert.Equal(selected, run.Find<ComboBox>("Language").SelectedIndex);
         Assert.Equal([label], run.TextsOf("LanguageLabel"));
-        Assert.Equal(save, run.Find<ContentControl>("Save").Content);
+        Assert.Equal(create, run.Find<ContentControl>("NewConnection").Content);
     }
 
     [AvaloniaFact(DisplayName = "TCP-32 choosing the other language translates every text at once, with the message, the errors and the selections")]
@@ -43,7 +43,7 @@ public sealed class LanguageScreenTests
         Assert.Equal(["Exceção 02: Endereço de dados inválido"], run.TextsOf("Message"));
         Assert.Equal("De 1 a 125", run.ErrorOf("Quantity"));
         Assert.Equal(["Enviado: 5000"], run.TextsOf("PART_Hint"));
-        Assert.Equal("Conectado", run.Find<Badge>("ConnectionState").Text);
+        Assert.Equal("Conectada", run.Find<Badge>("ConnectionState").Text);
 
         // These are the same words in both languages.
         string[] shared = ["Boiler", run.TextsOf("Server")[0]!, "Holding registers (FC03)", "Base 0"];
@@ -76,16 +76,16 @@ public sealed class LanguageScreenTests
     public async Task TranslatesTestResult()
     {
         using var run = new ScreenRun("pt-BR");
-        run.PointToServer();
+        run.OpenNew();
         run.Type("Timeout", "100");
         run.Server.StaySilent();
         await run.ClickAndTimeOutAsync("Test", 100);
-        Assert.Equal(["Conectado, mas o Unit ID 1 não respondeu em 100 ms"], run.TextsOf("Message"));
+        Assert.Equal(["Conectado, mas o Unit ID 1 não respondeu em 100 ms"], run.TextsOf("EditorMessage"));
         run.Type("Unit", "77");
 
         run.Choose("Language", English);
 
-        Assert.Equal(["Connected, but Unit ID 1 did not answer within 100 ms"], run.TextsOf("Message"));
+        Assert.Equal(["Connected, but Unit ID 1 did not answer within 100 ms"], run.TextsOf("EditorMessage"));
     }
 
     [AvaloniaTheory(DisplayName = "PROF-21 the chosen language returns, whatever the language of the system is, also when the window closes at once")]
@@ -112,7 +112,7 @@ public sealed class LanguageScreenTests
         using var folder = new TemporaryFolder();
         using (var run = new ScreenRun("en-US", folder))
         {
-            await run.CreateProfilesAsync("Boiler");
+            await run.CreateAsync("Boiler");
         }
 
         using var again = new ScreenRun("pt-BR", folder);
@@ -124,7 +124,7 @@ public sealed class LanguageScreenTests
     public async Task TellsWhenNotStored()
     {
         using var run = new ScreenRun();
-        await run.CreateProfilesAsync("Boiler");
+        await run.CreateAsync("Boiler");
         File.Delete(Path.Combine(run.Folder.Path, "openmodbus.db"));
 
         run.Choose("Language", Portuguese);

@@ -274,6 +274,7 @@
   </Style>
 
   <Style Selector="ui|Dialog">
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
     <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -288,8 +289,8 @@
                   CornerRadius="16">
             <StackPanel Spacing="16">
               <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-              <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap" />
-              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Right" Margin="0,8,0,0" />
+              <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap" IsVisible="{TemplateBinding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0,8,0,0" />
             </StackPanel>
           </Border>
         </Panel>

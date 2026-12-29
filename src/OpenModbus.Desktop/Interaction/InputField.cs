@@ -9,11 +9,12 @@ namespace OpenModbus.Desktop.Interaction;
 internal sealed class InputField : ObservableObject
 {
     private readonly Localizer _localizer;
+    private readonly string _initial;
     private Func<Texts, string>? _error;
 
     public InputField(Localizer localizer, string text)
     {
-        (_localizer, Text) = (localizer, text);
+        (_localizer, _initial, Text) = (localizer, text, text);
         localizer.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Error));
     }
 
@@ -28,6 +29,9 @@ internal sealed class InputField : ObservableObject
             }
         }
     }
+
+    /// <summary>Whether the text is not the one that the field started with, apart from the spaces around it.</summary>
+    public bool IsChanged => Text.Trim() != _initial;
 
     /// <summary>The whole number typed. No field accepts a negative one, so -1 stands for anything else.</summary>
     public int Number =>

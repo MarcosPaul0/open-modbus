@@ -2,11 +2,13 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Application.Connections;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Shell;
+using OpenModbus.Domain.Connections;
 using OpenModbus.Infrastructure;
 using OpenModbus.Infrastructure.Persistence;
 
@@ -27,10 +29,14 @@ internal static class CompositionRoot
             .AddSingleton(services => new Localizer(
                 services.GetRequiredService<Workspace>().Language ?? Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
             .AddSingleton<IFilePicker, WindowFilePicker>()
-            .AddSingleton<ProfileForm>()
             .AddTransient<OperationMessage>()
             .AddSingleton<Questions>()
-            .AddSingleton<ProfilesViewModel>()
+            .AddSingleton<Func<ConnectionProfile?, ConnectionEditorViewModel>>(services => connection => new(
+                connection,
+                services.GetRequiredService<Workspace>(),
+                services.GetRequiredService<DeviceSession>(),
+                services.GetRequiredService<Questions>(),
+                services.GetRequiredService<Localizer>()))
             .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<ReadingViewModel>()
             .AddSingleton<MainWindowViewModel>();

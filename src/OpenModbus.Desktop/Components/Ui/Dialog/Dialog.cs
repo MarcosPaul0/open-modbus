@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace OpenModbus.Desktop.Components.Ui;
 
-/// <summary>A question over the whole window. Its content is the row of answers.</summary>
+/// <summary>A question or a form over the whole window. Its content ends with the row of answers.</summary>
 internal sealed class Dialog : ContentControl
 {
     public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<Dialog, string?>(nameof(Title));

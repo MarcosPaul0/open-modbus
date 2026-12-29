@@ -12,7 +12,7 @@ public sealed class ConnectionTestScreenTests
     public async Task TestsOverNewConnection()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Type("Unit", "9");
 
         await run.TestAsync();
@@ -29,7 +29,7 @@ public sealed class ConnectionTestScreenTests
     public async Task JudgesException(byte code, string message)
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.DeviceException(code));
 
         await run.TestAsync();
@@ -41,7 +41,7 @@ public sealed class ConnectionTestScreenTests
     public async Task ReportsSilence()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Type("Unit", "12");
         run.Type("Timeout", "150");
         run.Server.StaySilent();
@@ -51,22 +51,22 @@ public sealed class ConnectionTestScreenTests
         AssertResult(run, "Connected, but Unit ID 12 did not answer within 150 ms");
     }
 
-    [AvaloniaFact(DisplayName = "TCP-23 clicking Cancel stops a test, and TCP-12 no connection opens meanwhile")]
+    [AvaloniaFact(DisplayName = "TCP-23 clicking Stop test stops a test, and TCP-12 no other test starts meanwhile")]
     public async Task Cancels()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Type("Timeout", "60000");
         run.Server.StaySilent();
         run.Click("Test");
         await run.Server.WaitForRequestsAsync(1, Token);
-        Assert.NotEmpty(run.TextsOf("Running"));
+        Assert.NotEmpty(run.TextsOf("Testing"));
         Assert.False(run.Find<Control>("Test").IsEffectivelyEnabled);
-        run.Click("Connect");
+        run.Click("Test");
         Assert.Equal(1, run.Server.AcceptedConnections);
 
-        run.Click("Cancel");
-        await run.ViewModel.TestCommand.ExecutionTask!;
+        run.Click("StopTest");
+        await run.Editor.TestCommand.ExecutionTask!;
 
         AssertResult(run, "Cancelled");
         await run.Server.WaitForDeparturesAsync(1, Token);
@@ -76,7 +76,7 @@ public sealed class ConnectionTestScreenTests
     public async Task Validates()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Type("Unit", "300");
         await run.TestAsync();
         Assert.Equal("From 0 to 255", run.ErrorOf("Unit"));
@@ -87,5 +87,5 @@ public sealed class ConnectionTestScreenTests
         AssertResult(run, "Connection successful");
     }
 
-    private static void AssertResult(ScreenRun run, string message) => Assert.Equal([message], run.TextsOf("Message"));
+    private static void AssertResult(ScreenRun run, string message) => Assert.Equal([message], run.TextsOf("EditorMessage"));
 }

@@ -192,7 +192,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
             texts => texts.DisconnectTitle,
             texts => texts.DisconnectWarning(name),
             texts => texts.Disconnect,
-            canDiscard: false)) == Answer.Confirm;
+            texts => texts.Cancel)) == Answer.Confirm;
     }
 
     private async Task RunAsync(Func<Task> operation)

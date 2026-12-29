@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.ConnectionEditor"
+             x:ClassModifier="internal"
+             x:DataType="screen:ConnectionEditorViewModel">
+  <ui:Dialog Title="{Binding Title}" HorizontalContentAlignment="Stretch">
+    <StackPanel Spacing="16">
+      <StackPanel Spacing="12" IsEnabled="{Binding CanType}">
+        <ui:Field Label="{Binding Texts.ConnectionName}" Error="{Binding Form.Name.Error}">
+          <TextBox Name="EditName" Text="{Binding Form.Name.Text}" />
+        </ui:Field>
+        <Grid ColumnDefinitions="*,120" ColumnSpacing="12">
+          <ui:Field Label="{Binding Texts.Host}" Error="{Binding Form.Host.Error}">
+            <TextBox Name="Host" Text="{Binding Form.Host.Text}" />
+          </ui:Field>
+          <ui:Field Grid.Column="1" Label="{Binding Texts.Port}" Error="{Binding Form.Port.Error}">
+            <TextBox Name="Port" Text="{Binding Form.Port.Text}" />
+          </ui:Field>
+        </Grid>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <ui:Field Label="{Binding Texts.UnitId}" Error="{Binding Form.Unit.Error}">
+            <TextBox Name="Unit" Text="{Binding Form.Unit.Text}" />
+          </ui:Field>
+          <ui:Field Grid.Column="1" Label="{Binding Texts.Timeout}" Error="{Binding Form.Timeout.Error}">
+            <TextBox Name="Timeout" Text="{Binding Form.Timeout.Text}" />
+          </ui:Field>
+        </Grid>
+      </StackPanel>
+      <Panel MinHeight="36">
+        <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+        <TextBlock Name="EditorMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsTesting}">
+          <StackPanel Spacing="8" VerticalAlignment="Center">
+            <TextBlock Name="Testing" Text="{Binding Texts.Running}" />
+            <ProgressBar IsIndeterminate="{Binding IsTesting}" MinWidth="0" />
+          </StackPanel>
+          <ui:Button Grid.Column="1" Name="StopTest" Variant="Outline" Content="{Binding Texts.StopTest}" Command="{Binding StopTestCommand}" />
+        </Grid>
+      </Panel>
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+        <ui:Button Name="Test" Variant="Outline" Content="{Binding Texts.Test}" Command="{Binding TestCommand}" />
+        <ui:Button Grid.Column="2" Name="CancelEdit" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+        <ui:Button Grid.Column="3" Name="Save" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
+      </Grid>
+    </StackPanel>
+  </ui:Dialog>
+</UserControl>

@@ -35,22 +35,24 @@ internal abstract class Texts
     public abstract string HostRequired { get; }
     public abstract string AcceptedRange(int min, int max);
 
-    public abstract string Profile { get; }
-    public abstract string ProfileName { get; }
-    public abstract string NewProfile { get; }
-    public abstract string NoProfileSaved { get; }
+    public abstract string ConnectionName { get; }
+    public abstract string NewConnection { get; }
+    public abstract string NoConnectionSaved { get; }
     public abstract string Save { get; }
-    public abstract string ProfileSaved { get; }
-    public abstract string SaveChangesTitle { get; }
-    public abstract string NewProfileNotSaved { get; }
+    public abstract string ConnectionSaved { get; }
     public abstract string Discard { get; }
-    public abstract string ChangesNotSaved(string profile);
+    public abstract string DiscardTitle { get; }
+    public abstract string DiscardWarning { get; }
+    public abstract string KeepEditing { get; }
+    public abstract string EditConnection { get; }
+    public abstract string Edit { get; }
+    public abstract string StopTest { get; }
     public abstract string MoreActions { get; }
     public abstract string Duplicate { get; }
     public abstract string Remove { get; }
     public abstract string CopyMarker { get; }
     public abstract string RemoveWarning { get; }
-    public abstract string RemoveTitle(string profile);
+    public abstract string RemoveTitle(string connection);
     public abstract string ConfigurationNewer { get; }
     public abstract string AccessDenied { get; }
     public abstract string CannotOpenFile { get; }
@@ -61,7 +63,7 @@ internal abstract class Texts
     public abstract string NotSaved(string reason);
     public abstract string ConfigurationDamaged(string copy);
     public abstract string ConfigurationBlocked(string reason);
-    public abstract string ExportProfile { get; }
+    public abstract string Export { get; }
     public abstract string ExportAll { get; }
     public abstract string Import { get; }
     public abstract string NoFilePicker { get; }

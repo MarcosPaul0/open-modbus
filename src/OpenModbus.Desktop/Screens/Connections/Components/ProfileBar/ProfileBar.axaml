@@ -5,29 +5,31 @@
              xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
              x:Class="OpenModbus.Desktop.Screens.Connections.Components.ProfileBar"
              x:ClassModifier="internal"
-             x:DataType="screen:ProfilesViewModel">
-  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+             x:DataType="screen:ConnectionsViewModel">
+  <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
     <ComboBox Name="Profile"
               HorizontalAlignment="Stretch"
-              ItemsSource="{Binding Profiles}"
+              ItemsSource="{Binding Connections}"
               SelectedItem="{Binding Selected}"
-              IsEnabled="{Binding CanSelect}"
-              PlaceholderText="{Binding NothingSelected}"
-              AutomationProperties.Name="{Binding Texts.Profile}">
+              IsEnabled="{Binding CanAct}"
+              PlaceholderText="{Binding Texts.NoConnectionSaved}"
+              AutomationProperties.Name="{Binding Texts.Connection}">
       <ComboBox.ItemTemplate>
         <DataTemplate x:DataType="connections:ConnectionProfile">
           <TextBlock Text="{Binding Name.Value}" TextTrimming="CharacterEllipsis" />
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
-    <ui:Button Grid.Column="1" Name="NewProfile" Variant="Outline" Content="{Binding Texts.NewProfile}" Command="{Binding NewCommand}" />
-    <ui:Button Grid.Column="2" Name="More" Variant="Outline" Content="{Binding Texts.MoreActions}">
+    <ui:Button Grid.Column="1" Name="Connect" Variant="Outline" Content="{Binding Texts.Connect}" Command="{Binding ConnectCommand}" CommandParameter="{Binding Selected}" />
+    <ui:Button Grid.Column="2" Name="Edit" Variant="Outline" Content="{Binding Texts.Edit}" Command="{Binding EditCommand}" CommandParameter="{Binding Selected}" />
+    <ui:Button Grid.Column="3" Name="NewConnection" Content="{Binding Texts.NewConnection}" Command="{Binding NewCommand}" />
+    <ui:Button Grid.Column="4" Name="More" Variant="Outline" Content="{Binding Texts.MoreActions}">
       <ui:Button.Flyout>
         <MenuFlyout Placement="BottomEdgeAlignedLeft">
-          <MenuItem Name="Duplicate" Header="{Binding Texts.Duplicate}" Command="{Binding DuplicateCommand}" />
-          <MenuItem Name="Remove" Header="{Binding Texts.Remove}" Command="{Binding RemoveCommand}" />
+          <MenuItem Name="Duplicate" Header="{Binding Texts.Duplicate}" Command="{Binding DuplicateCommand}" CommandParameter="{Binding Selected}" />
+          <MenuItem Name="Remove" Header="{Binding Texts.Remove}" Command="{Binding RemoveCommand}" CommandParameter="{Binding Selected}" />
           <Separator />
-          <MenuItem Name="Export" Header="{Binding Texts.ExportProfile}" Command="{Binding ExportCommand}" />
+          <MenuItem Name="Export" Header="{Binding Texts.Export}" Command="{Binding ExportCommand}" CommandParameter="{Binding Selected}" />
           <MenuItem Name="ExportAll" Header="{Binding Texts.ExportAll}" Command="{Binding ExportAllCommand}" />
           <MenuItem Name="Import" Header="{Binding Texts.Import}" Command="{Binding ImportCommand}" />
         </MenuFlyout>

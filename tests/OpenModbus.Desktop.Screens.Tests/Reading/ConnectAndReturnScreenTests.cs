@@ -33,7 +33,7 @@ public sealed class ConnectAndReturnScreenTests
     {
         using var run = new ScreenRun();
         using var port = new RefusingPort();
-        run.Describe("Boiler");
+        run.OpenNew("Boiler");
         run.Type("Port", $"{port.Number}");
         await run.SaveAsync();
 
@@ -42,6 +42,7 @@ public sealed class ConnectAndReturnScreenTests
         Assert.False(run.ShowsReadings);
         Assert.Equal(["\"Boiler\" was not connected. The server refused the connection."], run.TextsOf("Message"));
 
+        run.OpenEdit("Boiler");
         run.Type("Port", $"{run.Server.Port}");
         await run.SaveAsync();
         await run.ConnectStoredAsync();
@@ -57,7 +58,7 @@ public sealed class ConnectAndReturnScreenTests
         await run.ReadAsync();
 
         run.Click("Back");
-        Assert.Contains("\"Boiler\" will be disconnected.", run.TextsOf("PART_Text"));
+        Assert.Contains("\"Boiler\" will be disconnected.", run.TextsIn("Question"));
         Assert.Equal("Disconnect", run.Find<ContentControl>("AnswerConfirm").Content);
         Assert.True(run.Find<Control>("AnswerCancel").IsFocused);
         await run.AnswerAsync("AnswerCancel");
@@ -94,7 +95,7 @@ public sealed class ConnectAndReturnScreenTests
         await run.Server.WaitForRequestsAsync(1, Token);
 
         run.Click("Back");
-        Assert.Contains("\"Boiler\" will be disconnected.", run.TextsOf("PART_Text"));
+        Assert.Contains("\"Boiler\" will be disconnected.", run.TextsIn("Question"));
         Assert.True(run.Reading.IsRunning);
         await run.AnswerAsync("AnswerConfirm");
 
@@ -166,13 +167,13 @@ public sealed class ConnectAndReturnScreenTests
     public async Task WaitsForConnection()
     {
         using var run = new ScreenRun();
-        run.Describe("Boiler");
+        run.OpenNew("Boiler");
         await run.SaveAsync();
         run.Connector.Opening = new TaskCompletionSource().Task;
         run.Click("Connect");
 
         Assert.Equal(["Waiting for the device…"], run.TextsOf("Running"));
-        Assert.All(["Connect", "Test", "Save", "NewProfile", "Profile"], name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
+        Assert.All(["Connect", "Edit", "NewConnection", "Profile"], name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
         Assert.Empty(run.EnabledActions());
 
         run.Click("Cancel");

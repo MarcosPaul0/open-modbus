@@ -6,10 +6,11 @@ namespace OpenModbus.Desktop.Screens.Tests.Connections;
 
 public sealed class ValidationScreenTests
 {
-    [AvaloniaFact(DisplayName = "TCP-01 the application opens with an empty host, port 502, Unit ID 1, and timeout 1000 ms")]
+    [AvaloniaFact(DisplayName = "TCP-01 a new connection starts with an empty host, port 502, Unit ID 1, and timeout 1000 ms")]
     public void OpensWithConnectionDefaults()
     {
         using var run = new ScreenRun();
+        run.Click("NewConnection");
 
         Assert.Equal(["", "502", "1", "1000"], new[] { "Host", "Port", "Unit", "Timeout" }.Select(field => run.Find<TextBox>(field).Text));
     }
@@ -32,6 +33,7 @@ public sealed class ValidationScreenTests
     public async Task MarksEveryField()
     {
         using var run = new ScreenRun();
+        run.Click("NewConnection");
         run.Type("Port", "0");
         await run.TestAsync();
         Assert.NotNull(run.ErrorOf("Host"));
@@ -47,7 +49,7 @@ public sealed class ValidationScreenTests
     public async Task IgnoresSpaces()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Type("Host", $"  {SimulatedServer.Host} ");
 
         await run.TestAsync();
@@ -58,7 +60,7 @@ public sealed class ValidationScreenTests
     private static async Task AssertRefusedAsync(string field, string entered, string error)
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        run.OpenNew();
         run.Type(field, entered);
 
         await run.TestAsync();

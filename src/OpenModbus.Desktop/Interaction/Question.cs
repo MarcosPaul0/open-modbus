@@ -11,12 +11,12 @@ internal sealed partial class Question(
     Func<Texts, string> title,
     Func<Texts, string> text,
     Func<Texts, string> confirm,
-    bool canDiscard,
+    Func<Texts, string> cancel,
     ButtonVariant confirmVariant = ButtonVariant.Default) : ObservableObject
 {
     private readonly TaskCompletionSource<Answer> _answer = new();
 
-    public Texts Texts => localizer.Texts;
+    private Texts Texts => localizer.Texts;
 
     public string Title => title(Texts);
 
@@ -26,7 +26,7 @@ internal sealed partial class Question(
 
     public ButtonVariant ConfirmVariant => confirmVariant;
 
-    public bool CanDiscard => canDiscard;
+    public string Cancel => cancel(Texts);
 
     public Task<Answer> Answered => _answer.Task;
 

@@ -8,51 +8,46 @@ public sealed class StorageFailureScreenTests
 {
     private const string NotSaved = "Not saved. The file could not be opened.";
 
-    [AvaloniaFact(DisplayName = "PROF-23 when the write fails the user is told why, the typed values stay pending and the list does not change")]
+    [AvaloniaFact(DisplayName = "PROF-23 when the write fails the modal stays open with the reason and the typed values, and the list does not change")]
     public async Task SaveFails()
     {
         using var folder = new TemporaryFolder();
         using var run = new ScreenRun(folder: folder);
-        await run.CreateProfilesAsync("Boiler", "Pump");
+        await run.CreateAsync("Boiler", "Pump");
         File.Delete(DatabaseIn(folder));
-        run.Type("ProfileName", "Mill");
+        run.OpenEdit("Pump");
+        run.Type("EditName", "Mill");
         run.Type("Unit", "99");
 
         await run.SaveAsync();
 
-        Assert.Equal([NotSaved], run.TextsOf("Message"));
-        Assert.Equal(["Boiler", "Pump"], run.Profiles);
+        Assert.True(run.IsEditing);
+        Assert.Equal([NotSaved], run.TextsOf("EditorMessage"));
         Assert.Equal(("Mill", "99"), (run.Form[0], run.Form[3]));
-        run.Click("NewProfile");
+        Assert.Equal(["Boiler", "Pump"], run.Connections);
+        run.Click("CancelEdit");
         Assert.True(run.IsAsking);
-        await run.AnswerAsync("AnswerConfirm");
-        Assert.Equal([NotSaved], run.TextsOf("Message"));
-        Assert.Equal("Mill", run.Form[0]);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-23 a copy, a removal and a selection that cannot be stored say so")]
+    [AvaloniaFact(DisplayName = "PROF-23 a copy and a removal that cannot be stored say so, and the list does not change")]
     public async Task OtherWritesFail()
     {
         using var folder = new TemporaryFolder();
         using var run = new ScreenRun(folder: folder);
-        await run.CreateProfilesAsync("Boiler", "Pump");
+        await run.CreateAsync("Boiler", "Pump");
+        run.ChooseConnection("Pump");
+        await run.SettleAsync();
         File.Delete(DatabaseIn(folder));
 
-        run.Pick("Duplicate");
-        await run.WritesAsync();
+        run.Pick("Duplicate", "Pump");
+        await run.SettleAsync();
         Assert.Equal([NotSaved], run.TextsOf("Message"));
-        Assert.Equal("Pump", run.SelectedProfile);
 
-        run.Pick("Remove");
+        run.Pick("Remove", "Pump");
+        Assert.Empty(run.TextsOf("Message"));
         await run.AnswerAsync("AnswerConfirm");
         Assert.Equal([NotSaved], run.TextsOf("Message"));
-        Assert.Equal(["Boiler", "Pump"], run.Profiles);
-
-        run.ChooseProfile("Boiler");
-        await run.WritesAsync();
-        Assert.Equal([NotSaved], run.TextsOf("Message"));
-        Assert.Equal("Boiler", run.SelectedProfile);
-        Assert.Equal("Boiler", run.Form[0]);
+        Assert.Equal(["Boiler", "Pump"], run.Connections);
     }
 
     [AvaloniaFact(DisplayName = "PROF-04 a name that another window stored meanwhile is refused next to the name")]
@@ -60,19 +55,19 @@ public sealed class StorageFailureScreenTests
     {
         using var folder = new TemporaryFolder();
         using var run = new ScreenRun(folder: folder);
-        await run.CreateProfilesAsync("Boiler");
+        await run.CreateAsync("Boiler");
         using (var other = new ScreenRun(folder: folder))
         {
-            await other.CreateProfilesAsync("Pump");
+            await other.CreateAsync("Pump");
         }
 
-        await run.CreateProfilesAsync("PUMP");
+        await run.CreateAsync("PUMP");
 
-        Assert.Equal("Another profile has this name", run.ErrorOf("ProfileName"));
-        Assert.Equal(["Boiler"], run.Profiles);
+        Assert.Equal("Another connection has this name", run.ErrorOf("EditName"));
+        Assert.Equal(["Boiler"], run.Connections);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-26 after a damaged configuration the application opens with no profile, shows where the copy is and saves again")]
+    [AvaloniaFact(DisplayName = "PROF-26 after a damaged configuration the application opens with an empty list, shows where the copy is and saves again")]
     public async Task ShowsCopy()
     {
         using var folder = new TemporaryFolder();
@@ -82,9 +77,9 @@ public sealed class StorageFailureScreenTests
 
         var copy = Assert.Single(Directory.GetFiles(folder.Path));
         Assert.Equal([$"The saved configuration was damaged, so the application opened without it. A copy is in {copy}"], run.TextsOf("StartupNotice"));
-        Assert.Empty(run.Profiles);
-        await run.CreateProfilesAsync("Boiler");
-        Assert.Equal(["Boiler"], run.Profiles);
+        Assert.Empty(run.Connections);
+        await run.CreateAsync("Boiler");
+        Assert.Equal(["Boiler"], run.Connections);
         Assert.Single(run.TextsOf("StartupNotice"));
     }
 
@@ -101,30 +96,14 @@ public sealed class StorageFailureScreenTests
         ];
 
         Assert.Equal(notice, run.TextsOf("StartupNotice"));
-        Assert.Empty(run.Profiles);
-        run.Describe("Mill");
-        Assert.False(run.Find<Control>("Save").IsEffectivelyEnabled);
+        Assert.Empty(run.Connections);
         Assert.Empty(run.EnabledActions());
+        run.OpenNew("Mill");
+        Assert.False(run.Find<Control>("Save").IsEffectivelyEnabled);
 
         await run.TestAsync();
-        Assert.Equal(["Connection successful"], run.TextsOf("Message"));
+        Assert.Equal(["Connection successful"], run.TextsOf("EditorMessage"));
         Assert.Equal(notice, run.TextsOf("StartupNotice"));
-    }
-
-    [AvaloniaFact(DisplayName = "PROF-12 PROF-27 while saving is disabled the answer Save keeps the window open and shows the reason")]
-    public async Task SaveOnClosingWhileBlocked()
-    {
-        using var folder = new TemporaryFolder();
-        await StoreNewerVersionAsync(folder);
-        using var run = new ScreenRun(folder: folder);
-        run.Describe("Mill");
-
-        run.Window.Close();
-        await run.AnswerAsync("AnswerConfirm");
-
-        Assert.True(run.Window.IsVisible);
-        Assert.Equal(["Not saved. A newer version of the application saved this file."], run.TextsOf("Message"));
-        Assert.Equal("Mill", run.Form[0]);
     }
 
     [AvaloniaFact(DisplayName = "PROF-28 a configuration that cannot be opened blocks saving with its own reason")]
@@ -136,6 +115,7 @@ public sealed class StorageFailureScreenTests
         using var run = new ScreenRun(folder: folder);
 
         Assert.Contains("The file could not be opened.", Assert.Single(run.TextsOf("StartupNotice")));
+        run.OpenNew("Mill");
         Assert.False(run.Find<Control>("Save").IsEffectivelyEnabled);
     }
 
@@ -145,7 +125,7 @@ public sealed class StorageFailureScreenTests
     {
         using (var run = new ScreenRun(folder: folder))
         {
-            await run.CreateProfilesAsync("Boiler");
+            await run.CreateAsync("Boiler");
         }
 
         using var connection = new SqliteConnection($"Data Source={DatabaseIn(folder)};Pooling=False");

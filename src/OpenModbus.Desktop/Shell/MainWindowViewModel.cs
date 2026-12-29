@@ -44,8 +44,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial object Screen { get; private set; }
 
-    public bool CanClose => Questions.Current is null && Connections.Profiles.CanClose && _rememberLanguage.IsCompleted;
+    /// <summary>Whether the window may close at once, with nothing to ask and nothing to wait for.</summary>
+    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && _rememberLanguage.IsCompleted;
 
+    /// <summary>Waits for what is being written and asks about what was not saved.</summary>
+    /// <returns>Whether the window may close now.</returns>
     public async Task<bool> PrepareToCloseAsync()
     {
         if (Questions.Current is not null)
@@ -54,7 +57,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         }
 
         await _rememberLanguage;
-        return await Connections.Profiles.PrepareToCloseAsync();
+        await Connections.WhenIdleAsync();
+
+        // A question may have opened during the wait, and it needs its answer first.
+        return Questions.Current is null && (Connections.Editor is not { } editor || await editor.MayCloseAsync());
     }
 
     public Task WhenLanguageIsStoredAsync() => _rememberLanguage;

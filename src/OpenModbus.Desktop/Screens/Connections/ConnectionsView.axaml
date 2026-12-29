@@ -6,17 +6,29 @@
              x:Class="OpenModbus.Desktop.Screens.Connections.ConnectionsView"
              x:ClassModifier="internal"
              x:DataType="screen:ConnectionsViewModel">
-  <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="12" Margin="16">
-    <parts:ProfileBar DataContext="{Binding Profiles}" />
-    <parts:ConnectionForm Grid.Row="1" />
-    <Panel Grid.Row="2" MinHeight="36">
-      <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
-      <TextBlock Name="Message" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
-      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsRunning}">
-        <ProgressBar IsIndeterminate="{Binding IsRunning}" Width="120" VerticalAlignment="Center" />
-        <TextBlock Name="Running" Text="{Binding Texts.Running}" VerticalAlignment="Center" />
-        <ui:Button Name="Cancel" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
-      </StackPanel>
-    </Panel>
-  </Grid>
+  <Panel>
+    <StackPanel Spacing="12" Margin="16">
+      <parts:ProfileBar />
+      <TextBlock Name="StartupNotice"
+                 Classes="message"
+                 Text="{Binding StartupNotice}"
+                 IsVisible="{Binding StartupNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Panel MinHeight="36">
+        <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+        <TextBlock Name="Message" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsConnecting}">
+          <ProgressBar IsIndeterminate="{Binding IsConnecting}" Width="120" VerticalAlignment="Center" />
+          <TextBlock Name="Running" Text="{Binding Texts.Running}" VerticalAlignment="Center" />
+          <ui:Button Name="Cancel" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelConnectCommand}" />
+        </StackPanel>
+      </Panel>
+    </StackPanel>
+    <ContentControl Name="Editor" Content="{Binding Editor}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="screen:ConnectionEditorViewModel">
+          <parts:ConnectionEditor />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </Panel>
 </UserControl>

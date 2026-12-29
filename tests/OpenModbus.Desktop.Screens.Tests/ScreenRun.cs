@@ -14,6 +14,7 @@ using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Screens.Connections.Components;
 using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
@@ -136,7 +137,7 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>Stores a connection to the simulated server and opens it, which shows the screen of the readings.</summary>
     public async Task ConnectAsync(string unit = "1", string timeout = "1000", string name = "Boiler")
     {
-        Describe(name);
+        OpenNew(name);
         Type("Unit", unit);
         Type("Timeout", timeout);
         await SaveAsync();
@@ -174,37 +175,48 @@ internal sealed class ScreenRun : IDisposable
         Click(button);
         await Server.WaitForRequestsAsync(1, TestContext.Current.CancellationToken);
         Time.Advance(TimeSpan.FromMilliseconds(milliseconds));
-        await (button == "Test" ? ViewModel.TestCommand : Reading.ReadCommand).ExecutionTask!;
+        await (button == "Test" ? Editor.TestCommand : Reading.ReadCommand).ExecutionTask!;
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Clicks Save in the modal and waits for what follows it.</summary>
     public async Task SaveAsync()
     {
+        var editor = Editor;
         Click("Save");
-        await (ViewModel.Profiles.SaveCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a save."));
+        await (editor.SaveCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a save."));
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>Fills the form of a profile that points to the simulated server.</summary>
-    public void Describe(string name)
+    /// <summary>Opens the modal of a new connection and points it to the simulated server.</summary>
+    public void OpenNew(string name = "")
     {
+        Click("NewConnection");
+        Dispatcher.UIThread.RunJobs();
         PointToServer();
-        Type("ProfileName", name);
+        Type("EditName", name);
     }
 
-    /// <summary>Saves one profile per name, each with its own Unit ID counted from 1, and leaves the last one selected.</summary>
-    public async Task CreateProfilesAsync(params string[] names)
+    /// <summary>Opens the modal of a stored connection.</summary>
+    public void OpenEdit(string name)
+    {
+        ChooseConnection(name);
+        Click("Edit");
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Stores one connection per name, each with its own Unit ID counted from 1.</summary>
+    public async Task CreateAsync(params string[] names)
     {
         foreach (var (index, name) in names.Index())
         {
-            Click("NewProfile");
-            Describe(name);
+            OpenNew(name);
             Type("Unit", $"{index + 1}");
             await SaveAsync();
         }
     }
 
-    /// <summary>Stores profiles without typing them, for the tests that need many.</summary>
+    /// <summary>Stores connections without typing them, for the tests that need many. The next change shows them.</summary>
     public async Task StoreAsync(IEnumerable<string> names)
     {
         var workspace = _services.GetRequiredService<Workspace>();
@@ -213,13 +225,17 @@ internal sealed class ScreenRun : IDisposable
         {
             await workspace.SaveAsync(null, ProfileName.Create(name).Value!, settings);
         }
-
-        Click("NewProfile");
     }
 
-    /// <summary>Opens the menu of the profiles and clicks an action, without waiting for its end.</summary>
-    public void Pick(string action)
+    /// <summary>Clicks an action, without waiting for its end.</summary>
+    /// <param name="connection">The connection that it is about, for the actions of one.</param>
+    public void Pick(string action, string? connection = null)
     {
+        if (connection is not null)
+        {
+            ChooseConnection(connection);
+        }
+
         var item = OpenMenu().Single(item => item.Name == action);
         var popup = TopLevel.GetTopLevel(item)!;
         var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
@@ -228,7 +244,7 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>The actions of the menu that can be used now.</summary>
+    /// <summary>The actions that can be used now.</summary>
     public IReadOnlyList<string?> EnabledActions()
     {
         IReadOnlyList<string?> names = [.. OpenMenu().Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
@@ -243,32 +259,54 @@ internal sealed class ScreenRun : IDisposable
         return [.. ((MenuFlyout)Find<Avalonia.Controls.Button>("More").Flyout!).Items.OfType<MenuItem>()];
     }
 
-    public bool IsAsking => TextsOf("PART_Title").Count > 0;
+    public bool IsAsking => Window.GetVisualDescendants().OfType<QuestionDialog>().Any();
+
+    /// <summary>The title and the text of the open question.</summary>
+    public IReadOnlyList<string?> Question => [.. TextsIn("Question").Take(2)];
 
     /// <summary>Clicks an answer of the open question and waits for what follows it.</summary>
     public async Task AnswerAsync(string answer)
     {
         Click(answer);
-        await ViewModel.Profiles.WhenIdleAsync();
+        await SettleAsync();
         await (Reading.BackCommand.ExecutionTask ?? Task.CompletedTask);
         Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>Waits until every write that the screen started is stored.</summary>
-    public Task WritesAsync() => ViewModel.Profiles.WhenIdleAsync();
+    public async Task SettleAsync()
+    {
+        await ViewModel.WhenIdleAsync();
+        Dispatcher.UIThread.RunJobs();
+    }
 
-    public void ChooseProfile(string name) => Choose("Profile", Profiles.ToList().IndexOf(name));
+    public void ChooseConnection(string name) => Choose("Profile", Connections.ToList().IndexOf(name));
 
-    public IReadOnlyList<string?> Form => [.. new[] { "ProfileName", "Host", "Port", "Unit", "Timeout" }.Select(name => Find<TextBox>(name).Text)];
+    /// <summary>The names on the list, from top to bottom.</summary>
+    public IReadOnlyList<string> Connections => [.. Find<ComboBox>("Profile").Items.Cast<ConnectionProfile>().Select(connection => connection.Name.Value)];
 
-    public string? SelectedProfile => (Find<ComboBox>("Profile").SelectedItem as ConnectionProfile)?.Name.Value;
+    public bool IsEditing => Window.GetVisualDescendants().OfType<ConnectionEditor>().Any();
 
-    public IReadOnlyList<string> Profiles => [.. Find<ComboBox>("Profile").Items.Cast<ConnectionProfile>().Select(profile => profile.Name.Value)];
+    public ConnectionEditorViewModel Editor => ViewModel.Editor ?? throw new InvalidOperationException("The modal is not open.");
+
+    /// <summary>Name, host, port, Unit ID and timeout as the open modal shows them.</summary>
+    public IReadOnlyList<string?> Form => [.. new[] { "EditName", "Host", "Port", "Unit", "Timeout" }.Select(name => Find<TextBox>(name).Text)];
+
+    /// <summary>What the modal shows about a stored connection. It opens the modal and leaves it.</summary>
+    public IReadOnlyList<string?> FormOf(string name)
+    {
+        OpenEdit(name);
+        var form = Form;
+        Click("CancelEdit");
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(IsEditing);
+        return form;
+    }
 
     public async Task TestAsync()
     {
         Click("Test");
-        await (ViewModel.TestCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a test."));
+        await (Editor.TestCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a test."));
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -279,7 +317,7 @@ internal sealed class ScreenRun : IDisposable
         for (var limit = Stopwatch.StartNew(); Window.IsVisible && limit.Elapsed < TimeSpan.FromSeconds(10);)
         {
             // What a test typed and did not save is not worth a question.
-            Questions.Current?.ReplyCommand.Execute(Answer.Discard);
+            Questions.Current?.ReplyCommand.Execute(Answer.Confirm);
             Dispatcher.UIThread.RunJobs();
         }
 
