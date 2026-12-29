@@ -48,6 +48,18 @@ internal abstract class Texts
     public abstract string NotSaved(string reason);
     public abstract string ConfigurationDamaged(string copy);
     public abstract string ConfigurationBlocked(string reason);
+    public abstract string ExportProfile { get; }
+    public abstract string ExportAll { get; }
+    public abstract string Import { get; }
+    public abstract string NoFilePicker { get; }
+    public abstract string NotAProfileFile { get; }
+    public abstract string ProfileFileNewer { get; }
+    public abstract string ProfileFileEmpty { get; }
+    public abstract string NotExported(string reason);
+    public abstract string NotImported(string reason);
+    public abstract string ProfilesExported(int count);
+    public abstract string ProfilesImported(int count);
+    public abstract string InvalidProfile(int position, string? name);
     public abstract string NameInUse { get; }
     public abstract string NameLength(int max);
 
@@ -83,6 +95,16 @@ internal abstract class Texts
     public abstract string MalformedResponse { get; }
     public abstract string Cancelled { get; }
     public abstract string ConnectionFailed { get; }
+
+    /// <summary>Why a file of profiles was refused.</summary>
+    public string ProfileFile(ProfileFileOutcome refused) => refused switch
+    {
+        ProfileFileOutcome.CannotOpen(var failure) => StorageFailure(failure),
+        ProfileFileOutcome.NewerVersion => ProfileFileNewer,
+        ProfileFileOutcome.NoProfile => ProfileFileEmpty,
+        ProfileFileOutcome.InvalidProfile(var position, var name) => InvalidProfile(position, name),
+        _ => NotAProfileFile,
+    };
 
     public string StorageFailure(StorageFailure failure) => failure switch
     {

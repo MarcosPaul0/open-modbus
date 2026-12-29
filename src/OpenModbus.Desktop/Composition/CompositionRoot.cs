@@ -22,6 +22,7 @@ internal static class CompositionRoot
             .AddInfrastructure(new ConfigurationFolder(configurationFolder))
             .AddSingleton(TimeProvider.System)
             .AddSingleton(_ => new Localizer(Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
+            .AddSingleton<IFilePicker, WindowFilePicker>()
             .AddSingleton<ProfileForm>()
             .AddSingleton<OperationMessage>()
             .AddSingleton<ProfilesViewModel>()

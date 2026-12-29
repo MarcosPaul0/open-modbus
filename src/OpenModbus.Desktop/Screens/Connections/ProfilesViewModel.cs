@@ -12,15 +12,16 @@ namespace OpenModbus.Desktop.Screens.Connections;
 internal sealed partial class ProfilesViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
+    private readonly IFilePicker _files;
     private readonly OperationMessage _message;
     private readonly Localizer _localizer;
     private bool _isListChanging;
     private Task _action = Task.CompletedTask;
     private Task _selection = Task.CompletedTask;
 
-    public ProfilesViewModel(Workspace workspace, ProfileForm form, OperationMessage message, Localizer localizer)
+    public ProfilesViewModel(Workspace workspace, ProfileForm form, IFilePicker files, OperationMessage message, Localizer localizer)
     {
-        (_workspace, Form, _message, _localizer) = (workspace, form, message, localizer);
+        (_workspace, Form, _files, _message, _localizer) = (workspace, form, files, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -69,12 +70,10 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     /// <summary>Whether a test or a read is running. The profiles must not change under it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSelect))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand), nameof(DuplicateCommand), nameof(RemoveCommand))]
     public partial bool IsDeviceBusy { get; set; }
 
     /// <summary>Whether an action on the profiles is running.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand), nameof(DuplicateCommand), nameof(RemoveCommand))]
     public partial bool IsBusy { get; private set; }
 
     /// <summary>The open question, or null.</summary>
@@ -92,6 +91,9 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     /// <summary>Whether the form holds a stored profile, which can be copied or removed.</summary>
     public bool CanActOnStored => CanAct && Form.Profile is not null;
 
+    public bool CanExportAll => CanAct && Profiles.Count > 0;
+
+    /// <summary>Whether something new can be stored.</summary>
     public bool CanSave => CanAct && _workspace.CanSave;
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -148,6 +150,94 @@ internal sealed partial class ProfilesViewModel : ObservableObject
             Show(_workspace.Selected);
         }
     });
+
+    [RelayCommand(CanExecute = nameof(CanActOnStored))]
+    private async Task ExportAsync() => await RunAsync(() => ExportAsync(onlySelected: true));
+
+    [RelayCommand(CanExecute = nameof(CanExportAll))]
+    private async Task ExportAllAsync() => await RunAsync(() => ExportAsync(onlySelected: false));
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task ImportAsync() => await RunAsync(async () =>
+    {
+        _message.Clear();
+        string? path;
+        try
+        {
+            path = await _files.PickOpenAsync(Texts.Import);
+        }
+        catch (FilePickerUnavailableException)
+        {
+            _message.ShowFailure(texts => texts.NotImported(texts.NoFilePicker));
+            return;
+        }
+
+        if (path is null)
+        {
+            return;
+        }
+
+        switch (await _workspace.ImportAsync(path, CancellationToken.None))
+        {
+            case ImportOutcome.Imported(var count):
+                _message.ShowSuccess(texts => texts.ProfilesImported(count));
+                break;
+            case ImportOutcome.Refused(var reason):
+                _message.ShowFailure(texts => texts.NotImported(texts.ProfileFile(reason)));
+                break;
+            case ImportOutcome.Failed(var failure):
+                _message.ShowFailure(texts => texts.NotImported(texts.StorageFailure(failure)));
+                break;
+        }
+    });
+
+    private async Task ExportAsync(bool onlySelected)
+    {
+        _message.Clear();
+        if (!await MayLeaveAsync())
+        {
+            return;
+        }
+
+        // Changes that the user gave up stay on the form until the file exists, in case nothing is exported.
+        var typed = Form.Typed();
+        var profile = onlySelected ? Form.Profile : null;
+        string? path;
+        try
+        {
+            path = await _files.PickSaveAsync(
+                onlySelected ? Texts.ExportProfile : Texts.ExportAll,
+                profile is null ? "openmodbus.json" : $"{FileNameOf(profile.Name)}.json");
+        }
+        catch (FilePickerUnavailableException)
+        {
+            _message.ShowFailure(texts => texts.NotExported(texts.NoFilePicker));
+            return;
+        }
+
+        if (path is null)
+        {
+            return;
+        }
+
+        var count = profile is null ? Profiles.Count : 1;
+        if (await _workspace.ExportAsync(path, profile, CancellationToken.None) is { } failure)
+        {
+            _message.ShowFailure(texts => texts.NotExported(texts.StorageFailure(failure)));
+            return;
+        }
+
+        if (Form.Typed().SequenceEqual(typed))
+        {
+            Form.Load(Form.Profile);
+        }
+
+        _message.ShowSuccess(texts => texts.ProfilesExported(count));
+    }
+
+    /// <summary>The name without what some system refuses in a file, whichever system this one is.</summary>
+    private static string FileNameOf(ProfileName name) =>
+        string.Concat(name.Value.Select(letter => char.IsControl(letter) || "<>:\"/\\|?*".Contains(letter) ? '_' : letter));
 
     /// <summary>Waits for what is running and asks about what was not saved.</summary>
     /// <returns>Whether the window may close now.</returns>
@@ -303,7 +393,18 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         _isListChanging = false;
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(NothingSelected));
-        DuplicateCommand.NotifyCanExecuteChanged();
-        RemoveCommand.NotifyCanExecuteChanged();
+        RefreshCommands();
+    }
+
+    partial void OnIsBusyChanged(bool value) => RefreshCommands();
+
+    partial void OnIsDeviceBusyChanged(bool value) => RefreshCommands();
+
+    private void RefreshCommands()
+    {
+        foreach (var command in new IRelayCommand[] { SaveCommand, NewCommand, DuplicateCommand, RemoveCommand, ExportCommand, ExportAllCommand, ImportCommand })
+        {
+            command.NotifyCanExecuteChanged();
+        }
     }
 }

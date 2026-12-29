@@ -6,7 +6,7 @@ namespace OpenModbus.Application.Configuration;
 /// The configuration of the user, in memory as it is stored. A change reaches the memory only after
 /// the store confirms it, so that the list never shows what would be missing after reopening.
 /// </summary>
-public sealed class Workspace(IConfigurationStore store) : IDisposable
+public sealed class Workspace(IConfigurationStore store, IProfileFile file) : IDisposable
 {
     private readonly SemaphoreSlim _oneWrite = new(1, 1);
 
@@ -62,6 +62,40 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
 
             return failure;
         });
+
+    /// <param name="profile">The profile to export, or null for all of them.</param>
+    public Task<StorageFailure?> ExportAsync(string path, ConnectionProfile? profile, CancellationToken cancellationToken) =>
+        file.WriteAsync(path, profile is null ? Profiles : [profile], cancellationToken);
+
+    /// <summary>Adds every profile of a file, or none. What is stored already and the selection stay as they are.</summary>
+    public async Task<ImportOutcome> ImportAsync(string path, CancellationToken cancellationToken)
+    {
+        var outcome = await file.ReadAsync(path, cancellationToken).ConfigureAwait(false);
+        if (outcome is not ProfileFileOutcome.Read(var imported))
+        {
+            return new ImportOutcome.Refused(outcome);
+        }
+
+        return await RunAloneAsync<ImportOutcome>(async () =>
+        {
+            var taken = TakenKeys();
+            List<ConnectionProfile> added = [];
+            foreach (var (name, settings) in imported)
+            {
+                var free = name.FirstFree("", taken);
+                taken.Add(free.Key);
+                added.Add(new(ProfileId.New(), free, settings));
+            }
+
+            if (await WriteAsync(new() { Put = added }).ConfigureAwait(false) is { } failure)
+            {
+                return new ImportOutcome.Failed(failure);
+            }
+
+            Profiles = Sort([.. Profiles, .. added]);
+            return new ImportOutcome.Imported(added.Count);
+        }).ConfigureAwait(false);
+    }
 
     /// <summary>Remembers the profile that the next run opens with. The selection holds in this run even when it cannot be stored.</summary>
     public Task<StorageFailure?> SelectAsync(ConnectionProfile profile) =>

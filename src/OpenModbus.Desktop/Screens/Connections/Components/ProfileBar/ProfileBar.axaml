@@ -26,6 +26,10 @@
         <MenuFlyout Placement="BottomEdgeAlignedLeft">
           <MenuItem Name="Duplicate" Header="{Binding Texts.Duplicate}" Command="{Binding DuplicateCommand}" />
           <MenuItem Name="Remove" Header="{Binding Texts.Remove}" Command="{Binding RemoveCommand}" />
+          <Separator />
+          <MenuItem Name="Export" Header="{Binding Texts.ExportProfile}" Command="{Binding ExportCommand}" />
+          <MenuItem Name="ExportAll" Header="{Binding Texts.ExportAll}" Command="{Binding ExportAllCommand}" />
+          <MenuItem Name="Import" Header="{Binding Texts.Import}" Command="{Binding ImportCommand}" />
         </MenuFlyout>
       </ui:Button.Flyout>
     </ui:Button>

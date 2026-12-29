@@ -44,6 +44,18 @@ internal sealed class PortugueseTexts : Texts
     public override string NotSaved(string reason) => $"Não foi salvo. {reason}.";
     public override string ConfigurationDamaged(string copy) => $"A configuração salva estava corrompida, e o aplicativo abriu sem ela. Uma cópia está em {copy}";
     public override string ConfigurationBlocked(string reason) => $"A configuração salva não pode ser usada. {reason}. Ela foi mantida como está, e nada pode ser salvo até o aplicativo ser aberto de novo.";
+    public override string ExportProfile => "Exportar este perfil…";
+    public override string ExportAll => "Exportar todos…";
+    public override string Import => "Importar…";
+    public override string NoFilePicker => "O sistema não conseguiu oferecer um arquivo deste computador";
+    public override string NotAProfileFile => "Este não é um arquivo de perfis do OpenModbus";
+    public override string ProfileFileNewer => "Uma versão mais nova do aplicativo exportou este arquivo";
+    public override string ProfileFileEmpty => "O arquivo não tem nenhum perfil";
+    public override string NotExported(string reason) => $"Não foi exportado. {reason}.";
+    public override string NotImported(string reason) => $"Nada foi importado. {reason}.";
+    public override string ProfilesExported(int count) => $"Perfis exportados: {count}";
+    public override string ProfilesImported(int count) => $"Perfis importados: {count}";
+    public override string InvalidProfile(int position, string? name) => name is null ? $"O perfil {position} do arquivo é inválido" : $"O perfil {position} do arquivo, \"{name}\", é inválido";
     public override string NameInUse => "Outro perfil já tem este nome";
     public override string NameLength(int max) => $"De 1 a {max} caracteres";
 
