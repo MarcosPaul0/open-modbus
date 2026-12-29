@@ -1,3 +1,4 @@
+using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 
 namespace OpenModbus.Desktop.Localization;
@@ -37,6 +38,16 @@ internal abstract class Texts
     public abstract string CopyMarker { get; }
     public abstract string RemoveWarning { get; }
     public abstract string RemoveTitle(string profile);
+    public abstract string ConfigurationNewer { get; }
+    public abstract string AccessDenied { get; }
+    public abstract string CannotOpenFile { get; }
+    public abstract string DiskFull { get; }
+    public abstract string FileInUse { get; }
+    public abstract string FileDamaged { get; }
+    public abstract string FileFailed { get; }
+    public abstract string NotSaved(string reason);
+    public abstract string ConfigurationDamaged(string copy);
+    public abstract string ConfigurationBlocked(string reason);
     public abstract string NameInUse { get; }
     public abstract string NameLength(int max);
 
@@ -72,6 +83,18 @@ internal abstract class Texts
     public abstract string MalformedResponse { get; }
     public abstract string Cancelled { get; }
     public abstract string ConnectionFailed { get; }
+
+    public string StorageFailure(StorageFailure failure) => failure switch
+    {
+        Application.Configuration.StorageFailure.NewerVersion => ConfigurationNewer,
+        Application.Configuration.StorageFailure.AccessDenied => AccessDenied,
+        Application.Configuration.StorageFailure.CannotOpen => CannotOpenFile,
+        Application.Configuration.StorageFailure.DiskFull => DiskFull,
+        Application.Configuration.StorageFailure.InUse => FileInUse,
+        Application.Configuration.StorageFailure.NameInUse => NameInUse,
+        Application.Configuration.StorageFailure.Damaged => FileDamaged,
+        _ => FileFailed,
+    };
 
     public string Failure(ConnectionFailure failure, int timeout) => failure switch
     {

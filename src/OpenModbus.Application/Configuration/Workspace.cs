@@ -16,9 +16,15 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
     /// <summary>The last profile that was selected.</summary>
     public ConnectionProfile? Selected { get; private set; }
 
+    /// <summary>What was found when the application opened.</summary>
+    public LoadOutcome Startup { get; private set; } = new LoadOutcome.Empty();
+
+    public bool CanSave => Startup is not LoadOutcome.Blocked;
+
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
-        if (await store.LoadAsync(cancellationToken).ConfigureAwait(false) is LoadOutcome.Loaded loaded)
+        Startup = await store.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (Startup is LoadOutcome.Loaded loaded)
         {
             Profiles = Sort(loaded.Profiles);
             Selected = Profiles.FirstOrDefault(profile => profile.Id == loaded.Selected);
@@ -72,7 +78,7 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
     {
         if (await WriteAsync(new() { Put = [profile], Selected = profile.Id }).ConfigureAwait(false) is { } failure)
         {
-            return new SaveOutcome.Failed(failure);
+            return failure == StorageFailure.NameInUse ? new SaveOutcome.NameInUse() : new SaveOutcome.Failed(failure);
         }
 
         Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
@@ -83,7 +89,8 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
     private HashSet<string> TakenKeys() => [.. Profiles.Select(profile => profile.Name.Key)];
 
     // A write is short and must not stop halfway, so it takes no cancellation.
-    private Task<StorageFailure?> WriteAsync(ConfigurationChange change) => store.WriteAsync(change, CancellationToken.None);
+    private async Task<StorageFailure?> WriteAsync(ConfigurationChange change) =>
+        Startup is LoadOutcome.Blocked(var failure) ? failure : await store.WriteAsync(change, CancellationToken.None).ConfigureAwait(false);
 
     private async Task<T> RunAloneAsync<T>(Func<Task<T>> operation)
     {

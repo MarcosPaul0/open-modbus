@@ -10,7 +10,7 @@ namespace OpenModbus.Infrastructure.Persistence;
 /// The configuration in a SQLite database. The library is synchronous inside, so every operation
 /// leaves the thread of the caller.
 /// </summary>
-internal sealed class SqliteConfigurationStore(ConfigurationFolder folder) : IConfigurationStore
+internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeProvider time) : IConfigurationStore
 {
     public const string FileName = "openmodbus.db";
     public const int FormatVersion = 1;
@@ -40,19 +40,105 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder) : ICo
 
     private LoadOutcome Load()
     {
-        if (!File.Exists(_path))
+        try
+        {
+            // File.Exists would answer no for a file that the system hides from us.
+            File.GetAttributes(_path);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
             _mayCreate = true;
             return new LoadOutcome.Empty();
         }
-
-        using var connection = Open(SqliteOpenMode.ReadWrite);
-        if (IsUnused(connection))
+        catch (Exception error) when (StorageFailures.IsExpected(error))
         {
-            return new LoadOutcome.Empty();
+            return new LoadOutcome.Blocked(StorageFailures.Of(error));
+        }
+
+        try
+        {
+            return LoadExisting();
+        }
+        catch (Exception error) when (StorageFailures.IsDamage(error))
+        {
+            return PutAside();
+        }
+        catch (Exception error) when (StorageFailures.IsExpected(error))
+        {
+            return new LoadOutcome.Blocked(StorageFailures.Of(error));
+        }
+    }
+
+    private LoadOutcome LoadExisting()
+    {
+        using var connection = Open(SqliteOpenMode.ReadWrite);
+        switch (Version(connection))
+        {
+            case > FormatVersion:
+                return new LoadOutcome.Blocked(StorageFailure.NewerVersion);
+            case FormatVersion:
+                break;
+            case 0 when HasNoTable(connection):
+                return new LoadOutcome.Empty();
+            case var version:
+                throw new FormatException($"Unknown format version: {version}");
+        }
+
+        using (var check = Command(connection, "PRAGMA quick_check(1)"))
+        {
+            if (check.ExecuteScalar() is not "ok")
+            {
+                throw new FormatException("The database failed its own check.");
+            }
         }
 
         return Read(connection);
+    }
+
+    /// <summary>
+    /// Gives the damaged files another name, so that nothing writes to them again. The database goes last:
+    /// a journal left behind would be applied to the next database.
+    /// </summary>
+    private LoadOutcome PutAside()
+    {
+        string[] suffixes = ["-journal", "-wal", ""];
+        var copy = FreeCopyPath(suffixes);
+        List<string> moved = [];
+        try
+        {
+            foreach (var suffix in suffixes.Where(suffix => File.Exists(_path + suffix)))
+            {
+                File.Move(_path + suffix, copy + suffix);
+                moved.Add(suffix);
+            }
+
+            _mayCreate = true;
+            return new LoadOutcome.Replaced(copy);
+        }
+        catch (Exception error) when (StorageFailures.IsExpected(error))
+        {
+            foreach (var suffix in moved)
+            {
+                File.Move(copy + suffix, _path + suffix);
+            }
+
+            return new LoadOutcome.Blocked(StorageFailures.Of(error));
+        }
+    }
+
+    private string FreeCopyPath(string[] suffixes)
+    {
+        var stamp = time.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var number = 1;
+        string path;
+        do
+        {
+            path = Path.Combine(folder.Path, $"openmodbus.damaged-{stamp}{(number == 1 ? "" : $"-{number}")}.db");
+            number++;
+        }
+        while (suffixes.Any(suffix => File.Exists(path + suffix)));
+
+        return path;
     }
 
     private static LoadOutcome.Loaded Read(SqliteConnection connection)
@@ -88,6 +174,18 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder) : ICo
 
     private StorageFailure? Write(ConfigurationChange change)
     {
+        try
+        {
+            return WriteAll(change);
+        }
+        catch (Exception error) when (StorageFailures.IsExpected(error))
+        {
+            return StorageFailures.Of(error);
+        }
+    }
+
+    private StorageFailure? WriteAll(ConfigurationChange change)
+    {
         if (_mayCreate)
         {
             Directory.CreateDirectory(folder.Path);
@@ -95,9 +193,19 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder) : ICo
 
         using var connection = Open(_mayCreate ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite);
         using var transaction = connection.BeginTransaction(deferred: false);
-        if (IsUnused(connection))
+
+        // Another window, maybe of a newer version, may have written since this one opened.
+        switch (Version(connection))
         {
-            Execute(connection, CreateTables + $"PRAGMA user_version = {FormatVersion};");
+            case FormatVersion:
+                break;
+            case > FormatVersion:
+                return StorageFailure.NewerVersion;
+            case 0 when HasNoTable(connection):
+                Execute(connection, CreateTables + $"PRAGMA user_version = {FormatVersion};");
+                break;
+            default:
+                return StorageFailure.Damaged;
         }
 
         if (change.Removed is not null)
@@ -143,9 +251,9 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder) : ICo
 
     private static string? Text(ProfileId? id) => id?.Value.ToString("D", CultureInfo.InvariantCulture);
 
-    /// <summary>Whether the file is a database that nobody has written to yet.</summary>
-    private static bool IsUnused(SqliteConnection connection) =>
-        Number(connection, "PRAGMA user_version") == 0 && Number(connection, "SELECT count(*) FROM sqlite_schema") == 0;
+    private static long Version(SqliteConnection connection) => Number(connection, "PRAGMA user_version");
+
+    private static bool HasNoTable(SqliteConnection connection) => Number(connection, "SELECT count(*) FROM sqlite_schema") == 0;
 
     private SqliteConnection Open(SqliteOpenMode mode)
     {

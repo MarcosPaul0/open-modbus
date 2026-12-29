@@ -34,6 +34,16 @@ internal sealed class PortugueseTexts : Texts
     public override string CopyMarker => " (cópia)";
     public override string RemoveWarning => "Isto não pode ser desfeito.";
     public override string RemoveTitle(string profile) => $"Remover \"{profile}\"?";
+    public override string ConfigurationNewer => "Uma versão mais nova do aplicativo salvou este arquivo";
+    public override string AccessDenied => "O sistema operacional negou o acesso ao arquivo";
+    public override string CannotOpenFile => "Não foi possível abrir o arquivo";
+    public override string DiskFull => "O disco está cheio";
+    public override string FileInUse => "Outro programa está usando o arquivo";
+    public override string FileDamaged => "O arquivo está corrompido";
+    public override string FileFailed => "Não foi possível ler ou gravar o arquivo";
+    public override string NotSaved(string reason) => $"Não foi salvo. {reason}.";
+    public override string ConfigurationDamaged(string copy) => $"A configuração salva estava corrompida, e o aplicativo abriu sem ela. Uma cópia está em {copy}";
+    public override string ConfigurationBlocked(string reason) => $"A configuração salva não pode ser usada. {reason}. Ela foi mantida como está, e nada pode ser salvo até o aplicativo ser aberto de novo.";
     public override string NameInUse => "Outro perfil já tem este nome";
     public override string NameLength(int max) => $"De 1 a {max} caracteres";
 

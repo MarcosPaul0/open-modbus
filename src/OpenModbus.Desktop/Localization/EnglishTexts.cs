@@ -34,6 +34,16 @@ internal sealed class EnglishTexts : Texts
     public override string CopyMarker => " (copy)";
     public override string RemoveWarning => "This cannot be undone.";
     public override string RemoveTitle(string profile) => $"Remove \"{profile}\"?";
+    public override string ConfigurationNewer => "A newer version of the application saved this file";
+    public override string AccessDenied => "The operating system refused access to the file";
+    public override string CannotOpenFile => "The file could not be opened";
+    public override string DiskFull => "The disk is full";
+    public override string FileInUse => "Another program is using the file";
+    public override string FileDamaged => "The file is damaged";
+    public override string FileFailed => "The file could not be read or written";
+    public override string NotSaved(string reason) => $"Not saved. {reason}.";
+    public override string ConfigurationDamaged(string copy) => $"The saved configuration was damaged, so the application opened without it. A copy is in {copy}";
+    public override string ConfigurationBlocked(string reason) => $"The saved configuration cannot be used. {reason}. It was left as it is, and nothing can be saved until the application opens again.";
     public override string NameInUse => "Another profile has this name";
     public override string NameLength(int max) => $"From 1 to {max} characters";
 

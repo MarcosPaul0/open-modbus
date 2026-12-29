@@ -21,6 +21,10 @@
           <ui:Button Name="Disconnect" Variant="Outline" Content="{Binding Texts.Disconnect}" Command="{Binding DisconnectCommand}" />
         </StackPanel>
       </Grid>
+      <TextBlock Name="StartupNotice"
+                 Classes="message"
+                 Text="{Binding Profiles.StartupNotice}"
+                 IsVisible="{Binding Profiles.StartupNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <ui:CardContent>
         <Grid ColumnDefinitions="*,*,100,90,120" ColumnSpacing="8">
           <ui:Field Label="{Binding Texts.ProfileName}" Error="{Binding Name.Error}">

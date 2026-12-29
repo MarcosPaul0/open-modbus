@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Configuration;
@@ -24,6 +25,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(NothingSelected));
+            OnPropertyChanged(nameof(StartupNotice));
         };
         form.Load(workspace.Selected);
     }
@@ -53,6 +55,17 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     /// <summary>What the selector says while the form holds a new profile.</summary>
     public string NothingSelected => Profiles.Count == 0 ? Texts.NoProfileSaved : Texts.NewProfile;
 
+    /// <summary>
+    /// What went wrong with the stored configuration when the application opened. It stays on screen,
+    /// because it says why nothing can be saved or where the old profiles are.
+    /// </summary>
+    public string? StartupNotice => _workspace.Startup switch
+    {
+        LoadOutcome.Replaced(var copy) => Texts.ConfigurationDamaged(copy),
+        LoadOutcome.Blocked(var failure) => Texts.ConfigurationBlocked(Texts.StorageFailure(failure)),
+        _ => null,
+    };
+
     /// <summary>Whether a test or a read is running. The profiles must not change under it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSelect))]
@@ -79,7 +92,9 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     /// <summary>Whether the form holds a stored profile, which can be copied or removed.</summary>
     public bool CanActOnStored => CanAct && Form.Profile is not null;
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    public bool CanSave => CanAct && _workspace.CanSave;
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync() => await RunAsync(StoreAsync);
 
     [RelayCommand(CanExecute = nameof(CanAct))]
@@ -88,10 +103,23 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanActOnStored))]
     private async Task DuplicateAsync() => await RunAsync(async () =>
     {
-        if (await MayLeaveAsync() && await _workspace.DuplicateAsync(Form.Profile!, Texts.CopyMarker) is SaveOutcome.Saved(var copy))
+        if (!await MayLeaveAsync())
         {
-            Show(copy);
-            _message.ShowSuccess(texts => texts.ProfileSaved);
+            return;
+        }
+
+        switch (await _workspace.DuplicateAsync(Form.Profile!, Texts.CopyMarker))
+        {
+            case SaveOutcome.Saved(var copy):
+                Show(copy);
+                _message.ShowSuccess(texts => texts.ProfileSaved);
+                break;
+            case SaveOutcome.NameInUse:
+                Report(StorageFailure.NameInUse);
+                break;
+            case SaveOutcome.Failed(var failure):
+                Report(failure);
+                break;
         }
     });
 
@@ -106,7 +134,16 @@ internal sealed partial class ProfilesViewModel : ObservableObject
             texts => texts.Remove,
             canDiscard: false,
             ButtonVariant.Destructive));
-        if (answer == Answer.Confirm && await _workspace.RemoveAsync(profile) is null)
+        if (answer != Answer.Confirm)
+        {
+            return;
+        }
+
+        if (await _workspace.RemoveAsync(profile) is { } failure)
+        {
+            Report(failure);
+        }
+        else
         {
             Show(_workspace.Selected);
         }
@@ -145,9 +182,19 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         Show(profile);
         if (profile is not null)
         {
-            await (_selection = _workspace.SelectAsync(profile));
+            await (_selection = RememberAsync(profile));
         }
     }
+
+    private async Task RememberAsync(ConnectionProfile profile)
+    {
+        if (await _workspace.SelectAsync(profile) is { } failure)
+        {
+            Report(failure);
+        }
+    }
+
+    private void Report(StorageFailure failure) => _message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
 
     private void Show(ConnectionProfile? profile)
     {
@@ -213,8 +260,11 @@ internal sealed partial class ProfilesViewModel : ObservableObject
             case SaveOutcome.NameInUse:
                 Form.Name.Refuse(texts => texts.NameInUse);
                 return false;
-            default:
+            case SaveOutcome.Failed(var failure):
+                Report(failure);
                 return false;
+            default:
+                throw new UnreachableException();
         }
     }
 
