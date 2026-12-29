@@ -39,6 +39,7 @@ Define every color once, as a resource with a light and a dark value, in `Compon
 | `PrimaryBrush` | `#0052ff` | `#0052ff` | Fill of the main action and of an active state |
 | `PrimaryPressedBrush` | `#003ecc` | `#003ecc` | The same, while pressed |
 | `OnPrimaryBrush` | `#ffffff` | `#ffffff` | Text on the two above |
+| `ScrimBrush` | `#800a0b0d` * | `#b30a0b0d` * | Layer over the window behind a question |
 | `SuccessBrush` | `#047a48` * | `#05b169` | Success text |
 | `ErrorBrush` | `#cf202f` | `#f0616d` * | Error text |
 

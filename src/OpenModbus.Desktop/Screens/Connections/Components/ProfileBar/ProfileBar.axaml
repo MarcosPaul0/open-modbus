@@ -11,7 +11,7 @@
               Width="220"
               ItemsSource="{Binding Profiles}"
               SelectedItem="{Binding Selected}"
-              IsEnabled="{Binding CanAct}"
+              IsEnabled="{Binding CanSelect}"
               PlaceholderText="{Binding NothingSelected}"
               AutomationProperties.Name="{Binding Texts.Profile}">
       <ComboBox.ItemTemplate>

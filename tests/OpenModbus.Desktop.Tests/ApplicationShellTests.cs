@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Desktop.Composition;
+using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Simulator;
 
@@ -96,5 +97,8 @@ public sealed class ApplicationRun
         await server.WaitForRequestsAsync(1, CancellationToken.None);
         WasReading = connections.IsRunning;
         window.Close();
+
+        // The settings typed above were not saved, so the window asks first.
+        connections.Profiles.Question!.ReplyCommand.Execute(Answer.Discard);
     }
 }

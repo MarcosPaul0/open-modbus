@@ -24,6 +24,10 @@ internal sealed class MainWindowViewModel : ObservableObject
 
     public ConnectionsViewModel Connections { get; }
 
+    public bool CanClose => Connections.Profiles.CanClose;
+
+    public Task<bool> PrepareToCloseAsync() => Connections.Profiles.PrepareToCloseAsync();
+
     public IReadOnlyList<LanguageOption> Languages { get; } =
     [
         new(Language.BrazilianPortuguese, "Português (Brasil)"),

@@ -20,6 +20,9 @@ internal sealed class ProfileForm(Localizer localizer)
     /// <summary>The stored profile on the form, or null while it holds a new one.</summary>
     public ConnectionProfile? Profile { get; private set; }
 
+    /// <summary>Whether something typed would be lost with the form.</summary>
+    public bool IsChanged => InitialTexts(Profile).Any(initial => initial.Field.Text.Trim() != initial.Text);
+
     public void Load(ConnectionProfile? profile)
     {
         Profile = profile;

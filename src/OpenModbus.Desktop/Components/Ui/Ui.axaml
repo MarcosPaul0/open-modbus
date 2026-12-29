@@ -232,6 +232,30 @@
     <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
   </Style>
 
+  <Style Selector="ui|Dialog">
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="{DynamicResource ScrimBrush}">
+          <Border Width="440"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Padding="24"
+                  Background="{DynamicResource CanvasBrush}"
+                  BorderBrush="{DynamicResource HairlineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="16">
+            <StackPanel Spacing="16">
+              <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap" />
+              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Right" Margin="0,8,0,0" />
+            </StackPanel>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
   <Style Selector="ui|Badge">
     <Setter Property="Padding" Value="10,2" />
     <Setter Property="FontSize" Value="12" />

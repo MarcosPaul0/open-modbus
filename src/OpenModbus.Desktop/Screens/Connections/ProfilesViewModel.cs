@@ -13,6 +13,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     private readonly OperationMessage _message;
     private readonly Localizer _localizer;
     private bool _isListChanging;
+    private Task _action = Task.CompletedTask;
     private Task _selection = Task.CompletedTask;
 
     public ProfilesViewModel(Workspace workspace, ProfileForm form, OperationMessage message, Localizer localizer)
@@ -41,9 +42,9 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         set
         {
             // The selector gives null for a moment when its list changes.
-            if (value is not null && value.Id != Form.Profile?.Id)
+            if (value is not null && value.Id != Form.Profile?.Id && !IsBusy)
             {
-                _ = SelectAsync(value);
+                _ = OpenAsync(value);
             }
         }
     }
@@ -53,26 +54,117 @@ internal sealed partial class ProfilesViewModel : ObservableObject
 
     /// <summary>Whether a test or a read is running. The profiles must not change under it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanAct))]
+    [NotifyPropertyChangedFor(nameof(CanSelect))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand))]
     public partial bool IsDeviceBusy { get; set; }
 
     /// <summary>Whether an action on the profiles is running.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanAct))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(NewCommand))]
     public partial bool IsBusy { get; private set; }
+
+    /// <summary>The open question, or null.</summary>
+    [ObservableProperty]
+    public partial Question? Question { get; private set; }
+
+    /// <summary>Whether the window may close at once, with nothing to ask and nothing to wait for.</summary>
+    public bool CanClose => !IsBusy && !Form.IsChanged && _selection.IsCompleted;
+
+    /// <summary>The selector stays enabled during an action, because a control that is disabled loses the focus.</summary>
+    public bool CanSelect => !IsDeviceBusy;
 
     public bool CanAct => !IsDeviceBusy && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanAct))]
-    private async Task SaveAsync() => await RunAsync(async () =>
+    private async Task SaveAsync() => await RunAsync(StoreAsync);
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private async Task NewAsync() => await OpenAsync(null);
+
+    /// <summary>Waits for what is running and asks about what was not saved.</summary>
+    /// <returns>Whether the window may close now.</returns>
+    public async Task<bool> PrepareToCloseAsync()
     {
+        if (Question is not null)
+        {
+            return false;
+        }
+
+        await WhenIdleAsync();
+        var mayClose = false;
+        await RunAsync(async () => mayClose = await MayLeaveAsync());
+        return mayClose;
+    }
+
+    private async Task OpenAsync(ConnectionProfile? profile)
+    {
+        var mayLeave = true;
+
+        // The selector stays enabled and keeps the focus when there is nothing to ask.
+        if (Form.IsChanged)
+        {
+            await RunAsync(async () => mayLeave = await MayLeaveAsync());
+        }
+
+        if (!mayLeave)
+        {
+            return;
+        }
+
+        Form.Load(profile);
+        Refresh();
+        Opened?.Invoke(this, EventArgs.Empty);
+        if (profile is not null)
+        {
+            await (_selection = _workspace.SelectAsync(profile));
+        }
+    }
+
+    /// <summary>The only way out of a form with changes: they are saved, or the user gives them up.</summary>
+    private async Task<bool> MayLeaveAsync()
+    {
+        if (!Form.IsChanged)
+        {
+            return true;
+        }
+
+        var name = Form.Profile?.Name.Value;
+        return await AskAsync(new(
+            _localizer,
+            texts => texts.SaveChangesTitle,
+            texts => name is null ? texts.NewProfileNotSaved : texts.ChangesNotSaved(name),
+            texts => texts.Save,
+            canDiscard: true)) switch
+        {
+            Answer.Confirm => await StoreAsync(),
+            Answer.Discard => true,
+            _ => false,
+        };
+    }
+
+    private async Task<Answer> AskAsync(Question question)
+    {
+        Question = question;
+        try
+        {
+            return await question.Answered;
+        }
+        finally
+        {
+            Question = null;
+        }
+    }
+
+    /// <returns>Whether the form is stored now. The reason is on screen when it is not.</returns>
+    private async Task<bool> StoreAsync()
+    {
+        _message.Clear();
+
         // Both run, so that every wrong field is marked at once.
         var (name, settings) = (Form.CreateName(), Form.CreateSettings());
         if (name is null || settings is null)
         {
-            return;
+            return false;
         }
 
         var typed = Form.Typed();
@@ -80,38 +172,28 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         {
             case SaveOutcome.Saved(var profile):
                 Form.Accept(profile, typed);
-                Refresh();
                 _message.ShowSuccess(texts => texts.ProfileSaved);
-                break;
+                return true;
             case SaveOutcome.NameInUse:
                 Form.Name.Refuse(texts => texts.NameInUse);
-                break;
+                return false;
+            default:
+                return false;
         }
-    });
-
-    [RelayCommand(CanExecute = nameof(CanAct))]
-    private void New() => Open(null);
-
-    private async Task SelectAsync(ConnectionProfile profile)
-    {
-        Open(profile);
-        await (_selection = _workspace.SelectAsync(profile));
     }
 
-    /// <summary>Ends when the last selection is stored. The user does not wait for it.</summary>
-    public Task WhenWrittenAsync() => _selection;
-
-    private void Open(ConnectionProfile? profile)
+    /// <summary>Ends when no action runs and the last selection, for which the user does not wait, is stored.</summary>
+    public async Task WhenIdleAsync()
     {
-        Form.Load(profile);
-        Refresh();
-        Opened?.Invoke(this, EventArgs.Empty);
+        await _action;
+        await _selection;
     }
 
     private async Task RunAsync(Func<Task> action)
     {
-        _message.Clear();
         IsBusy = true;
+        var done = new TaskCompletionSource();
+        _action = done.Task;
         try
         {
             await action();
@@ -119,6 +201,10 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+
+            // The selector may show a choice that was not followed.
+            Refresh();
+            done.SetResult();
         }
     }
 

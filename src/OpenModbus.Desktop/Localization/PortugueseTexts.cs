@@ -24,6 +24,10 @@ internal sealed class PortugueseTexts : Texts
     public override string NoProfileSaved => "Nenhum perfil salvo ainda";
     public override string Save => "Salvar";
     public override string ProfileSaved => "Perfil salvo";
+    public override string SaveChangesTitle => "Salvar as alterações?";
+    public override string NewProfileNotSaved => "O novo perfil não foi salvo.";
+    public override string Discard => "Descartar";
+    public override string ChangesNotSaved(string profile) => $"As alterações em \"{profile}\" não foram salvas.";
     public override string NameInUse => "Outro perfil já tem este nome";
     public override string NameLength(int max) => $"De 1 a {max} caracteres";
 

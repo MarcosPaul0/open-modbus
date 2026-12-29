@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -173,8 +174,18 @@ internal sealed class ScreenRun : IDisposable
         Click("NewProfile");
     }
 
+    public bool IsAsking => TextsOf("PART_Title").Count > 0;
+
+    /// <summary>Clicks an answer of the open question and waits for what follows it.</summary>
+    public async Task AnswerAsync(string answer)
+    {
+        Click(answer);
+        await ViewModel.Profiles.WhenIdleAsync();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>Waits until every write that the screen started is stored.</summary>
-    public Task WritesAsync() => ViewModel.Profiles.WhenWrittenAsync();
+    public Task WritesAsync() => ViewModel.Profiles.WhenIdleAsync();
 
     public void ChooseProfile(string name) => Choose("Profile", Profiles.ToList().IndexOf(name));
 
@@ -193,7 +204,15 @@ internal sealed class ScreenRun : IDisposable
 
     public void Dispose()
     {
+        ViewModel.Profiles.Question?.ReplyCommand.Execute(Answer.Cancel);
         Window.Close();
+        for (var limit = Stopwatch.StartNew(); Window.IsVisible && limit.Elapsed < TimeSpan.FromSeconds(10);)
+        {
+            // What a test typed and did not save is not worth a question.
+            ViewModel.Profiles.Question?.ReplyCommand.Execute(Answer.Discard);
+            Dispatcher.UIThread.RunJobs();
+        }
+
         Server.Dispose();
         _services.Dispose();
         _ownFolder?.Dispose();
