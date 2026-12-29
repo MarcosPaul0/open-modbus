@@ -15,10 +15,18 @@ internal sealed class PortugueseTexts : Texts
     public override string HoldingRegisters => "Holding registers (FC03)";
     public override string InputRegisters => "Input registers (FC04)";
     public override string Address => "Endereço";
+    public override string AddressBase => "Base do endereço";
+    public override string BaseZero => "Base 0";
+    public override string BaseOne => "Base 1";
+    public override string WillSendAddress(int address) => $"Enviado: {address}";
     public override string Quantity => "Quantidade";
     public override string Read => "Ler";
 
     public override string SentAddress => "Endereço enviado";
     public override string Value => "Valor";
+    public override string Unsigned => "Sem sinal";
+    public override string Signed => "Com sinal";
+    public override string Hexadecimal => "Hex";
+    public override string Bits => "Bits";
     public override string ReadFailed => "A leitura falhou";
 }

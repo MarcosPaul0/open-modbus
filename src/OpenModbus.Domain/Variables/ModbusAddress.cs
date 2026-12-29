@@ -13,4 +13,7 @@ public sealed record ModbusAddress
         entered < (int)addressBase || entered > Max + (int)addressBase
             ? InputError.AddressOutOfRange
             : new ModbusAddress(entered - (int)addressBase);
+
+    /// <summary>The number the user would enter for this address.</summary>
+    public int ToEntered(AddressBase addressBase) => Value + (int)addressBase;
 }

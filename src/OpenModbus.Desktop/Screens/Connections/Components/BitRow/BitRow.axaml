@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:reading="using:OpenModbus.Domain.Reading"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Connections.Components"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.BitRow"
+             x:ClassModifier="internal"
+             x:DataType="reading:RegisterValue">
+  <UserControl.Styles>
+    <!-- An active bit differs by fill and weight as well as by its digit, so that it is found without color. -->
+    <Style Selector="Border.bit">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Margin" Value="0,0,2,0" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.bit.active">
+      <Setter Property="Background" Value="{DynamicResource SystemAccentColorDark1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorDark1}" />
+      <Setter Property="TextElement.Foreground" Value="White" />
+      <Setter Property="TextElement.FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Border.groupEnd">
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+  </UserControl.Styles>
+  <ItemsControl ItemsSource="{Binding Bits}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="reading:RegisterBit">
+        <Border Classes="bit"
+                Classes.active="{Binding IsActive}"
+                Classes.groupEnd="{Binding Number, Converter={x:Static parts:BitLayout.IsGroupEnd}}"
+                ToolTip.Tip="{Binding Number, StringFormat='Bit {0}'}"
+                AutomationProperties.Name="{Binding Number, StringFormat='Bit {0}'}">
+          <TextBlock Name="Bit"
+                     Text="{Binding IsActive, Converter={x:Static parts:BitLayout.Digit}}"
+                     FontSize="12"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

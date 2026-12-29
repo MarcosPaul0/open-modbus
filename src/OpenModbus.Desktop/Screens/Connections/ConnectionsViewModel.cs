@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Connections;
 using OpenModbus.Desktop.Localization;
+using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -25,11 +26,19 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             new(ModbusArea.InputRegisters, localizer, texts => texts.InputRegisters),
         ];
         SelectedArea = Areas[2];
+        AddressBases =
+        [
+            new(AddressBase.Zero, localizer, texts => texts.BaseZero),
+            new(AddressBase.One, localizer, texts => texts.BaseOne),
+        ];
+        SelectedBase = AddressBases[0];
     }
 
     public Texts Texts => _localizer.Texts;
 
     public IReadOnlyList<LocalizedOption<ModbusArea>> Areas { get; }
+
+    public IReadOnlyList<LocalizedOption<AddressBase>> AddressBases { get; }
 
     [ObservableProperty]
     public partial string Host { get; set; } = "";
@@ -47,13 +56,26 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     public partial LocalizedOption<ModbusArea> SelectedArea { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SentAddress))]
+    public partial LocalizedOption<AddressBase> SelectedBase { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SentAddress))]
     public partial string Address { get; set; } = "0";
+
+    /// <summary>The address that goes to the device for what is typed now.</summary>
+    public string? SentAddress => EnteredAddress().Value is { } address ? Texts.WillSendAddress(address.Value) : null;
 
     [ObservableProperty]
     public partial string Quantity { get; set; } = "10";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters))]
     public partial IReadOnlyList<ReadRow> Rows { get; private set; } = [];
+
+    public bool ShowsBits => Rows is [BitReadRow, ..];
+
+    public bool ShowsRegisters => Rows is [RegisterReadRow, ..];
 
     [ObservableProperty]
     public partial string? Message { get; private set; }
@@ -67,11 +89,12 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             return;
         }
 
+        var addressBase = SelectedBase.Value;
         switch (await _session.ReadAsync(settings, range, cancellationToken))
         {
             case ReadOutcome.Values(var values):
                 Message = null;
-                Rows = [.. values.Select((value, index) => new ReadRow(range.Start.Value + index, range.Start.Value + index, value))];
+                Rows = CreateRows(values, range, addressBase);
                 break;
             case ReadOutcome.Failed:
                 Rows = [];
@@ -79,6 +102,17 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
                 break;
         }
     }
+
+    private static IReadOnlyList<ReadRow> CreateRows(IReadOnlyList<ushort> values, ReadRange range, AddressBase addressBase)
+    {
+        var entered = range.Start.ToEntered(addressBase);
+        var sent = range.Start.Value;
+        return range.Area.IsBits()
+            ? [.. values.Select((value, index) => new BitReadRow(entered + index, sent + index, value))]
+            : [.. values.Select((value, index) => new RegisterReadRow(entered + index, sent + index, new RegisterValue(value)))];
+    }
+
+    private Result<ModbusAddress> EnteredAddress() => ModbusAddress.Create(Parse(Address), SelectedBase.Value);
 
     private TcpSettings? CreateSettings() =>
         ServerHost.Create(Host).Value is { } host
@@ -89,7 +123,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             : null;
 
     private ReadRange? CreateRange() =>
-        ModbusAddress.Create(Parse(Address), AddressBase.Zero).Value is { } start
+        EnteredAddress().Value is { } start
             ? ReadRange.Create(SelectedArea.Value, start, Parse(Quantity)).Value
             : null;
 

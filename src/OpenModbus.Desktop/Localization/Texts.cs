@@ -16,10 +16,18 @@ internal abstract class Texts
     public abstract string HoldingRegisters { get; }
     public abstract string InputRegisters { get; }
     public abstract string Address { get; }
+    public abstract string AddressBase { get; }
+    public abstract string BaseZero { get; }
+    public abstract string BaseOne { get; }
+    public abstract string WillSendAddress(int address);
     public abstract string Quantity { get; }
     public abstract string Read { get; }
 
     public abstract string SentAddress { get; }
     public abstract string Value { get; }
+    public abstract string Unsigned { get; }
+    public abstract string Signed { get; }
+    public abstract string Hexadecimal { get; }
+    public abstract string Bits { get; }
     public abstract string ReadFailed { get; }
 }

@@ -9,7 +9,7 @@
   <ui:Card>
     <ui:CardHeader Text="{Binding Texts.Reading}" />
     <ui:CardContent>
-      <Grid ColumnDefinitions="*,130,130,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="*,110,120,110,Auto" ColumnSpacing="8">
         <ui:Field Label="{Binding Texts.Area}">
           <ComboBox Name="Area" HorizontalAlignment="Stretch" ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}">
             <ComboBox.ItemTemplate>
@@ -19,13 +19,22 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </ui:Field>
-        <ui:Field Grid.Column="1" Label="{Binding Texts.Address}">
+        <ui:Field Grid.Column="1" Label="{Binding Texts.AddressBase}">
+          <ComboBox Name="Base" HorizontalAlignment="Stretch" ItemsSource="{Binding AddressBases}" SelectedItem="{Binding SelectedBase}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="localization:LocalizedOption">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </ui:Field>
+        <ui:Field Grid.Column="2" Label="{Binding Texts.Address}" Hint="{Binding SentAddress}">
           <TextBox Name="Address" Text="{Binding Address}" />
         </ui:Field>
-        <ui:Field Grid.Column="2" Label="{Binding Texts.Quantity}">
+        <ui:Field Grid.Column="3" Label="{Binding Texts.Quantity}">
           <TextBox Name="Quantity" Text="{Binding Quantity}" />
         </ui:Field>
-        <ui:Button Grid.Column="3" Name="Read" Margin="0,20,0,0" Content="{Binding Texts.Read}" Command="{Binding ReadCommand}" />
+        <ui:Button Grid.Column="4" Name="Read" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Read}" Command="{Binding ReadCommand}" />
       </Grid>
     </ui:CardContent>
   </ui:Card>
