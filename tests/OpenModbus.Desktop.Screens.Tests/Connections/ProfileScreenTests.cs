@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Simulator;
 
@@ -13,6 +14,8 @@ public sealed class ProfileScreenTests
         using var run = new ScreenRun();
 
         Assert.Equal("No profile was saved yet", run.Find<ComboBox>("Profile").PlaceholderText);
+        Assert.Contains("No profile was saved yet", run.TextsIn("Profile"));
+        Assert.Equal(1, run.Find<ComboBox>("Profile").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PlaceholderTextBlock").Opacity);
         Assert.Null(run.SelectedProfile);
         Assert.Equal(["", "", "502", "1", "1000"], run.Form);
         Assert.Empty(run.TextsOf("Message"));

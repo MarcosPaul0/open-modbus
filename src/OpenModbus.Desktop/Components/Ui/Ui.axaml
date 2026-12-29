@@ -154,6 +154,10 @@
   <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph, ComboBox:focus-visible /template/ PathIcon#DropDownGlyph, ComboBox:focus:pressed /template/ PathIcon#DropDownGlyph, ComboBox:disabled /template/ PathIcon#DropDownGlyph">
     <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
   </Style>
+  <!-- The template halves the opacity, and only a style with a state goes over what a template sets. -->
+  <Style Selector="ComboBox:not(:disabled) /template/ TextBlock#PlaceholderTextBlock">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
   <Style Selector="ComboBoxItem">
     <Setter Property="Padding" Value="8" />
     <Setter Property="CornerRadius" Value="8" />
