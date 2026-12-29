@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using OpenModbus.Desktop.Components.Ui;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
 
@@ -10,11 +9,10 @@ public sealed class PendingChangesScreenTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    [AvaloniaFact(DisplayName = "PROF-11 PROF-13 selecting another profile with pending changes asks, and Cancel keeps the form, the selection and the connection")]
+    [AvaloniaFact(DisplayName = "PROF-11 PROF-13 selecting another profile with pending changes asks, and Cancel keeps the form and the selection")]
     public async Task CancelKeepsEverything()
     {
         using var run = await OpenChangedAsync();
-        await run.ReadAsync();
         var form = run.Form;
 
         run.ChooseProfile("Boiler");
@@ -27,8 +25,6 @@ public sealed class PendingChangesScreenTests
         Assert.Equal("Pump", run.SelectedProfile);
         Assert.Contains("Pump", run.TextsIn("Profile"));
         Assert.Equal(form, run.Form);
-        Assert.Equal(10, run.Rows.Count);
-        Assert.Equal("Connected", run.Find<Badge>("ConnectionState").Text);
     }
 
     [AvaloniaFact(DisplayName = "PROF-13 Discard shows the other profile and stores nothing of the changes")]

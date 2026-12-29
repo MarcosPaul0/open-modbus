@@ -6,9 +6,9 @@
              x:Class="OpenModbus.Desktop.Screens.Connections.ConnectionsView"
              x:ClassModifier="internal"
              x:DataType="screen:ConnectionsViewModel">
-  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16,8,16,16">
-    <parts:ConnectionForm />
-    <parts:ReadForm Grid.Row="1" />
+  <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="12" Margin="16">
+    <parts:ProfileBar DataContext="{Binding Profiles}" />
+    <parts:ConnectionForm Grid.Row="1" />
     <Panel Grid.Row="2" MinHeight="36">
       <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
       <TextBlock Name="Message" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
@@ -18,6 +18,5 @@
         <ui:Button Name="Cancel" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
       </StackPanel>
     </Panel>
-    <parts:ReadResults Grid.Row="3" />
   </Grid>
 </UserControl>

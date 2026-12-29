@@ -1,6 +1,6 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
-using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Interaction;
 
 namespace OpenModbus.Desktop.Shell;
 

@@ -88,7 +88,7 @@ public sealed class StorageFailureScreenTests
         Assert.Single(run.TextsOf("StartupNotice"));
     }
 
-    [AvaloniaFact(DisplayName = "PROF-27 PROF-29 with a configuration of a newer version the reason stays on screen and saving is disabled, but the user tests and reads")]
+    [AvaloniaFact(DisplayName = "PROF-27 PROF-29 with a configuration of a newer version the reason stays on screen and saving is disabled, but the user tests a connection")]
     public async Task BlocksSaving()
     {
         using var folder = new TemporaryFolder();
@@ -108,8 +108,6 @@ public sealed class StorageFailureScreenTests
 
         await run.TestAsync();
         Assert.Equal(["Connection successful"], run.TextsOf("Message"));
-        await run.ReadAsync();
-        Assert.Equal(10, run.Rows.Count);
         Assert.Equal(notice, run.TextsOf("StartupNotice"));
     }
 

@@ -2,8 +2,10 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Infrastructure;
 using OpenModbus.Infrastructure.Persistence;
@@ -26,9 +28,11 @@ internal static class CompositionRoot
                 services.GetRequiredService<Workspace>().Language ?? Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
             .AddSingleton<IFilePicker, WindowFilePicker>()
             .AddSingleton<ProfileForm>()
-            .AddSingleton<OperationMessage>()
+            .AddTransient<OperationMessage>()
+            .AddSingleton<Questions>()
             .AddSingleton<ProfilesViewModel>()
             .AddSingleton<ConnectionsViewModel>()
+            .AddSingleton<ReadingViewModel>()
             .AddSingleton<MainWindowViewModel>();
 
     /// <summary>Fails here, before any window opens, when a registration is incomplete.</summary>

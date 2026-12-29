@@ -56,7 +56,7 @@ public sealed class ExportAndImportScreenTests
         Assert.Equal(["Boiler", "Mill", "Pump"], again.Profiles);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-34 PROF-35 importing repeated names numbers them and changes neither the old profiles, the form, the selection nor the connection")]
+    [AvaloniaFact(DisplayName = "PROF-34 PROF-35 importing repeated names numbers them and changes neither the old profiles, the form nor the selection")]
     public async Task KeepsWhatExists()
     {
         using var folder = new TemporaryFolder();
@@ -67,7 +67,6 @@ public sealed class ExportAndImportScreenTests
         await run.WritesAsync();
         run.Type("Unit", "50");
         await run.SaveAsync();
-        await run.ReadAsync();
         run.Type("Timeout", "7777");
         var form = run.Form;
 
@@ -80,8 +79,6 @@ public sealed class ExportAndImportScreenTests
         Assert.False(run.IsAsking);
         Assert.Equal(form, run.Form);
         Assert.Equal("Boiler", run.SelectedProfile);
-        Assert.Equal(10, run.Rows.Count);
-        Assert.Equal("Connected", run.Find<Badge>("ConnectionState").Text);
         using var again = new ScreenRun(folder: folder);
         Assert.Equal(("Boiler", "50"), (again.Form[0], again.Form[3]));
         again.ChooseProfile("Boiler (2)");

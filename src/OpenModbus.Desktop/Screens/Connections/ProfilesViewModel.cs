@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Desktop.Components.Ui;
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Connections;
 
@@ -13,15 +14,15 @@ internal sealed partial class ProfilesViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
     private readonly IFilePicker _files;
-    private readonly OperationMessage _message;
+    private readonly Questions _questions;
     private readonly Localizer _localizer;
     private bool _isListChanging;
     private Task _action = Task.CompletedTask;
     private Task _selection = Task.CompletedTask;
 
-    public ProfilesViewModel(Workspace workspace, ProfileForm form, IFilePicker files, OperationMessage message, Localizer localizer)
+    public ProfilesViewModel(Workspace workspace, ProfileForm form, IFilePicker files, Questions questions, OperationMessage message, Localizer localizer)
     {
-        (_workspace, Form, _files, _message, _localizer) = (workspace, form, files, message, localizer);
+        (_workspace, Form, _files, _questions, Message, _localizer) = (workspace, form, files, questions, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -31,12 +32,11 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         form.Load(workspace.Selected);
     }
 
-    /// <summary>The form now holds another profile, so what came from the previous one must go.</summary>
-    public event EventHandler? Opened;
-
     public Texts Texts => _localizer.Texts;
 
     public ProfileForm Form { get; }
+
+    public OperationMessage Message { get; }
 
     public IReadOnlyList<ConnectionProfile> Profiles => _workspace.Profiles;
 
@@ -76,10 +76,6 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
 
-    /// <summary>The open question, or null.</summary>
-    [ObservableProperty]
-    public partial Question? Question { get; private set; }
-
     /// <summary>Whether the window may close at once, with nothing to ask and nothing to wait for.</summary>
     public bool CanClose => !IsBusy && !Form.IsChanged && _selection.IsCompleted;
 
@@ -114,7 +110,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         {
             case SaveOutcome.Saved(var copy):
                 Show(copy);
-                _message.ShowSuccess(texts => texts.ProfileSaved);
+                Message.ShowSuccess(texts => texts.ProfileSaved);
                 break;
             case SaveOutcome.NameInUse:
                 Report(StorageFailure.NameInUse);
@@ -129,7 +125,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     private async Task RemoveAsync() => await RunAsync(async () =>
     {
         var profile = Form.Profile!;
-        var answer = await AskAsync(new(
+        var answer = await _questions.AskAsync(new(
             _localizer,
             texts => texts.RemoveTitle(profile.Name.Value),
             texts => texts.RemoveWarning,
@@ -160,7 +156,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task ImportAsync() => await RunAsync(async () =>
     {
-        _message.Clear();
+        Message.Clear();
         string? path;
         try
         {
@@ -168,7 +164,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         }
         catch (FilePickerUnavailableException)
         {
-            _message.ShowFailure(texts => texts.NotImported(texts.NoFilePicker));
+            Message.ShowFailure(texts => texts.NotImported(texts.NoFilePicker));
             return;
         }
 
@@ -180,20 +176,20 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         switch (await _workspace.ImportAsync(path, CancellationToken.None))
         {
             case ImportOutcome.Imported(var count):
-                _message.ShowSuccess(texts => texts.ProfilesImported(count));
+                Message.ShowSuccess(texts => texts.ProfilesImported(count));
                 break;
             case ImportOutcome.Refused(var reason):
-                _message.ShowFailure(texts => texts.NotImported(texts.ProfileFile(reason)));
+                Message.ShowFailure(texts => texts.NotImported(texts.ProfileFile(reason)));
                 break;
             case ImportOutcome.Failed(var failure):
-                _message.ShowFailure(texts => texts.NotImported(texts.StorageFailure(failure)));
+                Message.ShowFailure(texts => texts.NotImported(texts.StorageFailure(failure)));
                 break;
         }
     });
 
     private async Task ExportAsync(bool onlySelected)
     {
-        _message.Clear();
+        Message.Clear();
         if (!await MayLeaveAsync())
         {
             return;
@@ -211,7 +207,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         }
         catch (FilePickerUnavailableException)
         {
-            _message.ShowFailure(texts => texts.NotExported(texts.NoFilePicker));
+            Message.ShowFailure(texts => texts.NotExported(texts.NoFilePicker));
             return;
         }
 
@@ -223,7 +219,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         var count = profile is null ? Profiles.Count : 1;
         if (await _workspace.ExportAsync(path, profile, CancellationToken.None) is { } failure)
         {
-            _message.ShowFailure(texts => texts.NotExported(texts.StorageFailure(failure)));
+            Message.ShowFailure(texts => texts.NotExported(texts.StorageFailure(failure)));
             return;
         }
 
@@ -232,7 +228,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
             Form.Load(Form.Profile);
         }
 
-        _message.ShowSuccess(texts => texts.ProfilesExported(count));
+        Message.ShowSuccess(texts => texts.ProfilesExported(count));
     }
 
     /// <summary>The name without what some system refuses in a file, whichever system this one is.</summary>
@@ -243,15 +239,34 @@ internal sealed partial class ProfilesViewModel : ObservableObject
     /// <returns>Whether the window may close now.</returns>
     public async Task<bool> PrepareToCloseAsync()
     {
-        if (Question is not null)
+        await WhenIdleAsync();
+        if (_questions.Current is not null)
         {
             return false;
         }
 
-        await WhenIdleAsync();
         var mayClose = false;
         await RunAsync(async () => mayClose = await MayLeaveAsync());
         return mayClose;
+    }
+
+    /// <summary>Asks about pending changes and leaves the stored profile on the form.</summary>
+    /// <returns>Whether the action that follows may go on.</returns>
+    public async Task<bool> SettleFormAsync()
+    {
+        if (!Form.IsChanged)
+        {
+            return true;
+        }
+
+        var maySettle = false;
+        await RunAsync(async () => maySettle = await MayLeaveAsync());
+        if (maySettle)
+        {
+            Show(Form.Profile);
+        }
+
+        return maySettle;
     }
 
     private async Task OpenAsync(ConnectionProfile? profile)
@@ -284,13 +299,13 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         }
     }
 
-    private void Report(StorageFailure failure) => _message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
+    private void Report(StorageFailure failure) => Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
 
     private void Show(ConnectionProfile? profile)
     {
         Form.Load(profile);
         Refresh();
-        Opened?.Invoke(this, EventArgs.Empty);
+        Message.Clear();
     }
 
     /// <summary>The only way out of a form with changes: they are saved, or the user gives them up.</summary>
@@ -302,7 +317,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         }
 
         var name = Form.Profile?.Name.Value;
-        return await AskAsync(new(
+        return await _questions.AskAsync(new(
             _localizer,
             texts => texts.SaveChangesTitle,
             texts => name is null ? texts.NewProfileNotSaved : texts.ChangesNotSaved(name),
@@ -315,23 +330,10 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         };
     }
 
-    private async Task<Answer> AskAsync(Question question)
-    {
-        Question = question;
-        try
-        {
-            return await question.Answered;
-        }
-        finally
-        {
-            Question = null;
-        }
-    }
-
     /// <returns>Whether the form is stored now. The reason is on screen when it is not.</returns>
     private async Task<bool> StoreAsync()
     {
-        _message.Clear();
+        Message.Clear();
 
         // Both run, so that every wrong field is marked at once.
         var (name, settings) = (Form.CreateName(), Form.CreateSettings());
@@ -345,7 +347,7 @@ internal sealed partial class ProfilesViewModel : ObservableObject
         {
             case SaveOutcome.Saved(var profile):
                 Form.Accept(profile, typed);
-                _message.ShowSuccess(texts => texts.ProfileSaved);
+                Message.ShowSuccess(texts => texts.ProfileSaved);
                 return true;
             case SaveOutcome.NameInUse:
                 Form.Name.Refuse(texts => texts.NameInUse);

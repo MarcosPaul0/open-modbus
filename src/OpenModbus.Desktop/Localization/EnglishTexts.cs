@@ -11,6 +11,11 @@ internal sealed class EnglishTexts : Texts
     public override string Connected => "Connected";
     public override string Disconnected => "Disconnected";
     public override string Disconnect => "Disconnect";
+    public override string Connect => "Connect";
+    public override string BackToConnections => "← Connections";
+    public override string DisconnectTitle => "Disconnect?";
+    public override string DisconnectWarning(string connection) => $"\"{connection}\" will be disconnected.";
+    public override string NotConnected(string connection, string reason) => $"\"{connection}\" was not connected. {reason}.";
     public override string Test => "Test connection";
     public override string TestSucceeded => "Connection successful";
     public override string TestFailed(string cause) => $"The connection test failed. {cause}";

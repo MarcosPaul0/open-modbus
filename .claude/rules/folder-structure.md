@@ -30,7 +30,8 @@ src/
     Program.cs                    entry point
     App.axaml                     theme and main window creation
     Composition/                  composition root, the only user of Infrastructure
-    Shell/                        main window
+    Shell/                        main window: which screen it shows, questions and the file picker
+    Interaction/                  what several screens use to talk to the user: fields, messages and questions
     Localization/                 every text, in pt-BR and en-US
     Components/
       Ui/                         generic parts, one folder per component
@@ -38,7 +39,7 @@ src/
         Fonts/                    fonts shipped with the app, with their license
       Shared/                     planned: domain parts used by two or more screens
     Screens/
-      <Screen>/                   Connections; planned: Variables, Alerts
+      <Screen>/                   Connections, Reading; planned: Variables, Alerts
         <Screen>View.axaml
         <Screen>ViewModel.cs
         Components/               parts of this screen only

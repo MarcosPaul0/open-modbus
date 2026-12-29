@@ -9,9 +9,12 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Application.Connections;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
@@ -32,13 +35,19 @@ internal sealed class ScreenRun : IDisposable
         _ownFolder = folder is null ? new() : null;
         Folder = folder ?? _ownFolder!;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
-        _services = CompositionRoot.Build(CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files));
+        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files);
+        var connector = services.Single(service => service.ServiceType == typeof(IModbusConnector)).ImplementationType!;
+        services.AddSingleton(provider => new HeldConnector((IModbusConnector)ActivatorUtilities.CreateInstance(provider, connector)));
+        services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
+        _services = CompositionRoot.Build(services);
         _services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
     }
 
     public TemporaryFolder Folder { get; }
+
+    public HeldConnector Connector => _services.GetRequiredService<HeldConnector>();
 
     public FakeFilePicker Files { get; } = new();
 
@@ -50,6 +59,10 @@ internal sealed class ScreenRun : IDisposable
     public MainWindow Window { get; }
 
     public ConnectionsViewModel ViewModel => _services.GetRequiredService<ConnectionsViewModel>();
+
+    public ReadingViewModel Reading => _services.GetRequiredService<ReadingViewModel>();
+
+    public Questions Questions => _services.GetRequiredService<Questions>();
 
     public IReadOnlyList<ReadRow> Rows => [.. Find<ListBox>("Rows").Items.Cast<ReadRow>()];
 
@@ -120,10 +133,38 @@ internal sealed class ScreenRun : IDisposable
         Type("Port", $"{Server.Port}");
     }
 
+    /// <summary>Stores a connection to the simulated server and opens it, which shows the screen of the readings.</summary>
+    public async Task ConnectAsync(string unit = "1", string timeout = "1000", string name = "Boiler")
+    {
+        Describe(name);
+        Type("Unit", unit);
+        Type("Timeout", timeout);
+        await SaveAsync();
+        await ConnectStoredAsync();
+    }
+
+    /// <summary>Clicks the button that connects and waits for the result.</summary>
+    public async Task ConnectStoredAsync()
+    {
+        Click("Connect");
+        await (ViewModel.ConnectCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a connection."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Leaves the readings and answers the warning.</summary>
+    public async Task LeaveAsync(string answer = "AnswerConfirm")
+    {
+        Click("Back");
+        await AnswerAsync(answer);
+    }
+
+    /// <summary>What the window shows now.</summary>
+    public bool ShowsReadings => Window.GetVisualDescendants().OfType<ReadingView>().Any();
+
     public async Task ReadAsync()
     {
         Click("Read");
-        await (ViewModel.ReadCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a read."));
+        await (Reading.ReadCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a read."));
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -133,7 +174,7 @@ internal sealed class ScreenRun : IDisposable
         Click(button);
         await Server.WaitForRequestsAsync(1, TestContext.Current.CancellationToken);
         Time.Advance(TimeSpan.FromMilliseconds(milliseconds));
-        await (button == "Test" ? ViewModel.TestCommand : ViewModel.ReadCommand).ExecutionTask!;
+        await (button == "Test" ? ViewModel.TestCommand : Reading.ReadCommand).ExecutionTask!;
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -209,6 +250,7 @@ internal sealed class ScreenRun : IDisposable
     {
         Click(answer);
         await ViewModel.Profiles.WhenIdleAsync();
+        await (Reading.BackCommand.ExecutionTask ?? Task.CompletedTask);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -232,12 +274,12 @@ internal sealed class ScreenRun : IDisposable
 
     public void Dispose()
     {
-        ViewModel.Profiles.Question?.ReplyCommand.Execute(Answer.Cancel);
+        Questions.Current?.ReplyCommand.Execute(Answer.Cancel);
         Window.Close();
         for (var limit = Stopwatch.StartNew(); Window.IsVisible && limit.Elapsed < TimeSpan.FromSeconds(10);)
         {
             // What a test typed and did not save is not worth a question.
-            ViewModel.Profiles.Question?.ReplyCommand.Execute(Answer.Discard);
+            Questions.Current?.ReplyCommand.Execute(Answer.Discard);
             Dispatcher.UIThread.RunJobs();
         }
 

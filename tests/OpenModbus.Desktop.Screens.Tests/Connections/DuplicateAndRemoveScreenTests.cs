@@ -1,5 +1,4 @@
 using Avalonia.Headless.XUnit;
-using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Simulator;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
@@ -72,7 +71,6 @@ public sealed class DuplicateAndRemoveScreenTests
     {
         using var run = new ScreenRun();
         await run.CreateProfilesAsync("Boiler", "Pump");
-        await run.ReadAsync();
 
         run.Pick("Remove");
         Assert.Equal(["Remove \"Pump\"?"], run.TextsOf("PART_Title"));
@@ -80,8 +78,6 @@ public sealed class DuplicateAndRemoveScreenTests
 
         Assert.Equal(["Boiler", "Pump"], run.Profiles);
         Assert.Equal("Pump", run.SelectedProfile);
-        Assert.Equal(10, run.Rows.Count);
-        Assert.Equal("Connected", run.Find<Badge>("ConnectionState").Text);
     }
 
     [AvaloniaTheory(DisplayName = "PROF-17 a confirmed removal selects the next profile, or the previous one after the last, and it does not return")]
@@ -94,7 +90,6 @@ public sealed class DuplicateAndRemoveScreenTests
         using var run = new ScreenRun(folder: folder);
         await run.CreateProfilesAsync("Boiler", "Mill", "Pump");
         run.ChooseProfile(removed);
-        await run.ReadAsync();
 
         run.Pick("Remove");
         await run.AnswerAsync("AnswerConfirm");
@@ -103,9 +98,6 @@ public sealed class DuplicateAndRemoveScreenTests
         Assert.Equal(remaining, run.Profiles);
         Assert.Equal(next, run.SelectedProfile);
         Assert.Equal(next, run.Form[0]);
-        Assert.Empty(run.Rows);
-        Assert.Equal("Disconnected", run.Find<Badge>("ConnectionState").Text);
-        await run.Server.WaitForDeparturesAsync(1, Token);
         using var again = new ScreenRun(folder: folder);
         Assert.Equal(remaining, again.Profiles);
         Assert.Equal(next, again.SelectedProfile);
@@ -143,20 +135,20 @@ public sealed class DuplicateAndRemoveScreenTests
         Assert.DoesNotContain("Remove", run.EnabledActions());
     }
 
-    [AvaloniaFact(DisplayName = "PROF-10 duplicating and removing are disabled while a read runs")]
+    [AvaloniaFact(DisplayName = "PROF-10 duplicating and removing are disabled while a test runs")]
     public async Task WaitForRead()
     {
         using var run = new ScreenRun();
         await run.CreateProfilesAsync("Boiler");
         var reply = new TaskCompletionSource<SimulatedReply>();
         run.Server.Behavior = _ => reply.Task;
-        run.Click("Read");
+        run.Click("Test");
         await run.Server.WaitForRequestsAsync(1, Token);
 
         Assert.Empty(run.EnabledActions());
 
         reply.SetResult(new SimulatedReply.Normal());
-        await run.ViewModel.ReadCommand.ExecutionTask!;
+        await run.ViewModel.TestCommand.ExecutionTask!;
         Assert.Contains("Duplicate", run.EnabledActions());
     }
 }

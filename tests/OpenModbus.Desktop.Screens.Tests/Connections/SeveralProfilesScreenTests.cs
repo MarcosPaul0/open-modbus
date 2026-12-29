@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
-using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Simulator;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
@@ -47,7 +46,7 @@ public sealed class SeveralProfilesScreenTests
         Assert.Equal(["Estação"], again.Profiles);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-05 a test and a read use what is typed, need no name and store nothing")]
+    [AvaloniaFact(DisplayName = "PROF-05 a test uses what is typed, needs no name and stores nothing")]
     public async Task UsesTypedValues()
     {
         using var run = new ScreenRun();
@@ -55,16 +54,15 @@ public sealed class SeveralProfilesScreenTests
         run.Type("Unit", "9");
 
         await run.TestAsync();
-        await run.ReadAsync();
 
-        Assert.Equal([9, 9], run.Server.Requests.Select(request => (int)request.Unit));
+        Assert.Equal([9], run.Server.Requests.Select(request => (int)request.Unit));
         Assert.Null(run.ErrorOf("ProfileName"));
         Assert.Empty(run.Profiles);
 
         run.Type("ProfileName", "Boiler");
         await run.SaveAsync();
         run.Type("Unit", "10");
-        await run.ReadAsync();
+        await run.TestAsync();
         Assert.Equal(10, run.Server.Requests[^1].Unit);
     }
 
@@ -82,44 +80,7 @@ public sealed class SeveralProfilesScreenTests
         Assert.Equal(["Boiler"], run.Profiles);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-08 PROF-09 selecting another profile closes the connection, shows its values and removes what was read, without contacting a server")]
-    public async Task ChangesProfile()
-    {
-        using var run = new ScreenRun();
-        await run.CreateProfilesAsync("Boiler", "Pump");
-        await run.ReadAsync();
-        Assert.Equal(10, run.Rows.Count);
-
-        run.ChooseProfile("Boiler");
-
-        await run.Server.WaitForDeparturesAsync(1, Token);
-        Assert.Equal("Disconnected", run.Find<Badge>("ConnectionState").Text);
-        Assert.Equal(["Boiler", SimulatedServer.Host, $"{run.Server.Port}", "1", "1000"], run.Form);
-        Assert.Empty(run.Rows);
-        Assert.Equal(["Nothing was read yet"], run.TextsOf("NothingRead"));
-        Assert.Equal(1, run.Server.AcceptedConnections);
-    }
-
-    [AvaloniaFact(DisplayName = "PROF-08 PROF-09 New profile closes the connection and removes the values and the message of the previous profile")]
-    public async Task NewProfileClearsResults()
-    {
-        using var run = new ScreenRun();
-        await run.CreateProfilesAsync("Boiler");
-        await run.ReadAsync();
-        await run.TestAsync();
-        await run.ReadAsync();
-        run.Type("Address", "5000");
-        await run.ReadAsync();
-        Assert.Single(run.TextsOf("Message"));
-
-        run.Click("NewProfile");
-
-        Assert.Equal("Disconnected", run.Find<Badge>("ConnectionState").Text);
-        Assert.Empty(run.TextsOf("Message"));
-        Assert.Empty(run.Rows);
-    }
-
-    [AvaloniaFact(DisplayName = "PROF-10 selecting, creating and saving are disabled while a read runs, and enabled after it")]
+    [AvaloniaFact(DisplayName = "PROF-10 selecting, creating and saving are disabled while a test runs, and enabled after it")]
     public async Task WaitsForRead()
     {
         using var run = new ScreenRun();
@@ -129,12 +90,12 @@ public sealed class SeveralProfilesScreenTests
         var reply = new TaskCompletionSource<SimulatedReply>();
         run.Server.Behavior = _ => reply.Task;
 
-        run.Click("Read");
+        run.Click("Test");
         await run.Server.WaitForRequestsAsync(1, Token);
 
         Assert.All(actions, name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
         reply.SetResult(new SimulatedReply.Normal());
-        await run.ViewModel.ReadCommand.ExecutionTask!;
+        await run.ViewModel.TestCommand.ExecutionTask!;
         Assert.All(actions, name => Assert.True(run.Find<Control>(name).IsEffectivelyEnabled, name));
     }
 
@@ -155,7 +116,7 @@ public sealed class SeveralProfilesScreenTests
         Assert.Equal("Boiler", again.Form[0]);
     }
 
-    [AvaloniaTheory(DisplayName = "PROF-19 one hundred profiles are listed by name, ignoring case, and each can be reached while Save and Read stay visible")]
+    [AvaloniaTheory(DisplayName = "PROF-19 one hundred profiles are listed by name, ignoring case, and each can be reached while Save stays visible")]
     [InlineData(1100, 700)]
     [InlineData(800, 600)]
     public async Task ListsManyProfiles(int width, int height)
@@ -173,7 +134,7 @@ public sealed class SeveralProfilesScreenTests
         }
 
         Dispatcher.UIThread.RunJobs();
-        Assert.All(["Profile", "Save", "Read"], name =>
+        Assert.All(["Profile", "Save", "Connect"], name =>
         {
             var control = run.Find<Control>(name);
             var place = new Rect(control.TranslatePoint(default, run.Window)!.Value, control.Bounds.Size);

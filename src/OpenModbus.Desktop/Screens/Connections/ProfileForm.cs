@@ -1,5 +1,5 @@
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
-using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Desktop.Screens.Connections;
@@ -52,33 +52,17 @@ internal sealed class ProfileForm(Localizer localizer)
     /// <summary>The texts in the order of the fields.</summary>
     public IReadOnlyList<string> Typed() => [.. InitialTexts(Profile).Select(initial => initial.Field.Text)];
 
-    public ProfileName? CreateName() => Check(Name, ProfileName.Create(Name.Text), texts => texts.NameLength(ProfileName.MaxLength));
+    public ProfileName? CreateName() => Name.Check(ProfileName.Create(Name.Text), texts => texts.NameLength(ProfileName.MaxLength));
 
     public TcpSettings? CreateSettings()
     {
-        var host = Check(Host, ServerHost.Create(Host.Text), texts => texts.HostRequired);
-        var port = Check(Port, TcpPort.Create(Port.Number), texts => texts.AcceptedRange(TcpPort.Min, TcpPort.Max));
-        var unit = Check(Unit, UnitId.Create(Unit.Number), texts => texts.AcceptedRange(UnitId.Min, UnitId.Max));
-        var timeout = Check(Timeout, ResponseTimeout.Create(Timeout.Number), texts => texts.AcceptedRange(ResponseTimeout.Min, ResponseTimeout.Max));
+        var host = Host.Check(ServerHost.Create(Host.Text), texts => texts.HostRequired);
+        var port = Port.Check(TcpPort.Create(Port.Number), texts => texts.AcceptedRange(TcpPort.Min, TcpPort.Max));
+        var unit = Unit.Check(UnitId.Create(Unit.Number), texts => texts.AcceptedRange(UnitId.Min, UnitId.Max));
+        var timeout = Timeout.Check(ResponseTimeout.Create(Timeout.Number), texts => texts.AcceptedRange(ResponseTimeout.Min, ResponseTimeout.Max));
         return host is null || port is null || unit is null || timeout is null
             ? null
             : new TcpSettings(new TcpEndpoint(host, port), unit, timeout);
-    }
-
-    /// <summary>Marks the field when its value was refused, and gives the value or null.</summary>
-    public static T? Check<T>(InputField field, Result<T> result, Func<Texts, string> error)
-        where T : class
-    {
-        if (result.IsValid)
-        {
-            field.Accept();
-        }
-        else
-        {
-            field.Refuse(error);
-        }
-
-        return result.Value;
     }
 
     private IReadOnlyList<(InputField Field, string Text)> InitialTexts(ConnectionProfile? profile) =>

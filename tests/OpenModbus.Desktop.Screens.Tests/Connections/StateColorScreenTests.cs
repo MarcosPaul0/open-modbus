@@ -17,7 +17,7 @@ public sealed class StateColorScreenTests
         Assert.Equal(Token(run, "SuccessBrush"), ColorOf(run.Find<TextBlock>("Message").Foreground));
 
         run.Server.StaySilent();
-        await run.ClickAndTimeOutAsync("Read", 1000);
+        await run.ClickAndTimeOutAsync("Test", 1000);
 
         Assert.Equal(Token(run, "ErrorBrush"), ColorOf(run.Find<TextBlock>("Message").Foreground));
     }
@@ -28,7 +28,7 @@ public sealed class StateColorScreenTests
         using var run = new ScreenRun();
         run.PointToServer();
         run.Type("Port", "0");
-        run.Click("Read");
+        run.Click("Test");
         Assert.Equal(Token(run, "ErrorBrush"), BorderOf(run, "Port"));
         Assert.Equal(Token(run, "InputBorderBrush"), BorderOf(run, "Host"));
 

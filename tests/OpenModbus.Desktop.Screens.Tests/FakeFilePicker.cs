@@ -1,4 +1,4 @@
-using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Interaction;
 
 namespace OpenModbus.Desktop.Screens.Tests;
 

@@ -1,19 +1,28 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
+using OpenModbus.Desktop.Screens.Reading;
 
 namespace OpenModbus.Desktop.Shell;
 
-internal sealed class MainWindowViewModel : ObservableObject
+internal sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
     private readonly Localizer _localizer;
     private Task _rememberLanguage = Task.CompletedTask;
 
-    public MainWindowViewModel(ConnectionsViewModel connections, Workspace workspace, Localizer localizer)
+    public MainWindowViewModel(ConnectionsViewModel connections, ReadingViewModel reading, Questions questions, Workspace workspace, Localizer localizer)
     {
-        (Connections, _workspace, _localizer) = (connections, workspace, localizer);
+        (Connections, Reading, Questions, _workspace, _localizer) = (connections, reading, questions, workspace, localizer);
+        Screen = connections;
+        connections.Connected += (_, connection) =>
+        {
+            reading.Open(connection);
+            Screen = reading;
+        };
+        reading.Left += (_, _) => Screen = connections;
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -27,10 +36,23 @@ internal sealed class MainWindowViewModel : ObservableObject
 
     public ConnectionsViewModel Connections { get; }
 
-    public bool CanClose => Connections.Profiles.CanClose && _rememberLanguage.IsCompleted;
+    public ReadingViewModel Reading { get; }
+
+    public Questions Questions { get; }
+
+    /// <summary>What the window shows. The screens do not know each other.</summary>
+    [ObservableProperty]
+    public partial object Screen { get; private set; }
+
+    public bool CanClose => Questions.Current is null && Connections.Profiles.CanClose && _rememberLanguage.IsCompleted;
 
     public async Task<bool> PrepareToCloseAsync()
     {
+        if (Questions.Current is not null)
+        {
+            return false;
+        }
+
         await _rememberLanguage;
         return await Connections.Profiles.PrepareToCloseAsync();
     }
@@ -41,7 +63,8 @@ internal sealed class MainWindowViewModel : ObservableObject
     {
         if (await _workspace.SetLanguageAsync(language) is { } failure)
         {
-            Connections.Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
+            var message = Screen == Reading ? Reading.Message : Connections.Message;
+            message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
         }
     }
 

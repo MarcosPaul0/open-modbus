@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
-using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Simulator;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
@@ -51,7 +50,7 @@ public sealed class ProfileScreenTests
         Assert.Equal("7", run.Form[3]);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-01 PROF-20 reopening the application shows the last selected profile, disconnected, and contacts no server")]
+    [AvaloniaFact(DisplayName = "PROF-01 PROF-20 reopening the application shows the last selected profile and contacts no server")]
     public async Task Restores()
     {
         using var folder = new TemporaryFolder();
@@ -71,7 +70,6 @@ public sealed class ProfileScreenTests
         Assert.Equal(["Boiler"], again.Profiles);
         Assert.Equal("Boiler", again.SelectedProfile);
         Assert.Equal(["Boiler", SimulatedServer.Host, port, "17", "2500"], again.Form);
-        Assert.Equal("Disconnected", again.Find<Badge>("ConnectionState").Text);
         Assert.Equal(0, server.AcceptedConnections);
     }
 }

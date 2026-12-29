@@ -13,40 +13,40 @@ public sealed class LanguageScreenTests
     private const int English = 1;
 
     [AvaloniaTheory(DisplayName = "TCP-31 the application opens in pt-BR where the system is in Portuguese and in en-US anywhere else")]
-    [InlineData("pt-BR", Portuguese, "Idioma", "Ler")]
-    [InlineData("pt-PT", Portuguese, "Idioma", "Ler")]
-    [InlineData("en-GB", English, "Language", "Read")]
-    [InlineData("de-DE", English, "Language", "Read")]
-    public void FollowsSystem(string systemLanguage, int selected, string label, string read)
+    [InlineData("pt-BR", Portuguese, "Idioma", "Salvar")]
+    [InlineData("pt-PT", Portuguese, "Idioma", "Salvar")]
+    [InlineData("en-GB", English, "Language", "Save")]
+    [InlineData("de-DE", English, "Language", "Save")]
+    public void FollowsSystem(string systemLanguage, int selected, string label, string save)
     {
         using var run = new ScreenRun(systemLanguage);
 
         Assert.Equal(selected, run.Find<ComboBox>("Language").SelectedIndex);
         Assert.Equal([label], run.TextsOf("LanguageLabel"));
-        Assert.Equal(read, run.Find<ContentControl>("Read").Content);
+        Assert.Equal(save, run.Find<ContentControl>("Save").Content);
     }
 
     [AvaloniaFact(DisplayName = "TCP-32 choosing the other language translates every text at once, with the message, the errors and the selections")]
     public async Task TranslatesEverything()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        await run.ConnectAsync();
         run.Type("Address", "5000");
         await run.ReadAsync();
         Assert.Equal(["Exception 02: Illegal data address"], run.TextsOf("Message"));
-        run.Type("Port", "0");
+        run.Type("Quantity", "0");
         await run.ReadAsync();
         var english = AllTexts(run);
 
         run.Choose("Language", Portuguese);
 
         Assert.Equal(["Exceção 02: Endereço de dados inválido"], run.TextsOf("Message"));
-        Assert.Equal("De 1 a 65535", run.ErrorOf("Port"));
+        Assert.Equal("De 1 a 125", run.ErrorOf("Quantity"));
         Assert.Equal(["Enviado: 5000"], run.TextsOf("PART_Hint"));
         Assert.Equal("Conectado", run.Find<Badge>("ConnectionState").Text);
 
         // These are the same words in both languages.
-        string[] shared = ["Host", "Unit ID", "Timeout (ms)", "Holding registers (FC03)", "Base 0"];
+        string[] shared = ["Boiler", run.TextsOf("Server")[0]!, "Holding registers (FC03)", "Base 0"];
         Assert.Equal(shared.Order(), english.Intersect(AllTexts(run)).Order());
     }
 
@@ -54,12 +54,12 @@ public sealed class LanguageScreenTests
     public async Task KeepsState()
     {
         using var run = new ScreenRun();
-        run.PointToServer();
+        await run.ConnectAsync();
         run.Choose("Base", 1);
         run.Type("Address", "2");
         run.Type("Quantity", "3");
         await run.ReadAsync();
-        string[] fields = ["Host", "Port", "Unit", "Timeout", "Address", "Quantity"];
+        string[] fields = ["Address", "Quantity"];
         var typed = fields.Select(field => run.Find<TextBox>(field).Text).ToList();
         var rows = run.Rows;
 

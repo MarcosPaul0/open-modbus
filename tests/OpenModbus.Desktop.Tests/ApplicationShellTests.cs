@@ -4,8 +4,8 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Desktop.Composition;
-using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Simulator;
 
@@ -53,6 +53,8 @@ public sealed class ApplicationRun
         server.StaySilent();
         var folder = Directory.CreateTempSubdirectory("openmodbus-test-");
         var services = CompositionRoot.Build(CompositionRoot.CreateServices(folder.FullName));
+        // Program does the same before the window opens.
+        services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
         RegisteredViewModel = services.GetRequiredService<MainWindowViewModel>();
 
         var thread = new Thread(() => ExitCode = Program.CreateAppBuilder(services)
@@ -89,16 +91,18 @@ public sealed class ApplicationRun
         Title = window.Title;
         DataContext = window.DataContext;
 
-        var connections = ((MainWindowViewModel)DataContext!).Connections;
+        var shown = (MainWindowViewModel)DataContext!;
+        var connections = shown.Connections;
         connections.Host.Text = SimulatedServer.Host;
         connections.Port.Text = $"{server.Port}";
         connections.Timeout.Text = "60000";
-        connections.ReadCommand.Execute(null);
+        connections.Name.Text = "Boiler";
+        await connections.Profiles.SaveCommand.ExecuteAsync(null);
+        await connections.ConnectCommand.ExecuteAsync(null);
+        var reading = shown.Reading;
+        reading.ReadCommand.Execute(null);
         await server.WaitForRequestsAsync(1, CancellationToken.None);
-        WasReading = connections.IsRunning;
+        WasReading = reading.IsRunning;
         window.Close();
-
-        // The settings typed above were not saved, so the window asks first.
-        connections.Profiles.Question!.ReplyCommand.Execute(Answer.Discard);
     }
 }

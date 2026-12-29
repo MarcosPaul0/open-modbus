@@ -1,5 +1,6 @@
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Desktop.Localization;
 
@@ -15,6 +16,18 @@ internal abstract class Texts
     public abstract string Connected { get; }
     public abstract string Disconnected { get; }
     public abstract string Disconnect { get; }
+    public abstract string Connect { get; }
+    public abstract string BackToConnections { get; }
+    public abstract string DisconnectTitle { get; }
+    public abstract string DisconnectWarning(string connection);
+    public abstract string NotConnected(string connection, string reason);
+
+    /// <summary>Host, port and Unit ID. The brackets tell an IPv6 address from its port.</summary>
+    public string Server(TcpSettings settings)
+    {
+        var host = settings.Endpoint.Host.Value;
+        return $"{(host.Contains(':') ? $"[{host}]" : host)}:{settings.Endpoint.Port.Value} · {UnitId} {settings.Unit.Value}";
+    }
     public abstract string Test { get; }
     public abstract string TestSucceeded { get; }
     public abstract string TestFailed(string cause);

@@ -171,6 +171,32 @@ public sealed class DeviceSessionTests
         Assert.Empty(connection.Reads);
     }
 
+    [Fact(DisplayName = "PROF-41 connecting closes the open connection, opens a new one and sends nothing, and the next read uses it")]
+    public async Task Connects()
+    {
+        await _session.ReadAsync(Settings(), Range(), Token);
+
+        Assert.Null(await _session.ConnectAsync(Settings(), Token));
+
+        Assert.True(_connector.Connections[0].IsClosed);
+        Assert.False(_connector.Connections[1].IsClosed);
+        Assert.Empty(_connector.Connections[1].Reads);
+        Assert.True(_session.IsConnected);
+        await _session.ReadAsync(Settings(), Range(), Token);
+        Assert.Equal(2, _connector.Connections.Count);
+        Assert.Single(_connector.Connections[1].Reads);
+    }
+
+    [Fact(DisplayName = "PROF-42 a connection that does not open gives its reason")]
+    public async Task TellsWhyNotConnected()
+    {
+        _connector.ConnectFailure = ConnectionFailure.ConnectTimeout;
+
+        Assert.Equal(ConnectionFailure.ConnectTimeout, await _session.ConnectAsync(Settings(), Token));
+
+        Assert.False(_session.IsConnected);
+    }
+
     [Fact(DisplayName = "TCP-04 a test closes the open connection, reads holding register 0 once over a new one and closes it")]
     public async Task Tests()
     {

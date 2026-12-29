@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:interaction="using:OpenModbus.Desktop.Interaction"
+             x:Class="OpenModbus.Desktop.Shell.QuestionDialog"
+             x:ClassModifier="internal"
+             x:DataType="interaction:Question">
+  <ui:Dialog Title="{Binding Title}" Text="{Binding Text}">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <ui:Button Name="AnswerCancel" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding ReplyCommand}" CommandParameter="{x:Static interaction:Answer.Cancel}" />
+      <ui:Button Name="AnswerDiscard" Variant="Outline" Content="{Binding Texts.Discard}" IsVisible="{Binding CanDiscard}" Command="{Binding ReplyCommand}" CommandParameter="{x:Static interaction:Answer.Discard}" />
+      <ui:Button Name="AnswerConfirm" Variant="{Binding ConfirmVariant}" Content="{Binding Confirm}" Command="{Binding ReplyCommand}" CommandParameter="{x:Static interaction:Answer.Confirm}" />
+    </StackPanel>
+  </ui:Dialog>
+</UserControl>

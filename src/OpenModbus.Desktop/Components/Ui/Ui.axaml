@@ -10,6 +10,10 @@
   </Style>
 
   <!-- Text roles -->
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
   <Style Selector="TextBlock.caption">
     <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
     <Setter Property="FontSize" Value="12" />

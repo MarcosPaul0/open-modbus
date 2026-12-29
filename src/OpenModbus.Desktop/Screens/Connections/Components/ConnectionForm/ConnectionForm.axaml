@@ -9,16 +9,10 @@
     <StackPanel Spacing="12">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
         <ui:CardHeader Text="{Binding Texts.Connection}" VerticalAlignment="Center" />
-        <ui:Badge Grid.Column="1"
-                  Name="ConnectionState"
-                  Text="{Binding ConnectionState}"
-                  IsHighlighted="{Binding IsConnected}"
-                  HorizontalAlignment="Left"
-                  VerticalAlignment="Center" />
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
           <ui:Button Name="Save" Content="{Binding Texts.Save}" Command="{Binding Profiles.SaveCommand}" />
           <ui:Button Name="Test" Variant="Outline" Content="{Binding Texts.Test}" Command="{Binding TestCommand}" />
-          <ui:Button Name="Disconnect" Variant="Outline" Content="{Binding Texts.Disconnect}" Command="{Binding DisconnectCommand}" />
+          <ui:Button Name="Connect" Variant="Outline" Content="{Binding Texts.Connect}" Command="{Binding ConnectCommand}" />
         </StackPanel>
       </Grid>
       <TextBlock Name="StartupNotice"

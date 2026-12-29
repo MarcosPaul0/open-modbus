@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:OpenModbus.Desktop.Shell"
-        xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
-        xmlns:parts="using:OpenModbus.Desktop.Screens.Connections.Components"
+        xmlns:interaction="using:OpenModbus.Desktop.Interaction"
+        xmlns:connections="using:OpenModbus.Desktop.Screens.Connections"
+        xmlns:reading="using:OpenModbus.Desktop.Screens.Reading"
         x:Class="OpenModbus.Desktop.Shell.MainWindow"
         x:ClassModifier="internal"
         x:DataType="shell:MainWindowViewModel"
@@ -13,23 +14,31 @@
         MinHeight="600">
   <Panel>
     <DockPanel>
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="16,8,16,0">
-        <parts:ProfileBar DataContext="{Binding Connections.Profiles}" />
-        <TextBlock Grid.Column="1" Name="LanguageLabel" Classes="caption" Text="{Binding Texts.Language}" VerticalAlignment="Center" />
-        <ComboBox Grid.Column="2" Name="Language" Width="170" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="16,8,16,0">
+        <TextBlock Name="LanguageLabel" Classes="caption" Text="{Binding Texts.Language}" VerticalAlignment="Center" />
+        <ComboBox Name="Language" Width="170" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="shell:LanguageOption">
               <TextBlock Text="{Binding Name}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-      </Grid>
-      <screen:ConnectionsView DataContext="{Binding Connections}" />
+      </StackPanel>
+      <ContentControl Name="Screen" Content="{Binding Screen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.DataTemplates>
+          <DataTemplate x:DataType="connections:ConnectionsViewModel">
+            <connections:ConnectionsView />
+          </DataTemplate>
+          <DataTemplate x:DataType="reading:ReadingViewModel">
+            <reading:ReadingView />
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
     </DockPanel>
-    <ContentControl Name="Question" Content="{Binding Connections.Profiles.Question}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+    <ContentControl Name="Question" Content="{Binding Questions.Current}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
       <ContentControl.ContentTemplate>
-        <DataTemplate x:DataType="screen:Question">
-          <parts:QuestionDialog />
+        <DataTemplate x:DataType="interaction:Question">
+          <shell:QuestionDialog />
         </DataTemplate>
       </ContentControl.ContentTemplate>
     </ContentControl>
