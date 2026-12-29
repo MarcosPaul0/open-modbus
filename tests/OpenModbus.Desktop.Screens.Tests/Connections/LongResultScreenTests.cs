@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
@@ -42,10 +43,14 @@ public sealed class LongResultScreenTests
         });
     }
 
+    /// <summary>The place that the layout gives, without the animation that shrinks a clicked button for a moment.</summary>
     private static Rect Place(ScreenRun run, string name)
     {
         Dispatcher.UIThread.RunJobs();
         var control = run.Find<Control>(name);
-        return new Rect(control.TranslatePoint(default, run.Window)!.Value, control.Bounds.Size);
+        var position = control.GetSelfAndVisualAncestors()
+            .TakeWhile(visual => visual != run.Window)
+            .Aggregate(default(Point), (sum, visual) => sum + visual.Bounds.Position);
+        return new Rect(position, control.Bounds.Size);
     }
 }
