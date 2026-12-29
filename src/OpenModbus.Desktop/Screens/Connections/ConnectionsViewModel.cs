@@ -19,7 +19,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     private readonly Questions _questions;
     private readonly Localizer _localizer;
     private Task _action = Task.CompletedTask;
-    private bool _isListChanging;
+    private IReadOnlyList<ConnectionProfile> _listed = [];
 
     public ConnectionsViewModel(
         Workspace workspace,
@@ -35,7 +35,9 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(StartupNotice));
+            List();
         };
+        List();
     }
 
     /// <summary>The session is connected to this connection.</summary>
@@ -45,20 +47,12 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     public OperationMessage Message { get; }
 
-    public IReadOnlyList<ConnectionProfile> Connections => _workspace.Profiles;
+    /// <summary>Every saved connection, by name.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial IReadOnlyList<ConnectionRow> Connections { get; private set; } = [];
 
-    public ConnectionProfile? Selected
-    {
-        get => _isListChanging ? null : _workspace.Selected;
-        set
-        {
-            // The selector gives null for a moment when its list changes.
-            if (value is not null && value != _workspace.Selected)
-            {
-                _ = SelectAsync(value);
-            }
-        }
-    }
+    public bool IsEmpty => Connections.Count == 0;
 
     /// <summary>
     /// What went wrong with the stored configuration when the application opened. It stays on screen,
@@ -83,15 +77,13 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
 
-    public bool CanAct => !IsBusy && !IsConnecting;
+    private bool CanAct => !IsBusy && !IsConnecting;
 
     private bool CanChange => CanAct && _workspace.CanSave;
 
-    private bool CanExportAll => CanAct && Connections.Count > 0;
+    private bool CanExportAll => CanAct && !IsEmpty;
 
-    private bool CanUse(ConnectionProfile? connection) => CanAct && connection is not null;
-
-    [RelayCommand(CanExecute = nameof(CanUse))]
+    [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task ConnectAsync(ConnectionProfile connection, CancellationToken cancellationToken)
     {
         Message.Clear();
@@ -127,10 +119,10 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAct), AllowConcurrentExecutions = true)]
     private Task NewAsync() => OpenEditorAsync(null);
 
-    [RelayCommand(CanExecute = nameof(CanUse), AllowConcurrentExecutions = true)]
+    [RelayCommand(CanExecute = nameof(CanAct), AllowConcurrentExecutions = true)]
     private Task EditAsync(ConnectionProfile connection) => OpenEditorAsync(connection);
 
-    [RelayCommand(CanExecute = nameof(CanUse))]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task DuplicateAsync(ConnectionProfile connection) => await RunAsync(async () =>
     {
         switch (await _workspace.DuplicateAsync(connection, Texts.CopyMarker))
@@ -147,7 +139,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
     });
 
-    [RelayCommand(CanExecute = nameof(CanUse))]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task RemoveAsync(ConnectionProfile connection) => await RunAsync(async () =>
     {
         var answer = await _questions.AskAsync(new(
@@ -163,7 +155,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
     });
 
-    [RelayCommand(CanExecute = nameof(CanUse))]
+    [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task ExportAsync(ConnectionProfile connection) =>
         await RunAsync(() => ExportAsync(connection, Texts.Export, $"{FileNameOf(connection.Name)}.json"));
 
@@ -258,14 +250,6 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
     }
 
-    private async Task SelectAsync(ConnectionProfile connection) => await RunAsync(async () =>
-    {
-        if (await _workspace.SelectAsync(connection) is { } failure)
-        {
-            Report(failure);
-        }
-    });
-
     private void Report(StorageFailure failure) => Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
 
     private async Task RunAsync(Func<Task> action)
@@ -286,24 +270,26 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows what is stored now. An unchanged list keeps its rows, and so the focus of the user.</summary>
     private void Refresh()
     {
-        // The selector loses an item that leaves its list, and ignores the next one unless it was told so before.
-        _isListChanging = true;
-        OnPropertyChanged(nameof(Selected));
-        OnPropertyChanged(nameof(Connections));
-        _isListChanging = false;
-        OnPropertyChanged(nameof(Selected));
+        if (!ReferenceEquals(_listed, _workspace.Profiles))
+        {
+            List();
+        }
+
         RefreshCommands();
+    }
+
+    private void List()
+    {
+        _listed = _workspace.Profiles;
+        Connections = [.. _listed.Select(connection => new ConnectionRow(connection, Texts.Server(connection.Settings), this))];
     }
 
     partial void OnIsBusyChanged(bool value) => RefreshCommands();
 
-    partial void OnIsConnectingChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanAct));
-        RefreshCommands();
-    }
+    partial void OnIsConnectingChanged(bool value) => RefreshCommands();
 
     private void RefreshCommands()
     {

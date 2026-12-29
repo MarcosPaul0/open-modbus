@@ -8,7 +8,7 @@ public abstract record LoadOutcome
     {
     }
 
-    public sealed record Loaded(IReadOnlyList<ConnectionProfile> Profiles, ProfileId? Selected, Language? Language) : LoadOutcome;
+    public sealed record Loaded(IReadOnlyList<ConnectionProfile> Profiles, Language? Language) : LoadOutcome;
 
     /// <summary>Nothing was ever stored.</summary>
     public sealed record Empty : LoadOutcome;

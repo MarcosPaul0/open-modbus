@@ -109,8 +109,10 @@ internal sealed partial class ReadingViewModel : ObservableObject
 
     /// <summary>Whether the user confirmed the way out, after which no read may start.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ReadCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(BackCommand))]
     private partial bool IsLeaving { get; set; }
+
+    private bool IsStaying => !IsLeaving;
 
     private bool CanRead => !IsRunning && !IsLeaving;
 
@@ -160,7 +162,8 @@ internal sealed partial class ReadingViewModel : ObservableObject
     private void Cancel() => ReadCommand.Cancel();
 
     /// <summary>Returns to the list. An open connection ends with it, so the user is asked first.</summary>
-    [RelayCommand]
+    // It stays enabled under the warning, which covers it, so that the focus can return to it.
+    [RelayCommand(CanExecute = nameof(IsStaying), AllowConcurrentExecutions = true)]
     private async Task BackAsync()
     {
         if ((IsConnected || IsRunning) && !await MayDisconnectAsync())

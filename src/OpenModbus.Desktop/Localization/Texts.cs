@@ -7,7 +7,7 @@ namespace OpenModbus.Desktop.Localization;
 /// <summary>Every text of the interface. A language that misses one does not compile.</summary>
 internal abstract class Texts
 {
-    public abstract string Connection { get; }
+    public abstract string Connections { get; }
     public abstract string Language { get; }
     public abstract string Host { get; }
     public abstract string Port { get; }

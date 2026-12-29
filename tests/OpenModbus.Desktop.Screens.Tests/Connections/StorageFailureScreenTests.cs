@@ -35,8 +35,6 @@ public sealed class StorageFailureScreenTests
         using var folder = new TemporaryFolder();
         using var run = new ScreenRun(folder: folder);
         await run.CreateAsync("Boiler", "Pump");
-        run.ChooseConnection("Pump");
-        await run.SettleAsync();
         File.Delete(DatabaseIn(folder));
 
         run.Pick("Duplicate", "Pump");
@@ -97,7 +95,7 @@ public sealed class StorageFailureScreenTests
 
         Assert.Equal(notice, run.TextsOf("StartupNotice"));
         Assert.Empty(run.Connections);
-        Assert.Empty(run.EnabledActions());
+        Assert.All(["Import", "ExportAll"], name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
         run.OpenNew("Mill");
         Assert.False(run.Find<Control>("Save").IsEffectivelyEnabled);
 

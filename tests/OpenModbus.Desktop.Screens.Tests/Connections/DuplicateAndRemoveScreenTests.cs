@@ -73,7 +73,7 @@ public sealed class DuplicateAndRemoveScreenTests
         await run.AnswerAsync("AnswerConfirm");
 
         Assert.Empty(run.Connections);
-        Assert.Contains("No connection was saved yet", run.TextsIn("Screen"));
+        Assert.Equal(["No connection was saved yet"], run.TextsOf("NoConnection"));
         using var again = new ScreenRun(folder: folder);
         Assert.Empty(again.Connections);
     }

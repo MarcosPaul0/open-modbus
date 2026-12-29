@@ -2,7 +2,7 @@ namespace OpenModbus.Desktop.Localization;
 
 internal sealed class PortugueseTexts : Texts
 {
-    public override string Connection => "Conexão";
+    public override string Connections => "Conexões";
     public override string Language => "Idioma";
     public override string Host => "Host";
     public override string Port => "Porta";
@@ -52,7 +52,7 @@ internal sealed class PortugueseTexts : Texts
     public override string ConfigurationDamaged(string copy) => $"A configuração salva estava corrompida, e o aplicativo abriu sem ela. Uma cópia está em {copy}";
     public override string ConfigurationBlocked(string reason) => $"A configuração salva não pode ser usada. {reason}. Ela foi mantida como está, e nada pode ser salvo até o aplicativo ser aberto de novo.";
     public override string Export => "Exportar…";
-    public override string ExportAll => "Exportar todos…";
+    public override string ExportAll => "Exportar todas…";
     public override string Import => "Importar…";
     public override string NoFilePicker => "O sistema não conseguiu oferecer um arquivo deste computador";
     public override string NotAProfileFile => "Este não é um arquivo de conexões do OpenModbus";

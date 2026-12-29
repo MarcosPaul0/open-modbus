@@ -13,15 +13,12 @@ internal sealed partial class QuestionDialog : UserControl
 
     public QuestionDialog() => InitializeComponent();
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _focusedBefore = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-    }
-
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
+
+        // The menu that asked is closed by now, and the focus is on the button that opened it.
+        _focusedBefore = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
 
         // An Enter pressed by habit must change nothing.
         AnswerCancel.Focus();

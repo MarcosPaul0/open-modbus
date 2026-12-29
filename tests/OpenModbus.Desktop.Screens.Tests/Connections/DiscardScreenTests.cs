@@ -41,6 +41,7 @@ public sealed class DiscardScreenTests
         Assert.False(run.IsAsking);
         Assert.True(run.IsEditing);
         Assert.Equal(form, run.Form);
+        Assert.True(run.Find<Control>(withEscape ? "Unit" : "CancelEdit").IsFocused);
         Leave(run, withEscape);
         Assert.True(run.IsAsking);
     }

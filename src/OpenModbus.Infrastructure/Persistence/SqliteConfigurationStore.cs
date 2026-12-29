@@ -19,6 +19,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
     private const string Portuguese = "pt-BR";
     private const string English = "en-US";
 
+    // The first databases of this version also have preference.selected_profile, which nothing uses now.
     private const string CreateTables = """
         CREATE TABLE profile (
           id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
@@ -26,7 +27,6 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
           unit_id INTEGER NOT NULL, timeout_ms INTEGER NOT NULL) STRICT;
         CREATE TABLE preference (
           id INTEGER PRIMARY KEY CHECK (id = 1),
-          selected_profile TEXT REFERENCES profile(id) ON DELETE SET NULL,
           language TEXT) STRICT;
         """;
 
@@ -155,14 +155,9 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             }
         }
 
-        using var preferences = Command(connection, "SELECT selected_profile, language FROM preference");
+        using var preferences = Command(connection, "SELECT language FROM preference");
         using var preference = preferences.ExecuteReader();
-        return preference.Read()
-            ? new(
-                profiles,
-                preference.IsDBNull(0) ? null : new(Guid.Parse(preference.GetString(0))),
-                preference.IsDBNull(1) ? null : ReadLanguage(preference.GetString(1)))
-            : new(profiles, null, null);
+        return new(profiles, preference.Read() && !preference.IsDBNull(0) ? ReadLanguage(preference.GetString(0)) : null);
     }
 
     private static Language ReadLanguage(string stored) => stored switch
@@ -240,17 +235,14 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             Put(connection, profile);
         }
 
-        // Another window may have removed the profile meanwhile. The old selection then stays.
-        Execute(
-            connection,
-            """
-            INSERT INTO preference (id, selected_profile, language) VALUES (1, (SELECT id FROM profile WHERE id = $selected), $language)
-            ON CONFLICT (id) DO UPDATE SET
-              selected_profile = coalesce(excluded.selected_profile, selected_profile),
-              language = coalesce(excluded.language, language)
-            """,
-            ("$selected", Text(change.Selected)),
-            ("$language", Text(change.Language)));
+        if (change.Language is not null)
+        {
+            Execute(
+                connection,
+                "INSERT INTO preference (id, language) VALUES (1, $language) ON CONFLICT (id) DO UPDATE SET language = excluded.language",
+                ("$language", Text(change.Language)));
+        }
+
         transaction.Commit();
         _mayCreate = false;
         return null;

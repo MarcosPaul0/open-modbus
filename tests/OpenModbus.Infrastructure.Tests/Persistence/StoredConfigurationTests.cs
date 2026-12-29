@@ -7,17 +7,16 @@ namespace OpenModbus.Infrastructure.Tests.Persistence;
 
 public sealed class StoredConfigurationTests : StoreTestBase
 {
-    [Fact(DisplayName = "PROF-24 a profile and the selection are the same when another run of the application opens the database")]
+    [Fact(DisplayName = "PROF-24 the profiles are the same when another run of the application opens the database")]
     public async Task KeepsProfile()
     {
         var boiler = Profile("Caldeira Nº 2", "fe80::1", 1502, 0, 60000);
         var pump = Profile("Pump", "plc.local", 502, 255, 100);
-        Assert.Null(await Open().WriteAsync(new() { Put = [boiler, pump], Selected = pump.Id }, Token));
+        Assert.Null(await Open().WriteAsync(new() { Put = [boiler, pump] }, Token));
 
         var loaded = Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token));
 
         Assert.Equal([boiler, pump], loaded.Profiles.OrderBy(profile => profile.Name.Value));
-        Assert.Equal(pump.Id, loaded.Selected);
     }
 
     [Fact(DisplayName = "PROF-24 the configuration is a SQLite database with format version 1, a profile of type tcp and nothing else in the folder")]
@@ -61,19 +60,43 @@ public sealed class StoredConfigurationTests : StoreTestBase
         Assert.Equal([renamed], Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token)).Profiles);
     }
 
-    [Theory(DisplayName = "PROF-21 the language is stored without changing the profiles or the selection, and stays when they change")]
+    [Fact(DisplayName = "PROF-20 PROF-21 a database that still remembers a selected profile opens, changes and opens again")]
+    public async Task OpensFirstDatabases()
+    {
+        var pump = Profile("Pump");
+        await Open().WriteAsync(new() { Put = [pump], Language = Language.English }, Token);
+        Query($"""
+            DROP TABLE preference;
+            CREATE TABLE preference (
+              id INTEGER PRIMARY KEY CHECK (id = 1),
+              selected_profile TEXT REFERENCES profile(id) ON DELETE SET NULL,
+              language TEXT) STRICT;
+            INSERT INTO preference VALUES (1, (SELECT id FROM profile), 'pt-BR');
+            """);
+
+        var loaded = Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token));
+        Assert.Equal((Language.BrazilianPortuguese, pump), (loaded.Language, Assert.Single(loaded.Profiles)));
+
+        var mill = Profile("Mill");
+        Assert.Null(await Open().WriteAsync(new() { Removed = pump.Id, Put = [mill], Language = Language.English }, Token));
+
+        loaded = Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token));
+        Assert.Equal((Language.English, mill), (loaded.Language, Assert.Single(loaded.Profiles)));
+    }
+
+    [Theory(DisplayName = "PROF-21 the language is stored without changing the profiles, and stays when they change")]
     [InlineData(Language.BrazilianPortuguese, "pt-BR")]
     [InlineData(Language.English, "en-US")]
     public async Task KeepsLanguage(Language language, string stored)
     {
         var pump = Profile("Pump");
-        await Open().WriteAsync(new() { Put = [pump], Selected = pump.Id }, Token);
+        await Open().WriteAsync(new() { Put = [pump] }, Token);
         await Open().WriteAsync(new() { Language = language }, Token);
         await Open().WriteAsync(new() { Put = [pump with { Name = Profile("Mill").Name }] }, Token);
 
         var loaded = Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token));
 
-        Assert.Equal((language, pump.Id, "Mill"), (loaded.Language, loaded.Selected, Assert.Single(loaded.Profiles).Name.Value));
+        Assert.Equal((language, "Mill"), (loaded.Language, Assert.Single(loaded.Profiles).Name.Value));
         Assert.Equal(stored, Query("SELECT language FROM preference"));
     }
 }

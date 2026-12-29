@@ -65,6 +65,7 @@ public sealed class ConnectAndReturnScreenTests
 
         Assert.True(run.ShowsReadings);
         Assert.False(run.IsAsking);
+        Assert.True(run.Find<Control>("Back").IsFocused);
         Assert.Equal(3, run.Rows.Count);
         Assert.Equal("Connected", State(run));
         await run.ReadAsync();
@@ -173,8 +174,8 @@ public sealed class ConnectAndReturnScreenTests
         run.Click("Connect");
 
         Assert.Equal(["Waiting for the device…"], run.TextsOf("Running"));
-        Assert.All(["Connect", "Edit", "NewConnection", "Profile"], name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
-        Assert.Empty(run.EnabledActions());
+        Assert.All(["Connect", "NewConnection", "Import", "ExportAll"], name => Assert.False(run.Find<Control>(name).IsEffectivelyEnabled, name));
+        Assert.Empty(run.EnabledActions("Boiler"));
 
         run.Click("Cancel");
         await run.ViewModel.ConnectCommand.ExecutionTask!;

@@ -118,7 +118,8 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsTesting))]
     private void StopTest() => TestCommand.Cancel();
 
-    [RelayCommand(CanExecute = nameof(CanCancel))]
+    // It stays enabled under the question, which covers it, so that the focus can return to it.
+    [RelayCommand(CanExecute = nameof(CanCancel), AllowConcurrentExecutions = true)]
     private async Task CancelAsync()
     {
         if (await MayCloseAsync())

@@ -48,6 +48,11 @@
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
   </Style>
 
+  <Style Selector="Border.row">
+    <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
   <!-- The button keeps the style key of the native one, so a selector must name that type. -->
   <Style Selector="Button.accent, Button.outline">
     <Setter Property="Height" Value="36" />

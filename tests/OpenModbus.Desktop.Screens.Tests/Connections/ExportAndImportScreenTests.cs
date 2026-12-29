@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
@@ -147,14 +148,14 @@ public sealed class ExportAndImportScreenTests
     public async Task ExportAllNeedsConnections()
     {
         using var run = new ScreenRun();
-        Assert.Equal(["Import"], run.EnabledActions());
+        Assert.False(run.Find<Control>("ExportAll").IsEffectivelyEnabled);
 
         await run.CreateAsync("Boiler");
-        Assert.Contains("ExportAll", run.EnabledActions());
+        Assert.True(run.Find<Control>("ExportAll").IsEffectivelyEnabled);
 
         run.Pick("Remove", "Boiler");
         await run.AnswerAsync("AnswerConfirm");
-        Assert.Equal(["Import"], run.EnabledActions());
+        Assert.False(run.Find<Control>("ExportAll").IsEffectivelyEnabled);
     }
 
     [AvaloniaTheory(DisplayName = "PROF-33 an export that fails says why")]

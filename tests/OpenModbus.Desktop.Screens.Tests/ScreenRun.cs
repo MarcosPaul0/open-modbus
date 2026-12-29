@@ -107,7 +107,11 @@ internal sealed class ScreenRun : IDisposable
     public void Click(string name)
     {
         Dispatcher.UIThread.RunJobs();
-        var control = Find<Control>(name);
+        Click(Find<Control>(name));
+    }
+
+    private void Click(Control control)
+    {
         var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value;
         Window.MouseDown(center, MouseButton.Left);
         Window.MouseUp(center, MouseButton.Left);
@@ -141,13 +145,13 @@ internal sealed class ScreenRun : IDisposable
         Type("Unit", unit);
         Type("Timeout", timeout);
         await SaveAsync();
-        await ConnectStoredAsync();
+        await ConnectStoredAsync(name);
     }
 
     /// <summary>Clicks the button that connects and waits for the result.</summary>
-    public async Task ConnectStoredAsync()
+    public async Task ConnectStoredAsync(string name = "Boiler")
     {
-        Click("Connect");
+        Click(InRow<Control>(name, "Connect"));
         await (ViewModel.ConnectCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a connection."));
         Dispatcher.UIThread.RunJobs();
     }
@@ -198,12 +202,7 @@ internal sealed class ScreenRun : IDisposable
     }
 
     /// <summary>Opens the modal of a stored connection.</summary>
-    public void OpenEdit(string name)
-    {
-        ChooseConnection(name);
-        Click("Edit");
-        Dispatcher.UIThread.RunJobs();
-    }
+    public void OpenEdit(string name) => Pick("Edit", name);
 
     /// <summary>Stores one connection per name, each with its own Unit ID counted from 1.</summary>
     public async Task CreateAsync(params string[] names)
@@ -227,36 +226,50 @@ internal sealed class ScreenRun : IDisposable
         }
     }
 
-    /// <summary>Clicks an action, without waiting for its end.</summary>
-    /// <param name="connection">The connection that it is about, for the actions of one.</param>
+    /// <summary>Clicks an action of the list or, given a connection, of its menu, without waiting for its end.</summary>
     public void Pick(string action, string? connection = null)
     {
-        if (connection is not null)
+        if (connection is null)
         {
-            ChooseConnection(connection);
+            Click(action);
+        }
+        else
+        {
+            var item = OpenMenu(connection).Single(item => item.Name == action);
+            var popup = TopLevel.GetTopLevel(item)!;
+            var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+            popup.MouseDown(center, MouseButton.Left);
+            popup.MouseUp(center, MouseButton.Left);
         }
 
-        var item = OpenMenu().Single(item => item.Name == action);
-        var popup = TopLevel.GetTopLevel(item)!;
-        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
-        popup.MouseDown(center, MouseButton.Left);
-        popup.MouseUp(center, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>The actions that can be used now.</summary>
-    public IReadOnlyList<string?> EnabledActions()
+    /// <summary>The actions in the menu of a connection that can be used now.</summary>
+    public IReadOnlyList<string?> EnabledActions(string connection)
     {
-        IReadOnlyList<string?> names = [.. OpenMenu().Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
-        Find<Avalonia.Controls.Button>("More").Flyout!.Hide();
+        IReadOnlyList<string?> names = [.. OpenMenu(connection).Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
+        InRow<Avalonia.Controls.Button>(connection, "More").Flyout!.Hide();
         return names;
     }
 
-    private List<MenuItem> OpenMenu()
+    private List<MenuItem> OpenMenu(string connection)
     {
-        Click("More");
+        var more = InRow<Avalonia.Controls.Button>(connection, "More");
+        Click(more);
         Dispatcher.UIThread.RunJobs();
-        return [.. ((MenuFlyout)Find<Avalonia.Controls.Button>("More").Flyout!).Items.OfType<MenuItem>()];
+        return [.. ((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>()];
+    }
+
+    /// <summary>A control in the row of a connection, which the list scrolls to.</summary>
+    public T InRow<T>(string connection, string control)
+        where T : Control
+    {
+        Dispatcher.UIThread.RunJobs();
+        var found = Window.GetVisualDescendants().OfType<T>().Single(shown => shown.Name == control && (shown.DataContext as ConnectionRow)?.Name == connection);
+        found.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        return found;
     }
 
     public bool IsAsking => Window.GetVisualDescendants().OfType<QuestionDialog>().Any();
@@ -280,10 +293,8 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    public void ChooseConnection(string name) => Choose("Profile", Connections.ToList().IndexOf(name));
-
     /// <summary>The names on the list, from top to bottom.</summary>
-    public IReadOnlyList<string> Connections => [.. Find<ComboBox>("Profile").Items.Cast<ConnectionProfile>().Select(connection => connection.Name.Value)];
+    public IReadOnlyList<string?> Connections => TextsOf("RowName");
 
     public bool IsEditing => Window.GetVisualDescendants().OfType<ConnectionEditor>().Any();
 

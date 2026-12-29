@@ -44,15 +44,15 @@ public sealed class StorageFailureTests : StoreTestBase
     {
         var pump = Profile("Pump");
         var boiler = Profile("Boiler");
-        await Open().WriteAsync(new() { Put = [pump, boiler], Selected = pump.Id }, Token);
+        await Open().WriteAsync(new() { Put = [pump, boiler] }, Token);
 
         // Another window stored Boiler, and this one does not know.
-        var failure = await Open().WriteAsync(new() { Removed = pump.Id, Put = [Profile("Mill"), Profile("BOILER")], Selected = boiler.Id }, Token);
+        var failure = await Open().WriteAsync(new() { Removed = pump.Id, Put = [Profile("Mill"), Profile("BOILER")], Language = Language.English }, Token);
 
         Assert.Equal(StorageFailure.NameInUse, failure);
         var loaded = Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token));
         Assert.Equal(new[] { pump, boiler }.ToHashSet(), loaded.Profiles.ToHashSet());
-        Assert.Equal(pump.Id, loaded.Selected);
+        Assert.Null(loaded.Language);
     }
 
     [Fact(DisplayName = "PROF-23 a configuration locked by another program is not written, and the reason says so")]

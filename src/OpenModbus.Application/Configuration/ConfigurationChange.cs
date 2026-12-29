@@ -10,7 +10,5 @@ public sealed record ConfigurationChange
 
     public ProfileId? Removed { get; init; }
 
-    public ProfileId? Selected { get; init; }
-
     public Language? Language { get; init; }
 }

@@ -40,6 +40,25 @@ public sealed class TextsTests
         Assert.All(properties, property => Assert.False(string.IsNullOrWhiteSpace((string?)property.GetValue(texts)), property.Name));
     }
 
+    [Theory(DisplayName = "PROF-45 no text calls a connection a profile")]
+    [MemberData(nameof(Languages))]
+    public void SaysConnection(string language)
+    {
+        var texts = TextsOf(language);
+        var shown = typeof(Texts).GetMethods()
+            .Where(method => method.DeclaringType != typeof(object) && method.ReturnType == typeof(string))
+            .Where(method => method.GetParameters().All(parameter => parameter.ParameterType == typeof(string) || parameter.ParameterType.IsPrimitive))
+            .Select(method => (string)method.Invoke(texts, [.. method.GetParameters().Select(Sample)])!)
+            .ToList();
+
+        Assert.Contains(language == "pt" ? "Nova conexão" : "New connection", shown);
+        Assert.Contains(shown, text => text.Contains("\"sample\""));
+        Assert.DoesNotContain(shown, text => text.Contains("profile", StringComparison.OrdinalIgnoreCase) || text.Contains("perfi", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static object Sample(System.Reflection.ParameterInfo parameter) =>
+        parameter.ParameterType == typeof(string) ? "sample" : Convert.ChangeType(1, parameter.ParameterType, System.Globalization.CultureInfo.InvariantCulture);
+
     [Theory(DisplayName = "TCP-19 the exceptions of the Modbus specification have their own description in Portuguese, and any other is unknown")]
     [InlineData(0x01, "Exceção 01: Função inválida")]
     [InlineData(0x02, "Exceção 02: Endereço de dados inválido")]

@@ -13,9 +13,6 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     /// <summary>Every stored profile, by name.</summary>
     public IReadOnlyList<ConnectionProfile> Profiles { get; private set; } = [];
 
-    /// <summary>The last profile that was selected.</summary>
-    public ConnectionProfile? Selected { get; private set; }
-
     /// <summary>The language that the user chose, or null while the one of the system is in use.</summary>
     public Language? Language { get; private set; }
 
@@ -31,7 +28,6 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         {
             Profiles = Sort(loaded.Profiles);
             Language = loaded.Language;
-            Selected = Profiles.FirstOrDefault(profile => profile.Id == loaded.Selected);
         }
     }
 
@@ -51,17 +47,13 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     public Task<SaveOutcome> DuplicateAsync(ConnectionProfile profile, string marker) =>
         RunAloneAsync(() => PutAsync(new(ProfileId.New(), profile.Name.FirstFree(marker, TakenKeys()), profile.Settings)));
 
-    /// <summary>Removes a profile and selects the next one in the list, or the previous one after the last.</summary>
     public Task<StorageFailure?> RemoveAsync(ConnectionProfile profile) =>
         RunAloneAsync(async () =>
         {
-            var index = Profiles.TakeWhile(other => other.Id != profile.Id).Count();
-            var remaining = Profiles.Where(other => other.Id != profile.Id).ToList();
-            var next = remaining.Count == 0 ? null : remaining[Math.Min(index, remaining.Count - 1)];
-            var failure = await WriteAsync(new() { Removed = profile.Id, Selected = next?.Id }).ConfigureAwait(false);
+            var failure = await WriteAsync(new() { Removed = profile.Id }).ConfigureAwait(false);
             if (failure is null)
             {
-                (Profiles, Selected) = (remaining, next);
+                Profiles = [.. Profiles.Where(other => other.Id != profile.Id)];
             }
 
             return failure;
@@ -71,7 +63,7 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     public Task<StorageFailure?> ExportAsync(string path, ConnectionProfile? profile, CancellationToken cancellationToken) =>
         file.WriteAsync(path, profile is null ? Profiles : [profile], cancellationToken);
 
-    /// <summary>Adds every profile of a file, or none. What is stored already and the selection stay as they are.</summary>
+    /// <summary>Adds every profile of a file, or none. What is stored already stays as it is.</summary>
     public async Task<ImportOutcome> ImportAsync(string path, CancellationToken cancellationToken)
     {
         var outcome = await file.ReadAsync(path, cancellationToken).ConfigureAwait(false);
@@ -101,14 +93,6 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         }).ConfigureAwait(false);
     }
 
-    /// <summary>Remembers the profile that the next run opens with. The selection holds in this run even when it cannot be stored.</summary>
-    public Task<StorageFailure?> SelectAsync(ConnectionProfile profile) =>
-        RunAloneAsync(() =>
-        {
-            Selected = profile;
-            return WriteAsync(new() { Selected = profile.Id });
-        });
-
     /// <summary>Remembers the language for the next run. Where nothing can be stored, it holds in this run and that is no failure.</summary>
     public Task<StorageFailure?> SetLanguageAsync(Language language) =>
         RunAloneAsync(() =>
@@ -119,16 +103,14 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
 
     public void Dispose() => _oneWrite.Dispose();
 
-    /// <summary>Stores a profile and selects it, so that the profile on screen is the one that returns.</summary>
     private async Task<SaveOutcome> PutAsync(ConnectionProfile profile)
     {
-        if (await WriteAsync(new() { Put = [profile], Selected = profile.Id }).ConfigureAwait(false) is { } failure)
+        if (await WriteAsync(new() { Put = [profile] }).ConfigureAwait(false) is { } failure)
         {
             return failure == StorageFailure.NameInUse ? new SaveOutcome.NameInUse() : new SaveOutcome.Failed(failure);
         }
 
         Profiles = Sort([.. Profiles.Where(other => other.Id != profile.Id), profile]);
-        Selected = profile;
         return new SaveOutcome.Saved(profile);
     }
 
