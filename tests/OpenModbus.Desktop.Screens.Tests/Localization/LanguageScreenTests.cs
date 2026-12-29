@@ -72,6 +72,7 @@ public sealed class LanguageScreenTests
 
         run.Server.Behavior = _ => Task.FromResult<Simulator.SimulatedReply>(new Simulator.SimulatedReply.Normal());
         await run.ConnectStoredAsync();
+        run.ShowReading();
         run.Type("Address", "5000");
         await run.ReadAsync();
         Assert.Equal(["Exceção 02: Endereço de dados inválido"], run.TextsOf("Message"));

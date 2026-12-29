@@ -1,0 +1,97 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using OpenModbus.Application.Reading;
+using OpenModbus.Desktop.Localization;
+using OpenModbus.Domain.Variables;
+
+namespace OpenModbus.Desktop.Screens.Variables;
+
+/// <summary>
+/// One variable of the table and what it gave last. The row stays the same while the variable
+/// changes, so that a new value does not take the focus from it.
+/// </summary>
+internal sealed class VariableRow(Variable variable, VariablesViewModel table) : ObservableObject
+{
+    private VariableReading? _reading;
+    private bool? _asked;
+
+    public VariablesViewModel Table => table;
+
+    public Variable Variable { get; private set; } = variable;
+
+    public string Name => Variable.Name.Value;
+
+    public string? Description => Variable.Description.Value is { Length: > 0 } text ? text : null;
+
+    /// <summary>Whether it is read. A change by the user shows at once, and is undone if it cannot be stored.</summary>
+    public bool IsObserved
+    {
+        get => _asked ?? Variable.IsObserved;
+        set
+        {
+            if (value != IsObserved)
+            {
+                _asked = value;
+                OnPropertyChanged();
+                table.Observe(this, value);
+            }
+        }
+    }
+
+    /// <summary>Names the checkbox for a screen reader, which does not see the row around it.</summary>
+    public string ObservedLabel => $"{Texts.Observed}: {Name}";
+
+    public string Area => Texts.AreaName(Variable.Range.Area);
+
+    /// <summary>In the base that the user chose for this variable.</summary>
+    public string Address => $"{Variable.Range.Start.ToEntered(Variable.Base)}";
+
+    public string SentAddress => Texts.WillSendAddress(Variable.Range.Start.Value);
+
+    public string? Interpretation => Texts.Interpretation(Variable.Interpretation);
+
+    public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
+
+    public string? Unit => Value is not null && Display?.Unit is { Length: > 0 } unit ? unit : null;
+
+    public string? ValueWithUnit => Unit is null ? Value : $"{Value} {Unit}";
+
+    /// <summary>Whether the value needs smaller letters to show every digit of the largest numbers.</summary>
+    public bool IsLong => Value?.Length > 14;
+
+    /// <summary>What the user should know about the value. A good one needs no words.</summary>
+    public string? State => (Variable.IsObserved, _reading) switch
+    {
+        (false, _) => Texts.NotObserved,
+        (_, null) => Texts.WaitingForValue,
+        (_, VariableReading.Refused(var code)) => Texts.DeviceException(code),
+        (_, VariableReading.Value { IsStale: true }) => Texts.OutOfDate,
+        _ => null,
+    };
+
+    public bool IsRefused => _reading is VariableReading.Refused;
+
+    private NumberDisplay? Display => (Variable.Interpretation as Domain.Variables.Interpretation.Number)?.Display;
+
+    private Texts Texts => table.Texts;
+
+    public void Show(Variable variable, VariableReading? reading)
+    {
+        if (variable == Variable && reading == _reading)
+        {
+            return;
+        }
+
+        (Variable, _reading) = (variable, reading);
+        Refresh();
+    }
+
+    /// <summary>Shows what is stored, whether or not it is what the user asked for.</summary>
+    public void Settle()
+    {
+        _asked = null;
+        Refresh();
+    }
+
+    /// <summary>Shows everything again, as after a change of language.</summary>
+    public void Refresh() => OnPropertyChanged(string.Empty);
+}

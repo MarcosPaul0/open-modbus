@@ -129,7 +129,7 @@ public sealed class StorageFailureScreenTests
         using var connection = new SqliteConnection($"Data Source={DatabaseIn(folder)};Pooling=False");
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA user_version = 2";
+        command.CommandText = "PRAGMA user_version = 3";
         command.ExecuteNonQuery();
     }
 }

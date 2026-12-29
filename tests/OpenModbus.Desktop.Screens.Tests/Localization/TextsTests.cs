@@ -34,7 +34,7 @@ public sealed class TextsTests
     public void NoTextIsEmpty(string language)
     {
         var texts = TextsOf(language);
-        var properties = typeof(Texts).GetProperties();
+        var properties = typeof(Texts).GetProperties().Where(property => property.PropertyType == typeof(string)).ToList();
 
         Assert.NotEmpty(properties);
         Assert.All(properties, property => Assert.False(string.IsNullOrWhiteSpace((string?)property.GetValue(texts)), property.Name));

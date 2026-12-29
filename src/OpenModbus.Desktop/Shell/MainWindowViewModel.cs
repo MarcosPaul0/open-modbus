@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Screens.Connections;
-using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Screens.Settings;
 
 namespace OpenModbus.Desktop.Shell;
@@ -9,21 +8,26 @@ namespace OpenModbus.Desktop.Shell;
 /// <summary>Decides which screen the window shows. The screens do not know each other.</summary>
 internal sealed partial class MainWindowViewModel : ObservableObject
 {
-    public MainWindowViewModel(ConnectionsViewModel connections, ReadingViewModel reading, SettingsViewModel settings, Questions questions)
+    public MainWindowViewModel(ConnectionsViewModel connections, OpenConnectionViewModel open, SettingsViewModel settings, Questions questions)
     {
-        (Connections, Reading, Settings, Questions) = (connections, reading, settings, questions);
+        (Connections, OpenConnection, Settings, Questions) = (connections, open, settings, questions);
         Screen = connections;
         connections.Connected += (_, connection) =>
         {
-            reading.Open(connection);
-            Screen = reading;
+            open.Open(connection);
+            Screen = open;
         };
         connections.SettingsRequested += (_, _) =>
         {
             settings.Open();
             Screen = settings;
         };
-        reading.Left += (_, _) => Screen = connections;
+        open.Left += (_, _) =>
+        {
+            // Its variables may have changed, and every action of the list works on what a row holds.
+            connections.Refresh();
+            Screen = connections;
+        };
         settings.Left += (_, _) => Screen = connections;
     }
 
@@ -31,7 +35,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public ConnectionsViewModel Connections { get; }
 
-    public ReadingViewModel Reading { get; }
+    public OpenConnectionViewModel OpenConnection { get; }
 
     public SettingsViewModel Settings { get; }
 
@@ -41,7 +45,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     public partial object Screen { get; private set; }
 
     /// <summary>Whether the window may close at once, with nothing to ask and nothing to wait for.</summary>
-    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && Settings.IsIdle;
+    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && OpenConnection.Variables.IsIdle && Settings.IsIdle;
 
     /// <summary>Waits for what is being written and asks about what was not saved.</summary>
     /// <returns>Whether the window may close now.</returns>
@@ -54,8 +58,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
         await Settings.WhenIdleAsync();
         await Connections.WhenIdleAsync();
+        await OpenConnection.Variables.WhenIdleAsync();
 
         // A question may have opened during the wait, and it needs its answer first.
-        return Questions.Current is null && (Connections.Editor is not { } editor || await editor.MayCloseAsync());
+        return Questions.Current is null
+            && (Connections.Editor is not { } connection || await connection.MayCloseAsync())
+            && (OpenConnection.Variables.Editor is not { } variable || await variable.MayCloseAsync());
     }
 }

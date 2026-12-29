@@ -9,21 +9,26 @@ public sealed class ConnectAndReturnScreenTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    [AvaloniaFact(DisplayName = "PROF-41 Connect replaces the list with the readings of that connection, with its name, address and state, and sends no request")]
-    public async Task ShowsReadings()
+    [AvaloniaFact(DisplayName = "PROF-41 VAR-01 Connect replaces the list with the variables of that connection, with its name, address and state, and sends no request")]
+    public async Task ShowsVariables()
     {
         using var run = new ScreenRun();
+        Assert.False(run.ShowsVariables);
+        run.OpenNew("Boiler");
+        run.Type("Unit", "7");
+        await run.SaveAsync();
+
+        await run.ConnectStoredAsync();
+
+        Assert.True(run.ShowsVariables);
         Assert.False(run.ShowsReadings);
-
-        await run.ConnectAsync(unit: "7");
-
-        Assert.True(run.ShowsReadings);
         Assert.Equal(["Boiler"], run.TextsOf("ConnectionName"));
         Assert.Equal([$"{SimulatedServer.Host}:{run.Server.Port} · Unit ID 7"], run.TextsOf("Server"));
         Assert.Equal("Connected", State(run));
         Assert.Equal(1, run.Server.AcceptedConnections);
         Assert.Empty(run.Server.Requests);
 
+        run.ShowReading();
         await run.ReadAsync();
         Assert.Equal((1, 7), (Assert.Single(run.Server.Requests).Connection, run.Server.Requests[0].Unit));
     }
@@ -39,14 +44,14 @@ public sealed class ConnectAndReturnScreenTests
 
         await run.ConnectStoredAsync();
 
-        Assert.False(run.ShowsReadings);
+        Assert.False(run.ShowsVariables);
         Assert.Equal(["\"Boiler\" was not connected. The server refused the connection."], run.TextsOf("Message"));
 
         run.OpenEdit("Boiler");
         run.Type("Port", $"{run.Server.Port}");
         await run.SaveAsync();
         await run.ConnectStoredAsync();
-        Assert.True(run.ShowsReadings);
+        Assert.True(run.ShowsVariables);
     }
 
     [AvaloniaFact(DisplayName = "PROF-43 Connections warns with the name while connected, and Cancel changes nothing")]
@@ -152,6 +157,7 @@ public sealed class ConnectAndReturnScreenTests
         Assert.Equal(4, run.Rows.Count);
         await run.LeaveAsync();
         await run.ConnectStoredAsync();
+        run.ShowReading();
         AssertInitial(run);
 
         run.Type("Address", "5000");
@@ -161,6 +167,7 @@ public sealed class ConnectAndReturnScreenTests
         await run.ReadAsync();
         await run.LeaveAsync();
         await run.ConnectStoredAsync();
+        run.ShowReading();
         AssertInitial(run);
     }
 
@@ -179,7 +186,7 @@ public sealed class ConnectAndReturnScreenTests
 
         run.Click("Cancel");
         await run.ViewModel.ConnectCommand.ExecutionTask!;
-        Assert.False(run.ShowsReadings);
+        Assert.False(run.ShowsVariables);
         Assert.Equal(["Cancelled"], run.TextsOf("Message"));
         Assert.True(run.Find<Control>("Connect").IsEffectivelyEnabled);
     }

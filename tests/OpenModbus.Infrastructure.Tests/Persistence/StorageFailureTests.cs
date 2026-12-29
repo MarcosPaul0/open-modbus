@@ -109,6 +109,7 @@ public sealed class StorageFailureTests : StoreTestBase
     [InlineData("UPDATE profile SET id = 'x'")]
     [InlineData("INSERT INTO preference (id, language) VALUES (1, 'fr-FR') ON CONFLICT (id) DO UPDATE SET language = excluded.language")]
     [InlineData("DROP TABLE profile")]
+    [InlineData("DROP TABLE variable")]
     [InlineData("DROP TABLE profile; CREATE TABLE profile (id TEXT, name TEXT, type TEXT, host TEXT, port INTEGER, unit_id INTEGER, timeout_ms INTEGER); INSERT INTO profile (port) VALUES (1)")]
     [InlineData("PRAGMA user_version = 0")]
     [InlineData("PRAGMA user_version = -1")]
@@ -154,7 +155,7 @@ public sealed class StorageFailureTests : StoreTestBase
     public async Task LeavesNewerVersion()
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
-        Query("DROP TABLE profile; PRAGMA user_version = 2");
+        Query("DROP TABLE profile; PRAGMA user_version = 3");
         var content = await File.ReadAllBytesAsync(DatabasePath, Token);
 
         var outcome = await Create().LoadAsync(Token);
@@ -169,7 +170,7 @@ public sealed class StorageFailureTests : StoreTestBase
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
         var store = Open();
-        Query("PRAGMA user_version = 2");
+        Query("PRAGMA user_version = 3");
         var content = await File.ReadAllBytesAsync(DatabasePath, Token);
 
         Assert.Equal(StorageFailure.NewerVersion, await store.WriteAsync(new() { Put = [Profile("Mill")] }, Token));

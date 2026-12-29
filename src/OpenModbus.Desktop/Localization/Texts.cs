@@ -1,6 +1,8 @@
+using System.Globalization;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Localization;
 
@@ -53,6 +55,9 @@ internal abstract class Texts
     public abstract string Remove { get; }
     public abstract string CopyMarker { get; }
     public abstract string RemoveWarning { get; }
+
+    /// <summary>The same warning for a connection, with how many variables go with it.</summary>
+    public string RemoveConnectionWarning(int variables) => variables == 0 ? RemoveWarning : $"{VariablesRemoved(variables)} {RemoveWarning}";
     public abstract string RemoveTitle(string connection);
     public abstract string ConfigurationNewer { get; }
     public abstract string AccessDenied { get; }
@@ -78,6 +83,90 @@ internal abstract class Texts
     public abstract string InvalidProfile(int position, string? name);
     public abstract string NameInUse { get; }
     public abstract string NameLength(int max);
+
+    public abstract string Variables { get; }
+    public abstract string NewVariable { get; }
+    public abstract string EditVariable { get; }
+    public abstract string OptionalDescription { get; }
+    public abstract string ObserveAfterSaving { get; }
+    public abstract string VariableSaved { get; }
+    public abstract string NoVariableTitle { get; }
+    public abstract string NoVariableText { get; }
+    public abstract string PickFromReading { get; }
+    public abstract string WaitingForValue { get; }
+    public abstract string OutOfDate { get; }
+    public abstract string Reconnect { get; }
+    public abstract string NotReconnected(string reason);
+    public abstract string Dropped(string reason);
+    public abstract string DroppedBy(string variable, string reason);
+    public abstract string NotObserved { get; }
+    public abstract string Observed { get; }
+    public abstract string Observe { get; }
+    public abstract string VariableNameInUse { get; }
+    public abstract string TextLength(int max);
+    public abstract string TestReading { get; }
+    public abstract string TestResult { get; }
+    public abstract string CannotTest { get; }
+    public abstract string InterpretationLabel { get; }
+    public abstract string Scale { get; }
+    public abstract string ScaleAccepted { get; }
+    public abstract string Offset { get; }
+    public abstract string OffsetAccepted { get; }
+    public abstract string Unit { get; }
+    public abstract string Decimals { get; }
+    public abstract string AsciiText { get; }
+    public abstract string SingleBit { get; }
+    public abstract string OrderLabel { get; }
+    public abstract string Registers { get; }
+    public abstract string RegistersHint { get; }
+    public abstract string SwapsBytes { get; }
+    public abstract string BitHint { get; }
+    public abstract string StateHint { get; }
+    public abstract string TextOfRegisters(int registers);
+    public abstract string OrderDetail(RegisterOrder order);
+    protected abstract string VariablesRemoved(int count);
+    protected abstract string UnsignedInteger(int bits);
+    protected abstract string SignedInteger(int bits);
+    protected abstract string FloatingPoint(int bits);
+
+    /// <summary>The decimal separator of the language. It does not depend on what the system knows about it.</summary>
+    public abstract NumberFormatInfo Numbers { get; }
+
+    /// <summary>In few characters, with the names that manuals of devices use. Null where there is nothing to interpret.</summary>
+    public string? Interpretation(Interpretation interpretation) => interpretation switch
+    {
+        Domain.Variables.Interpretation.State => null,
+        Domain.Variables.Interpretation.Bit(var position) => $"bit {position.Value}",
+        Domain.Variables.Interpretation.Text(var length, _) => TextOfRegisters(length.Value),
+        Domain.Variables.Interpretation.Number number when number.Quantity == 1 => CodeOf(number.Type),
+        Domain.Variables.Interpretation.Number number => $"{CodeOf(number.Type)} · {OrderName(number.Order)}",
+        _ => throw new ArgumentOutOfRangeException(nameof(interpretation)),
+    };
+
+    /// <summary>In words, for who chooses it.</summary>
+    public string NumberName(NumberType type)
+    {
+        var bits = type.Registers() * 16;
+        return type switch
+        {
+            NumberType.UInt16 or NumberType.UInt32 or NumberType.UInt64 => UnsignedInteger(bits),
+            NumberType.Int16 or NumberType.Int32 or NumberType.Int64 => SignedInteger(bits),
+            _ => FloatingPoint(bits),
+        };
+    }
+
+    public static string OrderName(RegisterOrder order) => order.ToString().ToUpperInvariant();
+
+    private static string CodeOf(NumberType type) => type.ToString().ToLowerInvariant();
+
+    public string AreaName(ModbusArea area) => area switch
+    {
+        ModbusArea.Coils => Coils,
+        ModbusArea.DiscreteInputs => DiscreteInputs,
+        ModbusArea.HoldingRegisters => HoldingRegisters,
+        ModbusArea.InputRegisters => InputRegisters,
+        _ => throw new ArgumentOutOfRangeException(nameof(area)),
+    };
 
     public abstract string Reading { get; }
     public abstract string Area { get; }

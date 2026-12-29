@@ -11,4 +11,15 @@ public enum InputError
     TimeoutOutOfRange,
     AddressOutOfRange,
     QuantityOutOfRange,
+    DescriptionTooLong,
+    NameInUse,
+    BitOutOfRange,
+    TextLengthOutOfRange,
+    ScaleInvalid,
+    OffsetInvalid,
+    DecimalsOutOfRange,
+    UnitTooLong,
+
+    /// <summary>A bit area has nothing to interpret, and a register always has.</summary>
+    InterpretationMismatch,
 }

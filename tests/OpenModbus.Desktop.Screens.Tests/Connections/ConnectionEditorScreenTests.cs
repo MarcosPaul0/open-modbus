@@ -249,7 +249,7 @@ public sealed class ConnectionEditorScreenTests
         Assert.Same(editor, run.Editor);
         Assert.True(run.IsEditing);
         Assert.False(run.IsAsking);
-        Assert.False(run.ShowsReadings);
+        Assert.False(run.ShowsVariables);
         Assert.Equal(["Boiler"], run.Connections);
         Assert.Equal("99", run.Form[3]);
     }

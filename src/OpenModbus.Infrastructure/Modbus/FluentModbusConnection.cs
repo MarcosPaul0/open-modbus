@@ -28,9 +28,9 @@ internal sealed class FluentModbusConnection : IModbusConnection
             {
                 return _tcp.Available > 0;
             }
-            catch (SocketException)
+            catch (Exception error) when (error is SocketException or ObjectDisposedException)
             {
-                // The connection broke while idle, so it must not be used either.
+                // The connection broke while idle, or is being closed now, so it must not be used either.
                 return true;
             }
         }

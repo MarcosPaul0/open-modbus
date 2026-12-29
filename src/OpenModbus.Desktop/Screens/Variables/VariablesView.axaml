@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Variables"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Variables.Components"
+             x:Class="OpenModbus.Desktop.Screens.Variables.VariablesView"
+             x:ClassModifier="internal"
+             x:DataType="screen:VariablesViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="36">
+      <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+      <TextBlock Name="VariablesMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+      <ui:Button Grid.Column="1" Name="NewVariable" VerticalAlignment="Top" Content="{Binding Texts.NewVariable}" Command="{Binding NewCommand}" />
+    </Grid>
+    <parts:VariableTable Grid.Row="1" IsVisible="{Binding HasVariables}" />
+    <StackPanel Grid.Row="1" Name="NoVariable" IsVisible="{Binding IsEmpty}" MaxWidth="440" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Classes="title" Text="{Binding Texts.NoVariableTitle}" TextTrimming="None" TextWrapping="Wrap" />
+      <TextBlock Classes="lead" Text="{Binding Texts.NoVariableText}" />
+      <ui:Button Name="PickFromReading" Variant="Outline" Margin="0,8,0,0" Content="{Binding Texts.PickFromReading}" Command="{Binding GoToReadingCommand}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

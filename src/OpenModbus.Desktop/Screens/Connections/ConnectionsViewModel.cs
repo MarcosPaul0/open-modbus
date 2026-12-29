@@ -158,7 +158,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         var answer = await _questions.AskAsync(new(
             _localizer,
             texts => texts.RemoveTitle(connection.Name.Value),
-            texts => texts.RemoveWarning,
+            texts => texts.RemoveConnectionWarning(connection.Variables.Count),
             texts => texts.Remove,
             texts => texts.Cancel,
             ButtonVariant.Destructive));
@@ -303,7 +303,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     }
 
     /// <summary>Shows what is stored now. An unchanged list keeps its rows, and so the focus of the user.</summary>
-    private void Refresh()
+    public void Refresh()
     {
         if (!ReferenceEquals(_listed, _workspace.Profiles))
         {

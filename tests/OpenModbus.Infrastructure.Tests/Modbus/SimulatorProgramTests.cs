@@ -30,6 +30,9 @@ public sealed class SimulatorProgramTests
             Assert.Matches("Holding registers +0 to 199 +the address itself, except 0 = 4660 and 1 = 65531", printed);
             Assert.Matches("Input registers +0 to 199 +1000 \\+ the address", printed);
 
+            Assert.Matches("300, 302, 304, 306 +the float 123.456 in the orders ABCD, CDAB, BADC and DCBA", printed);
+            Assert.Matches("330 +a counter that changes every second", printed);
+
             var listeners = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Where(endpoint => endpoint.Port == port);
             Assert.Equal([IPAddress.Loopback], listeners.Select(endpoint => endpoint.Address));
         }

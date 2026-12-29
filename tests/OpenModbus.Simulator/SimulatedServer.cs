@@ -21,6 +21,8 @@ public sealed class SimulatedServer : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<SimulatedRequest> _requests = new();
 
+    private readonly ConcurrentDictionary<(byte Function, int Address), ushort> _replaced = new();
+
     private readonly SemaphoreSlim _arrived = new(0);
     private readonly SemaphoreSlim _left = new(0);
     private TcpClient? _lastClient;
@@ -51,6 +53,17 @@ public sealed class SimulatedServer : IDisposable
 
     /// <summary>How many times a client sent something while its previous request had no answer.</summary>
     public int OverlappingRequests => Volatile.Read(ref _overlappingRequests);
+
+    /// <summary>Serves other values from an address on, in place of the ones of <see cref="SimulatedMemory"/>.</summary>
+    public void Set(byte function, int address, params ReadOnlySpan<ushort> values)
+    {
+        for (var i = 0; i < values.Length; i++)
+        {
+            _replaced[(function, address + i)] = values[i];
+        }
+    }
+
+    private ushort? Read(byte function, int address) => _replaced.TryGetValue((function, address), out var value) ? value : SimulatedMemory.Read(function, address);
 
     /// <summary>Waits until that many requests arrived since the start.</summary>
     public async Task WaitForRequestsAsync(int count, CancellationToken cancellationToken)
@@ -186,7 +199,7 @@ public sealed class SimulatedServer : IDisposable
     }
 
     /// <summary>The function code and its data, or an exception.</summary>
-    private static byte[] Answer(SimulatedRequest request)
+    private byte[] Answer(SimulatedRequest request)
     {
         var isBits = request.Function is 1 or 2;
         if (request.Function is < 1 or > 4)
@@ -202,7 +215,7 @@ public sealed class SimulatedServer : IDisposable
         var data = new byte[isBits ? (request.Quantity + 7) / 8 : request.Quantity * 2];
         for (var i = 0; i < request.Quantity; i++)
         {
-            if (SimulatedMemory.Read(request.Function, request.Address + i) is not { } value)
+            if (Read(request.Function, request.Address + i) is not { } value)
             {
                 return ExceptionAnswer(request, IllegalAddress);
             }

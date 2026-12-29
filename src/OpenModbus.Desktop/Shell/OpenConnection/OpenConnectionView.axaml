@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:shell="using:OpenModbus.Desktop.Shell"
+             xmlns:reading="using:OpenModbus.Desktop.Screens.Reading"
+             xmlns:variables="using:OpenModbus.Desktop.Screens.Variables"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Variables.Components"
+             x:Class="OpenModbus.Desktop.Shell.OpenConnectionView"
+             x:ClassModifier="internal"
+             x:DataType="shell:OpenConnectionViewModel">
+  <UserControl.Styles>
+    <!-- The screen stays enabled under the modal, so that the focus can return to it, but no Tab reaches it. -->
+    <Style Selector="Grid.covered">
+      <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <Grid RowDefinitions="Auto,Auto,*" Margin="16" Classes.covered="{Binding Variables.Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
+        <ui:Button Name="Back" Variant="Outline" Content="{Binding Texts.BackToConnections}" Command="{Binding BackCommand}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1">
+          <TextBlock Name="ConnectionName" Classes="title" Text="{Binding Name}" />
+          <TextBlock Name="Server" Classes="caption" Text="{Binding Server}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Border Grid.Column="2" Classes="segments" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Name="ShowVariables" Classes="segment" GroupName="Screens" Content="{Binding Texts.Variables}" IsChecked="{Binding ShowsVariables}" />
+            <RadioButton Name="ShowReading" Classes="segment" GroupName="Screens" Content="{Binding Texts.Reading}" IsChecked="{Binding ShowsReading}" />
+          </StackPanel>
+        </Border>
+        <ui:Badge Grid.Column="3"
+                  Name="ConnectionState"
+                  Text="{Binding ConnectionState}"
+                  IsHighlighted="{Binding IsConnected}"
+                  VerticalAlignment="Center" />
+      </Grid>
+      <!-- What happened to the connection concerns both screens. -->
+      <Border Grid.Row="1" Name="DropNotice" Classes="notice" Margin="0,12,0,0" IsVisible="{Binding IsDropped}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Name="DropReason" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <ui:Button Grid.Column="1" Name="CancelReconnect" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelReconnectCommand}" IsVisible="{Binding IsReconnecting}" />
+          <ui:Button Grid.Column="2" Name="Reconnect" Variant="Outline" Content="{Binding Texts.Reconnect}" Command="{Binding ReconnectCommand}" />
+        </Grid>
+      </Border>
+      <ContentControl Grid.Row="2" Margin="0,12,0,0" Name="ConnectionScreen" Content="{Binding Screen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.DataTemplates>
+          <DataTemplate x:DataType="variables:VariablesViewModel">
+            <variables:VariablesView />
+          </DataTemplate>
+          <DataTemplate x:DataType="reading:ReadingViewModel">
+            <reading:ReadingView />
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
+    </Grid>
+    <!-- Over both screens, because each of them can open it. -->
+    <ContentControl Name="VariableModal" Content="{Binding Variables.Editor}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="variables:VariableEditorViewModel">
+          <parts:VariableEditor />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </Panel>
+</UserControl>

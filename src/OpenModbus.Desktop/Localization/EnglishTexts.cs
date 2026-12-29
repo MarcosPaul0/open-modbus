@@ -1,3 +1,6 @@
+using System.Globalization;
+using OpenModbus.Domain.Variables;
+
 namespace OpenModbus.Desktop.Localization;
 
 internal sealed class EnglishTexts : Texts
@@ -41,6 +44,7 @@ internal sealed class EnglishTexts : Texts
     public override string Remove => "Remove";
     public override string CopyMarker => " (copy)";
     public override string RemoveWarning => "This cannot be undone.";
+    protected override string VariablesRemoved(int count) => count == 1 ? "1 variable will be removed too." : $"{count} variables will be removed too.";
     public override string RemoveTitle(string connection) => $"Remove \"{connection}\"?";
     public override string ConfigurationNewer => "A newer version of the application saved this file";
     public override string AccessDenied => "The operating system refused access to the file";
@@ -66,6 +70,58 @@ internal sealed class EnglishTexts : Texts
     public override string InvalidProfile(int position, string? name) => name is null ? $"Connection {position} of the file is invalid" : $"Connection {position} of the file, \"{name}\", is invalid";
     public override string NameInUse => "Another connection has this name";
     public override string NameLength(int max) => $"From 1 to {max} characters";
+
+    public override string Variables => "Variables";
+    public override string NewVariable => "New variable";
+    public override string EditVariable => "Edit variable";
+    public override string OptionalDescription => "Description (optional)";
+    public override string ObserveAfterSaving => "Observe this variable";
+    public override string VariableSaved => "Variable saved";
+    public override string NoVariableTitle => "Nothing is being observed yet";
+    public override string NoVariableText => "A variable gives a name to an address of the device and shows its value here, updated every second.";
+    public override string PickFromReading => "Look for addresses in a one-off reading";
+    public override string WaitingForValue => "Waiting for the first value…";
+    public override string OutOfDate => "Out of date";
+    public override string Reconnect => "Reconnect";
+    public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";
+    public override string Dropped(string reason) => $"The connection was closed. {reason}.";
+    public override string DroppedBy(string variable, string reason) => $"The connection dropped while \"{variable}\" was being read. {reason}.";
+    public override string NotObserved => "Not observed";
+    public override string Observed => "Observed";
+    public override string Observe => "Observe";
+    public override string VariableNameInUse => "Another variable of this connection has this name";
+    public override string TextLength(int max) => $"Up to {max} characters";
+    public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "." };
+    public override string TestReading => "Test reading";
+    public override string TestResult => "Value read";
+    public override string CannotTest => "No connection to test with";
+    public override string InterpretationLabel => "Interpretation";
+    public override string Scale => "Scale";
+    public override string ScaleAccepted => "From -1,000,000,000 to 1,000,000,000, with up to 10 decimals, and not 0";
+    public override string Offset => "Offset";
+    public override string OffsetAccepted => "From -1,000,000,000 to 1,000,000,000, with up to 10 decimals";
+    public override string Unit => "Unit (optional)";
+    public override string Decimals => "Decimals (optional)";
+    public override string AsciiText => "ASCII text";
+    public override string SingleBit => "Single bit";
+    public override string OrderLabel => "Order of bytes and words";
+    public override string Registers => "Registers";
+    public override string RegistersHint => "2 characters in each";
+    public override string SwapsBytes => "Swap the two bytes of each register";
+    public override string BitHint => "0 is the least significant";
+    public override string StateHint => "It is read as 0 or 1, with no interpretation.";
+    public override string TextOfRegisters(int registers) => $"text, {registers} reg.";
+    protected override string UnsignedInteger(int bits) => $"Unsigned integer, {bits} bits";
+    protected override string SignedInteger(int bits) => $"Signed integer, {bits} bits";
+    protected override string FloatingPoint(int bits) => $"Floating point, {bits} bits";
+    public override string OrderDetail(RegisterOrder order) => order switch
+    {
+        RegisterOrder.Abcd => "As received",
+        RegisterOrder.Cdab => "Words reversed",
+        RegisterOrder.Badc => "Bytes swapped",
+        RegisterOrder.Dcba => "Words and bytes",
+        _ => throw new ArgumentOutOfRangeException(nameof(order)),
+    };
 
     public override string Reading => "One-off reading";
     public override string Area => "Data type";

@@ -27,6 +27,49 @@ public sealed class DuplicateAndRemoveScreenTests
         Assert.Equal([second, .. settings], again.FormOf(second));
     }
 
+    [AvaloniaFact(DisplayName = "VAR-69 a copy has equal variables, and a change to one connection does not change the other")]
+    public async Task DuplicatesVariables()
+    {
+        using var folder = new TemporaryFolder();
+        using var run = new ScreenRun(folder: folder);
+        await run.ConnectAsync();
+        await run.StoreVariablesAsync(["Level", "Pressure"]);
+        await run.LeaveAsync();
+        var original = run.Stored.Single();
+
+        run.Pick("Duplicate", "Boiler");
+        await run.SettleAsync();
+
+        Assert.Equal(["Level", "Pressure"], run.Stored[1].Variables.Select(variable => variable.Name.Value));
+        await run.ConnectStoredAsync("Boiler (copy)");
+        run.PickVariable("Remove", "Level");
+        await run.AnswerAsync("AnswerConfirm");
+        await run.Variables.WhenIdleAsync();
+
+        using var again = new ScreenRun(folder: folder);
+        Assert.Equal(original, again.Stored[0]);
+        Assert.Equal(["Pressure"], again.Stored[1].Variables.Select(variable => variable.Name.Value));
+    }
+
+    [AvaloniaTheory(DisplayName = "VAR-68 Remove tells how many variables go with the connection, and removes it")]
+    [InlineData("en-US", 1, "1 variable will be removed too. This cannot be undone.")]
+    [InlineData("en-US", 3, "3 variables will be removed too. This cannot be undone.")]
+    [InlineData("pt-BR", 1, "1 variável também será removida. Isto não pode ser desfeito.")]
+    [InlineData("pt-BR", 3, "3 variáveis também serão removidas. Isto não pode ser desfeito.")]
+    public async Task RemovesVariables(string language, int count, string warning)
+    {
+        using var run = new ScreenRun(language);
+        await run.StoreAsync(["Boiler"]);
+        await run.StoreVariablesAsync(Enumerable.Range(1, count).Select(number => $"Variable {number}"));
+        run.ViewModel.Refresh();
+
+        run.Pick("Remove", "Boiler");
+        Assert.Equal(warning, run.Question[1]);
+        await run.AnswerAsync("AnswerConfirm");
+
+        Assert.Empty(run.Connections);
+    }
+
     [AvaloniaFact(DisplayName = "PROF-16 Remove asks with the name of the connection, and Cancel changes nothing")]
     public async Task RemoveAsks()
     {

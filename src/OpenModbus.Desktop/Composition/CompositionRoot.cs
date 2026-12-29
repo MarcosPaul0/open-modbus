@@ -8,8 +8,10 @@ using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Screens.Settings;
+using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure;
 using OpenModbus.Infrastructure.Persistence;
 
@@ -38,7 +40,17 @@ internal static class CompositionRoot
                 services.GetRequiredService<DeviceSession>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
+            .AddSingleton<Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel>>(services => (owner, variable, start) => new(
+                owner,
+                variable,
+                start,
+                services.GetRequiredService<Workspace>(),
+                services.GetRequiredService<DeviceSession>(),
+                services.GetRequiredService<Questions>(),
+                services.GetRequiredService<Localizer>()))
             .AddSingleton<ConnectionsViewModel>()
+            .AddSingleton<VariablesViewModel>()
+            .AddSingleton<OpenConnectionViewModel>()
             .AddSingleton<ReadingViewModel>()
             .AddSingleton<SettingsViewModel>()
             .AddSingleton<MainWindowViewModel>();

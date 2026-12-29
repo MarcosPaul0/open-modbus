@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure.Persistence;
 
 namespace OpenModbus.Infrastructure.Tests.Persistence;
@@ -35,6 +36,16 @@ public abstract class StoreTestBase : IDisposable
         ProfileId.New(),
         ProfileName.Create(name).Value!,
         new(new(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!), UnitId.Create(unit).Value!, ResponseTimeout.Create(timeout).Value!));
+
+    protected static Variable Variable(string name, int address = 0, string description = "", ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, bool isObserved = true, Interpretation? interpretation = null) => Domain.Variables.Variable.Create(
+        VariableId.New(),
+        VariableName.Create(name).Value!,
+        VariableDescription.Create(description).Value!,
+        area,
+        ModbusAddress.Create(address, AddressBase.Zero).Value!,
+        addressBase,
+        interpretation ?? new Interpretation.Number(NumberType.UInt16),
+        isObserved).Value!;
 
     /// <summary>Runs SQL on the database directly, without the code under test.</summary>
     protected object? Query(string sql)

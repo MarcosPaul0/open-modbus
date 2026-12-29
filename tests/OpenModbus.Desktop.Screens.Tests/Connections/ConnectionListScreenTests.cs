@@ -37,7 +37,7 @@ public sealed class ConnectionListScreenTests
         using var again = new ScreenRun(folder: folder);
 
         Assert.Equal(["Boiler", "Pump"], again.Connections);
-        Assert.False(again.ShowsReadings);
+        Assert.False(again.ShowsVariables);
         Assert.Equal(0, server.AcceptedConnections);
     }
 
@@ -68,7 +68,7 @@ public sealed class ConnectionListScreenTests
         });
         Assert.DoesNotContain(again.Window.GetVisualDescendants().OfType<TextBox>(), field => field.IsEffectivelyVisible);
         Assert.False(again.IsEditing);
-        Assert.False(again.ShowsReadings);
+        Assert.False(again.ShowsVariables);
     }
 
     [AvaloniaFact(DisplayName = "PROF-16 the focus returns to the row after the question is cancelled")]

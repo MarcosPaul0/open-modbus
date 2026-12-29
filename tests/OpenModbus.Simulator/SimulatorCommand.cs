@@ -28,6 +28,7 @@ public static class SimulatorCommand
         try
         {
             var server = SimulatedServer.Start(port);
+            ProcessValues.Serve(server);
             output.WriteLine($"""
                 Modbus TCP simulator on {SimulatedServer.Host}, port {server.Port}, only for this computer. It answers any Unit ID.
 
@@ -35,6 +36,13 @@ public static class SimulatorCommand
                 Discrete inputs    0 to {SimulatedMemory.Bits - 1}   1 at multiples of 3, 0 elsewhere
                 Holding registers  0 to {SimulatedMemory.Registers - 1}    the address itself, except 0 = 4660 and 1 = 65531
                 Input registers    0 to {SimulatedMemory.Registers - 1}    1000 + the address
+
+                Holding registers with the values of a process:
+                {ProcessValues.Floats}, {ProcessValues.Floats + 2}, {ProcessValues.Floats + 4}, {ProcessValues.Floats + 6}  the float 123.456 in the orders ABCD, CDAB, BADC and DCBA
+                {ProcessValues.Text}                 the text BOILER-01, in 5 registers
+                {ProcessValues.LargestSigned}                 the largest signed integer of 64 bits
+                {ProcessValues.LargestUnsigned}                 the largest unsigned integer of 64 bits
+                {ProcessValues.Counter}                 a counter that changes every second
 
                 Any other address answers with exception 02. Press Ctrl+C to stop.
                 """);
