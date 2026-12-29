@@ -1,5 +1,10 @@
 using OpenModbus.Simulator;
 
-using var server = SimulatedServer.Start(5020);
-Console.WriteLine($"{SimulatedServer.Host}:{server.Port}");
-Console.ReadLine();
+using var server = SimulatorCommand.Start(args, Console.Out);
+if (server is null)
+{
+    return 1;
+}
+
+await Task.Delay(Timeout.Infinite);
+return 0;
