@@ -37,6 +37,10 @@ internal sealed partial class VariableForm : ObservableObject
         SwapsBytes = _initial.SwapsBytes;
         IsObserved = _initial.IsObserved;
         Bit = new(localizer, $"{bit?.Position.Value ?? 0}");
+        Scale = new(localizer, Typed((number?.Conversion ?? Conversion.None).Scale));
+        Offset = new(localizer, Typed((number?.Conversion ?? Conversion.None).Offset));
+        Unit = new(localizer, number?.Display.Unit ?? "");
+        Decimals = new(localizer, $"{number?.Display.Decimals}");
         Registers = new(localizer, $"{text?.Length.Value ?? 1}");
         Name = new(localizer, stored?.Name.Value ?? "");
         Description = new(localizer, stored?.Description.Value ?? "");
@@ -72,7 +76,7 @@ internal sealed partial class VariableForm : ObservableObject
     public IReadOnlyList<LocalizedOption<ModbusArea>> Areas { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsState), nameof(IsRegisters), nameof(HasOrder), nameof(IsText), nameof(IsBit))]
+    [NotifyPropertyChangedFor(nameof(IsState), nameof(IsRegisters), nameof(IsNumber), nameof(HasOrder), nameof(IsText), nameof(IsBit))]
     public partial LocalizedOption<ModbusArea> SelectedArea { get; set; }
 
     public IReadOnlyList<LocalizedOption<AddressBase>> AddressBases { get; }
@@ -89,13 +93,15 @@ internal sealed partial class VariableForm : ObservableObject
     public IReadOnlyList<LocalizedOption<InterpretationKind>> Interpretations { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOrder), nameof(IsText), nameof(IsBit))]
+    [NotifyPropertyChangedFor(nameof(IsNumber), nameof(HasOrder), nameof(IsText), nameof(IsBit))]
     public partial LocalizedOption<InterpretationKind> SelectedInterpretation { get; set; }
 
     /// <summary>Whether the area has bits, which leave nothing to interpret.</summary>
     public bool IsState => SelectedArea.Value.IsBits();
 
     public bool IsRegisters => !IsState;
+
+    public bool IsNumber => IsRegisters && TypeOf(SelectedInterpretation.Value) is not null;
 
     public bool HasOrder => IsRegisters && TypeOf(SelectedInterpretation.Value)?.Registers() > 1;
 
@@ -104,6 +110,17 @@ internal sealed partial class VariableForm : ObservableObject
     public bool IsBit => IsRegisters && SelectedInterpretation.Value == InterpretationKind.Bit;
 
     public IReadOnlyList<OrderOption> Orders { get; }
+
+    /// <summary>What multiplies the number of the device.</summary>
+    public InputField Scale { get; }
+
+    /// <summary>What is added after the scale.</summary>
+    public InputField Offset { get; }
+
+    public InputField Unit { get; }
+
+    /// <summary>How many decimals are always shown. Blank shows the ones that the number has.</summary>
+    public InputField Decimals { get; }
 
     /// <summary>Which bit of the register it is.</summary>
     public InputField Bit { get; }
@@ -119,7 +136,7 @@ internal sealed partial class VariableForm : ObservableObject
 
     /// <summary>Whether something typed would be lost with the form.</summary>
     public bool IsChanged =>
-        new[] { Name, Description, Address, Bit, Registers }.Any(typed => typed.IsChanged)
+        new[] { Name, Description, Address, Scale, Offset, Unit, Decimals, Bit, Registers }.Any(typed => typed.IsChanged)
         || new Choices(SelectedArea.Value, SelectedBase.Value, SelectedInterpretation.Value, Order, SwapsBytes, IsObserved) != _initial;
 
     private RegisterOrder Order => Orders.Single(option => option.IsSelected).Order;
@@ -145,7 +162,7 @@ internal sealed partial class VariableForm : ObservableObject
 
         if (TypeOf(SelectedInterpretation.Value) is { } type)
         {
-            return new Interpretation.Number(type, Order);
+            return CheckNumber(type);
         }
 
         if (IsText)
@@ -157,6 +174,21 @@ internal sealed partial class VariableForm : ObservableObject
 
         return Bit.Check(BitNumber.Create(Bit.Number), texts => texts.AcceptedRange(0, BitNumber.Max)) is { } position ? new Interpretation.Bit(position) : null;
     }
+
+    private Interpretation.Number? CheckNumber(NumberType type)
+    {
+        // Each field is checked with the others neutral, so that every wrong one is marked at once.
+        var scale = Scale.Check(Conversion.Create(DecimalInput.Parse(Scale.Text), 0), texts => texts.ScaleAccepted);
+        var offset = Offset.Check(Conversion.Create(1, DecimalInput.Parse(Offset.Text)), texts => texts.OffsetAccepted);
+        var unit = Unit.Check(NumberDisplay.Create(null, Unit.Text), texts => texts.TextLength(NumberDisplay.MaxUnitLength));
+        var decimals = Decimals.Check(NumberDisplay.Create(string.IsNullOrWhiteSpace(Decimals.Text) ? null : Decimals.Number, ""), texts => texts.AcceptedRange(0, NumberDisplay.MaxDecimals));
+        return scale is null || offset is null || unit is null || decimals is null
+            ? null
+            : new(type, Order, Conversion.Create(scale.Scale, offset.Offset).Value, NumberDisplay.Create(decimals.Decimals, unit.Unit).Value);
+    }
+
+    /// <summary>A stored number as the user would type it in the language in use.</summary>
+    private string Typed(decimal number) => number.ToString("0.##########", Texts.Numbers);
 
     private static NumberType? TypeOf(InterpretationKind kind) => kind switch
     {

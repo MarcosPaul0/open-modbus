@@ -50,6 +50,12 @@
     <Setter Property="FontSize" Value="14" />
     <Setter Property="LineHeight" Value="18" />
   </Style>
+  <Style Selector="TextBlock.unit">
+    <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <!-- Puts it on the baseline of a value, whose letters are larger. -->
+    <Setter Property="Margin" Value="0,0,0,3" />
+  </Style>
   <Style Selector="TextBlock.digit">
     <Setter Property="Margin" Value="0" />
     <Setter Property="FontSize" Value="12" />

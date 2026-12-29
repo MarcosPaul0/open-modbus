@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenModbus.Domain;
 using OpenModbus.Domain.Variables;
 using Kind = OpenModbus.Domain.Variables.Interpretation;
@@ -85,9 +86,10 @@ internal sealed record StoredVariable(
             {
                 Interpretation = _types[number.Type],
                 Order = _orders[number.Order],
-                Scale = "1",
-                Offset = "0",
-                Unit = "",
+                Scale = Text(number.Conversion.Scale),
+                Offset = Text(number.Conversion.Offset),
+                Decimals = number.Display.Decimals,
+                Unit = number.Display.Unit,
             },
             _ => throw new ArgumentOutOfRangeException(nameof(variable)),
         };
@@ -110,9 +112,16 @@ internal sealed record StoredVariable(
         State => new Kind.State(),
         SingleBit when BitNumber.Create(Bit ?? -1).Value is { } number => new Kind.Bit(number),
         Characters when TextLength.Create(Registers ?? -1).Value is { } length && SwapsBytes is { } swaps => new Kind.Text(length, swaps),
-        _ when KeyOf(_types, Interpretation) is { } type && KeyOf(_orders, Order) is { } order => new Kind.Number(type, order),
+        _ when KeyOf(_types, Interpretation) is { } type
+            && KeyOf(_orders, Order) is { } order
+            && Conversion.Create(DecimalInput.Parse(Scale), DecimalInput.Parse(Offset)).Value is { } conversion
+            && Unit is not null
+            && NumberDisplay.Create(Decimals, Unit).Value is { } display => new Kind.Number(type, order, conversion, display),
         _ => null,
     };
+
+    // As text, no digit is lost on the way to the disk and back.
+    private static string Text(decimal number) => number.ToString(CultureInfo.InvariantCulture);
 
     private static T? KeyOf<T>(IReadOnlyDictionary<T, string> names, string? name)
         where T : struct => names.Where(known => known.Value == name).Select(known => (T?)known.Key).SingleOrDefault();

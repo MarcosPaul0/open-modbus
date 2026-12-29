@@ -97,6 +97,12 @@ internal abstract class Texts
     public abstract string VariableNameInUse { get; }
     public abstract string TextLength(int max);
     public abstract string InterpretationLabel { get; }
+    public abstract string Scale { get; }
+    public abstract string ScaleAccepted { get; }
+    public abstract string Offset { get; }
+    public abstract string OffsetAccepted { get; }
+    public abstract string Unit { get; }
+    public abstract string Decimals { get; }
     public abstract string AsciiText { get; }
     public abstract string SingleBit { get; }
     public abstract string OrderLabel { get; }

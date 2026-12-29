@@ -15,6 +15,9 @@ public abstract record Interpretation
     /// <param name="read">One item per address, as the device sent them.</param>
     public abstract VariableValue Decode(IReadOnlyList<ushort> read);
 
+    /// <summary>Whether what one decoded is also the value of the other, whatever the way of writing it.</summary>
+    internal virtual bool DecodesTheSameAs(Interpretation other) => Equals(other);
+
     /// <summary>Whether it makes sense in an area of bits, or in one of registers.</summary>
     internal bool Suits(ModbusArea area) => area.IsBits() == this is State;
 
@@ -51,8 +54,12 @@ public abstract record Interpretation
         }
     }
 
-    public sealed record Number(NumberType Type, RegisterOrder Order = RegisterOrder.Abcd) : Interpretation
+    public sealed record Number(NumberType Type, RegisterOrder Order = RegisterOrder.Abcd, Conversion? Conversion = null, NumberDisplay? Display = null) : Interpretation
     {
+        public Conversion Conversion { get; } = Conversion ?? Conversion.None;
+
+        public NumberDisplay Display { get; } = Display ?? NumberDisplay.Plain;
+
         /// <summary>A single register has no order to choose, so it always gives the first one.</summary>
         public RegisterOrder Order { get; } = Type.Registers() == 1 ? RegisterOrder.Abcd : Order;
 
@@ -62,7 +69,7 @@ public abstract record Interpretation
         {
             var registers = Order is RegisterOrder.Cdab or RegisterOrder.Dcba ? read.Reverse() : read;
             ReadOnlySpan<byte> bytes = BytesOf(registers, Order is RegisterOrder.Badc or RegisterOrder.Dcba).ToArray();
-            return Type switch
+            return Conversion.Apply(Type switch
             {
                 NumberType.UInt16 => new VariableValue.Exact(BinaryPrimitives.ReadUInt16BigEndian(bytes)),
                 NumberType.Int16 => new VariableValue.Exact(BinaryPrimitives.ReadInt16BigEndian(bytes)),
@@ -73,8 +80,11 @@ public abstract record Interpretation
                 NumberType.Float32 => VariableValue.Of(BinaryPrimitives.ReadSingleBigEndian(bytes)),
                 NumberType.Float64 => VariableValue.Of(BinaryPrimitives.ReadDoubleBigEndian(bytes)),
                 _ => throw new InvalidOperationException($"Unknown type: {Type}"),
-            };
+            });
         }
+
+        internal override bool DecodesTheSameAs(Interpretation other) =>
+            other is Number number && (Type, Order, Conversion) == (number.Type, number.Order, number.Conversion);
     }
 
     /// <summary>The bytes of each register, the most significant first unless they are swapped.</summary>

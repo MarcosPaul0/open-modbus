@@ -102,7 +102,7 @@ public sealed class InterpretationTests
     }
 
     private static string Show(Interpretation interpretation, params int[] read) =>
-        ValueFormat.Show(interpretation.Decode([.. read.Select(item => (ushort)item)]), NumberFormatInfo.InvariantInfo);
+        ValueFormat.Show(interpretation.Decode([.. read.Select(item => (ushort)item)]), (interpretation as Interpretation.Number)?.Display, NumberFormatInfo.InvariantInfo);
 
     private static Result<Variable> Create(ModbusArea area, int address, Interpretation interpretation) => Variable.Create(
         VariableId.New(),

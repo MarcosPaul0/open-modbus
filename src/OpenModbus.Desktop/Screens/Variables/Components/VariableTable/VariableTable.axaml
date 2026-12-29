@@ -48,17 +48,19 @@
                     <TextBlock Name="VariableArea" Classes="caption" Text="{Binding Area}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                   <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Name="VariableValue"
-                               Classes="value reading"
-                               Classes.long="{Binding IsLong}"
-                               HorizontalAlignment="Right"
-                               Text="{Binding Value}"
-                               IsVisible="{Binding Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                               TextAlignment="Right"
-                               TextWrapping="Wrap"
-                               MaxLines="2"
-                               TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding Value}" />
+                    <!-- The unit goes to another line when both do not fit in one. -->
+                    <WrapPanel ItemSpacing="6" HorizontalAlignment="Right" ItemsAlignment="End" ToolTip.Tip="{Binding ValueWithUnit}">
+                      <TextBlock Name="VariableValue"
+                                 Classes="value reading"
+                                 Classes.long="{Binding IsLong}"
+                                 Text="{Binding Value}"
+                                 IsVisible="{Binding Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 TextAlignment="Right"
+                                 TextWrapping="Wrap"
+                                 MaxLines="2"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="VariableUnit" Classes="unit" Text="{Binding Unit}" IsVisible="{Binding Unit, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </WrapPanel>
                     <TextBlock Name="VariableState"
                                Classes="caption"
                                Classes.error="{Binding IsRefused}"

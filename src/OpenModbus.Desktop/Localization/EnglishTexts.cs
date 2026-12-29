@@ -87,6 +87,12 @@ internal sealed class EnglishTexts : Texts
     public override string TextLength(int max) => $"Up to {max} characters";
     public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "." };
     public override string InterpretationLabel => "Interpretation";
+    public override string Scale => "Scale";
+    public override string ScaleAccepted => "From -1,000,000,000 to 1,000,000,000, with up to 10 decimals, and not 0";
+    public override string Offset => "Offset";
+    public override string OffsetAccepted => "From -1,000,000,000 to 1,000,000,000, with up to 10 decimals";
+    public override string Unit => "Unit (optional)";
+    public override string Decimals => "Decimals (optional)";
     public override string AsciiText => "ASCII text";
     public override string SingleBit => "Single bit";
     public override string OrderLabel => "Order of bytes and words";

@@ -122,14 +122,16 @@ public sealed class VariableObserverTests : IAsyncLifetime
         await ShowsAsync(level, Value(71));
     }
 
-    [Theory(DisplayName = "VAR-43 a change of the address or the type of data removes the value, and the answer to an earlier request is ignored, also when the change was undone")]
+    [Theory(DisplayName = "VAR-43 a change of the address, the type of data, the interpretation or the scale removes the value, and the answer to an earlier request is ignored, also when the change was undone")]
     [InlineData(8, ModbusArea.HoldingRegisters, false)]
     [InlineData(7, ModbusArea.InputRegisters, false)]
     [InlineData(8, ModbusArea.HoldingRegisters, true)]
-    public async Task IgnoresEarlierAnswer(int address, ModbusArea area, bool isUndone)
+    [InlineData(7, ModbusArea.HoldingRegisters, false, NumberType.Int16)]
+    [InlineData(7, ModbusArea.HoldingRegisters, false, NumberType.UInt16, 2)]
+    public async Task IgnoresEarlierAnswer(int address, ModbusArea area, bool isUndone, NumberType type = NumberType.UInt16, int scale = 1)
     {
         var level = Variable("Level", 7);
-        var changed = Variable("Level", address, area: area, id: level.Id);
+        var changed = Variable("Level", address, area: area, id: level.Id, interpretation: new Interpretation.Number(type, Conversion: Conversion.Create(scale, 0).Value));
         _observer.Start([level]);
         await _device.AnswerAsync(70);
         await ShowsAsync(level, Value(70));
@@ -149,10 +151,10 @@ public sealed class VariableObserverTests : IAsyncLifetime
         Assert.Null(_observer.ReadingOf(level.Id));
         Assert.Equal(isUndone ? level.Range : changed.Range, next.Range);
         next.Reply(new ReadOutcome.Values([80]));
-        await ShowsAsync(level, Value(80));
+        await ShowsAsync(level, Value(80 * scale));
     }
 
-    [Fact(DisplayName = "VAR-43 another name, description or base keeps the value")]
+    [Fact(DisplayName = "VAR-43 another name, base, unit or number of decimals keeps the value")]
     public async Task KeepsValue()
     {
         var level = Variable("Level", 7);
@@ -160,7 +162,7 @@ public sealed class VariableObserverTests : IAsyncLifetime
         await _device.AnswerAsync(70);
         await ShowsAsync(level, Value(70));
 
-        _observer.Update([Variable("Height", 7, id: level.Id, addressBase: AddressBase.One)]);
+        _observer.Update([Variable("Height", 7, id: level.Id, addressBase: AddressBase.One, interpretation: new Interpretation.Number(NumberType.UInt16, Display: NumberDisplay.Create(2, "m").Value))]);
 
         Assert.Equal(Value(70), _observer.ReadingOf(level.Id));
     }
@@ -193,14 +195,14 @@ public sealed class VariableObserverTests : IAsyncLifetime
 
     private static VariableReading Value(decimal number, bool isStale = false) => new VariableReading.Value(new VariableValue.Exact(number), isStale);
 
-    private static Variable Variable(string name, int address, bool isObserved = true, ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, VariableId? id = null) => Domain.Variables.Variable.Create(
+    private static Variable Variable(string name, int address, bool isObserved = true, ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, VariableId? id = null, Interpretation? interpretation = null) => Domain.Variables.Variable.Create(
         id ?? VariableId.New(),
         VariableName.Create(name).Value!,
         VariableDescription.Create("").Value!,
         area,
         ModbusAddress.Create(address, AddressBase.Zero).Value!,
         addressBase,
-        new Interpretation.Number(NumberType.UInt16),
+        interpretation ?? new Interpretation.Number(NumberType.UInt16),
         isObserved).Value!;
 
     /// <summary>Waits until a variable gives that reading.</summary>

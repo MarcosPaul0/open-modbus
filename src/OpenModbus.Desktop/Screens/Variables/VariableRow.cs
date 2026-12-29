@@ -49,7 +49,11 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
 
     public string? Interpretation => Texts.Interpretation(Variable.Interpretation);
 
-    public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Texts.Numbers) : null;
+    public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
+
+    public string? Unit => Value is not null && Display?.Unit is { Length: > 0 } unit ? unit : null;
+
+    public string? ValueWithUnit => Unit is null ? Value : $"{Value} {Unit}";
 
     /// <summary>Whether the value needs smaller letters to show every digit of the largest numbers.</summary>
     public bool IsLong => Value?.Length > 14;
@@ -65,6 +69,8 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     };
 
     public bool IsRefused => _reading is VariableReading.Refused;
+
+    private NumberDisplay? Display => (Variable.Interpretation as Domain.Variables.Interpretation.Number)?.Display;
 
     private Texts Texts => table.Texts;
 

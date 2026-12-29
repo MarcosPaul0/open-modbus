@@ -87,6 +87,12 @@ internal sealed class PortugueseTexts : Texts
     public override string TextLength(int max) => $"Até {max} caracteres";
     public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "," };
     public override string InterpretationLabel => "Interpretação";
+    public override string Scale => "Escala";
+    public override string ScaleAccepted => "De -1.000.000.000 a 1.000.000.000, com até 10 casas decimais e diferente de 0";
+    public override string Offset => "Offset";
+    public override string OffsetAccepted => "De -1.000.000.000 a 1.000.000.000, com até 10 casas decimais";
+    public override string Unit => "Unidade (opcional)";
+    public override string Decimals => "Casas decimais (opcional)";
     public override string AsciiText => "Texto ASCII";
     public override string SingleBit => "Um bit";
     public override string OrderLabel => "Ordem dos bytes e das palavras";

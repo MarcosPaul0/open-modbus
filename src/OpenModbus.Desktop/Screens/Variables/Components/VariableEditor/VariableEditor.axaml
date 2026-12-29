@@ -60,6 +60,20 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ui:Field>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12" IsVisible="{Binding IsNumber}">
+              <ui:Field Label="{Binding Texts.Scale}" Error="{Binding Scale.Error}">
+                <TextBox Name="VariableEditScale" Text="{Binding Scale.Text}" />
+              </ui:Field>
+              <ui:Field Grid.Column="1" Label="{Binding Texts.Offset}" Error="{Binding Offset.Error}">
+                <TextBox Name="VariableEditOffset" Text="{Binding Offset.Text}" />
+              </ui:Field>
+              <ui:Field Grid.Row="1" Label="{Binding Texts.Unit}" Error="{Binding Unit.Error}">
+                <TextBox Name="VariableEditUnit" Text="{Binding Unit.Text}" />
+              </ui:Field>
+              <ui:Field Grid.Row="1" Grid.Column="1" Label="{Binding Texts.Decimals}" Error="{Binding Decimals.Error}">
+                <TextBox Name="VariableEditDecimals" Text="{Binding Decimals.Text}" />
+              </ui:Field>
+            </Grid>
             <ui:Field Label="{Binding Texts.SingleBit}" Error="{Binding Bit.Error}" Hint="{Binding Texts.BitHint}" IsVisible="{Binding IsBit}">
               <TextBox Name="VariableEditBit" Text="{Binding Bit.Text}" />
             </ui:Field>

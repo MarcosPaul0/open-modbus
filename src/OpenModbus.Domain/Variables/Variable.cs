@@ -45,5 +45,5 @@ public sealed record Variable
     public Variable WithObserved(bool isObserved) => this with { IsObserved = isObserved };
 
     /// <summary>Whether a value read for the other one is also the value of this one.</summary>
-    public bool ReadsTheSameAs(Variable other) => Range == other.Range && Interpretation == other.Interpretation;
+    public bool ReadsTheSameAs(Variable other) => Range == other.Range && Interpretation.DecodesTheSameAs(other.Interpretation);
 }

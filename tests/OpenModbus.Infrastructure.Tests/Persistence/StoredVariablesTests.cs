@@ -30,6 +30,8 @@ public sealed class StoredVariablesTests : StoreTestBase
             Variable("A discrete input", area: ModbusArea.DiscreteInputs, interpretation: new Interpretation.State()),
             Variable("B bit", interpretation: new Interpretation.Bit(BitNumber.Create(15).Value!)),
             .. from type in Enum.GetValues<NumberType>() from order in Enum.GetValues<RegisterOrder>() select Variable($"C {type} {order}", interpretation: new Interpretation.Number(type, order)),
+            Variable("C scaled", interpretation: new Interpretation.Number(NumberType.Int16, Conversion: Conversion.Create(-0.0000000001m, 999_999_999.9999999999m).Value, Display: NumberDisplay.Create(10, "m³/h").Value)),
+            Variable("C rounded", interpretation: new Interpretation.Number(NumberType.UInt16, Conversion: Conversion.Create(1_000_000_000, -0.1m).Value, Display: NumberDisplay.Create(0, "").Value)),
             Variable("D text", interpretation: new Interpretation.Text(TextLength.Create(125).Value!, SwapsBytes: true)),
             Variable("E text", interpretation: new Interpretation.Text(TextLength.Create(1).Value!, SwapsBytes: false)),
         ];
@@ -46,6 +48,11 @@ public sealed class StoredVariablesTests : StoreTestBase
     [InlineData("interpretation = 'text', registers = 1, swaps_bytes = NULL")]
     [InlineData("register_order = 'DBCA'")]
     [InlineData("register_order = NULL")]
+    [InlineData("scale = '0'")]
+    [InlineData("scale = NULL")]
+    [InlineData("value_offset = 'x'")]
+    [InlineData("decimals = 11")]
+    [InlineData("unit = 'a unit of 21 characte'")]
     [InlineData("area = 'files'")]
     [InlineData("address = 65536")]
     [InlineData("address = 65535, interpretation = 'int32'")]
