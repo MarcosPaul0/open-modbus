@@ -6,6 +6,7 @@ namespace OpenModbus.Desktop.Localization;
 internal abstract class Texts
 {
     public abstract string Connection { get; }
+    public abstract string Language { get; }
     public abstract string Host { get; }
     public abstract string Port { get; }
     public abstract string UnitId { get; }

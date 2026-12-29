@@ -39,6 +39,13 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         Timeout = new(localizer, "1000");
         Address = new(localizer, "0");
         Quantity = new(localizer, "10");
+        localizer.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Texts));
+            OnPropertyChanged(nameof(SentAddress));
+            OnPropertyChanged(nameof(ConnectionState));
+            OnPropertyChanged(nameof(Message));
+        };
         Address.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(InputField.Text))

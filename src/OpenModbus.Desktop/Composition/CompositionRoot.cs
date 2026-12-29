@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application;
 using OpenModbus.Desktop.Localization;
@@ -15,7 +16,7 @@ internal static class CompositionRoot
             .AddApplication()
             .AddInfrastructure()
             .AddSingleton(TimeProvider.System)
-            .AddSingleton<Localizer>()
+            .AddSingleton(_ => new Localizer(Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
             .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<MainWindowViewModel>();
 

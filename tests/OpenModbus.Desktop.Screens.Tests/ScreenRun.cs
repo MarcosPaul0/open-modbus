@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -19,8 +20,10 @@ internal sealed class ScreenRun : IDisposable
 {
     private readonly ServiceProvider _services = CompositionRoot.Build(CompositionRoot.CreateServices());
 
-    public ScreenRun()
+    /// <param name="systemLanguage">The language of the operating system. Tests must not depend on the real one.</param>
+    public ScreenRun(string systemLanguage = "en-US")
     {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
     }

@@ -3,6 +3,7 @@ namespace OpenModbus.Desktop.Localization;
 internal sealed class PortugueseTexts : Texts
 {
     public override string Connection => "Conexão";
+    public override string Language => "Idioma";
     public override string Host => "Host";
     public override string Port => "Porta";
     public override string UnitId => "Unit ID";

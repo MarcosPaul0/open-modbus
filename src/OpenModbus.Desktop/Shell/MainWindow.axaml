@@ -10,5 +10,17 @@
         Height="700"
         MinWidth="800"
         MinHeight="600">
-  <connections:ConnectionsView DataContext="{Binding Connections}" />
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="16,8,16,0">
+      <TextBlock Name="LanguageLabel" Text="{Binding Texts.Language}" VerticalAlignment="Center" />
+      <ComboBox Name="Language" Width="170" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="shell:LanguageOption">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </StackPanel>
+    <connections:ConnectionsView DataContext="{Binding Connections}" />
+  </DockPanel>
 </Window>

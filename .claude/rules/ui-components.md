@@ -32,4 +32,5 @@ The architecture tests identify a folder by its namespace, so a wrong namespace 
 - Bindings are compiled: every view declares `x:DataType`.
 - Code-behind holds only what concerns the view. State and commands live in the ViewModel, and filtering, sorting and counting live where a test can reach them.
 - A ViewModel does not reference controls.
+- No text is written in XAML or in a ViewModel: it comes from `Localization/Texts`, in both languages. A ViewModel keeps what happened, not its text, so that a message on screen is translated too.
 - Every screen handles its empty, loading and error states.

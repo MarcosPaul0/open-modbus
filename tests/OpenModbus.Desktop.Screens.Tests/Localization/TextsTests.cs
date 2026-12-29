@@ -29,5 +29,23 @@ public sealed class TextsTests
         Assert.Equal(response, texts.Failure(ConnectionFailure.ResponseTimeout, 250));
     }
 
+    [Theory(DisplayName = "TCP-33 no text is empty in any language")]
+    [MemberData(nameof(Languages))]
+    public void NoTextIsEmpty(string language)
+    {
+        var texts = TextsOf(language);
+        var properties = typeof(Texts).GetProperties();
+
+        Assert.NotEmpty(properties);
+        Assert.All(properties, property => Assert.False(string.IsNullOrWhiteSpace((string?)property.GetValue(texts)), property.Name));
+    }
+
+    [Theory(DisplayName = "TCP-19 the exceptions of the Modbus specification have their own description in Portuguese, and any other is unknown")]
+    [InlineData(0x01, "Exceção 01: Função inválida")]
+    [InlineData(0x02, "Exceção 02: Endereço de dados inválido")]
+    [InlineData(0x0B, "Exceção 0B: O dispositivo atrás do gateway não respondeu")]
+    [InlineData(0x07, "Exceção 07: Exceção desconhecida")]
+    public void DescribesInPortuguese(byte code, string message) => Assert.Equal(message, new PortugueseTexts().DeviceException(code));
+
     private static Texts TextsOf(string language) => language == "pt" ? new PortugueseTexts() : new EnglishTexts();
 }
