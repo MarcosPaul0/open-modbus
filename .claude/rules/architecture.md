@@ -9,7 +9,7 @@ Clean Architecture in four layers. Dependencies point inward, to Domain.
 | Infrastructure | Adapters: Modbus, files, notifications, logging | Application, Domain |
 | Desktop | Views, ViewModels, composition root | Application, Domain; Infrastructure only in `Composition/` |
 
-`OpenModbus.Architecture.Tests` enforces this table. When one of its tests fails, move the code; do not relax the rule.
+`OpenModbus.Architecture.Tests` enforces this table. When one of its tests fails, move the code; do not relax the rule. The packages of Domain and Application are a closed list, in `LayerRules`.
 
 ## Rules
 
