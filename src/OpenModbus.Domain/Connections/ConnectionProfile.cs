@@ -21,8 +21,13 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettin
         var others = Variables.Where(other => other.Id != variable.Id).ToList();
         return others.Exists(other => other.Name.Key == variable.Name.Key)
             ? InputError.NameInUse
-            : this with { Variables = [.. others, variable] };
+            : Reading.Grouping.Allows(variable.Range)
+                ? this with { Variables = [.. others, variable] }
+                : InputError.LargerThanLimit;
     }
+
+    /// <summary>The first variable that would not fit in the requests of that grouping, or null when all of them would.</summary>
+    public Variable? LargerThan(Grouping grouping) => Variables.FirstOrDefault(variable => !grouping.Allows(variable.Range));
 
     public ConnectionProfile Without(VariableId id) => this with { Variables = [.. Variables.Where(variable => variable.Id != id)] };
 

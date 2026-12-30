@@ -51,6 +51,7 @@ internal sealed class PortugueseTexts : Texts
     public override string CannotOpenFile => "Não foi possível abrir o arquivo";
     public override string DiskFull => "O disco está cheio";
     public override string FileInUse => "Outro programa está usando o arquivo";
+    public override string ChangedElsewhere => "Outra janela alterou esta conexão";
     public override string FileDamaged => "O arquivo está corrompido";
     public override string FileFailed => "Não foi possível ler ou gravar o arquivo";
     public override string NotSaved(string reason) => $"Não foi salvo. {reason}.";
@@ -86,6 +87,14 @@ internal sealed class PortugueseTexts : Texts
     public override string BlankOrRange(int min, int max) => $"Vazio, ou de {min} a {max}";
     public override string EveryInterval(int milliseconds) => $"A cada {milliseconds} ms";
     public override string EveryIntervalOfConnection(int milliseconds) => $"A cada {milliseconds} ms (conexão)";
+    public override string Advanced => "Avançado";
+    public override string GroupNeighbors => "Ler variáveis vizinhas juntas";
+    public override string LargestGap => "Maior lacuna (endereços)";
+    public override string LargestGapHint => "Endereços sem uso lidos para unir duas variáveis";
+    public override string MaxRegisters => "Registradores por requisição";
+    public override string MaxBits => "Bits por requisição";
+    public override string VariableTooLarge(string variable, int registers) => $"A variável \"{variable}\" tem {registers} registradores";
+    public override string LargerThanLimit(int registers, int limit) => $"São {registers} registradores, e o limite da conexão é {limit}";
     public override string PickFromReading => "Procurar endereços em uma leitura avulsa";
     public override string WaitingForValue => "Aguardando o primeiro valor…";
     public override string OutOfDate => "Desatualizado";

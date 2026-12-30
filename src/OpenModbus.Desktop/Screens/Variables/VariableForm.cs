@@ -14,6 +14,7 @@ internal sealed partial class VariableForm : ObservableObject
     private readonly Variable? _stored;
     private readonly ReadingOptions _reading;
     private readonly Choices _initial;
+    private Func<Texts, string>? _interpretationError;
 
     /// <param name="reading">How the connection reads its variables.</param>
     /// <param name="stored">The variable that it starts from, or null for a new one.</param>
@@ -55,6 +56,7 @@ internal sealed partial class VariableForm : ObservableObject
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(SentAddress));
             OnPropertyChanged(nameof(IntervalHint));
+            OnPropertyChanged(nameof(InterpretationError));
         };
         foreach (var field in Fields)
         {
@@ -110,6 +112,9 @@ internal sealed partial class VariableForm : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNumber), nameof(HasOrder), nameof(IsText), nameof(IsBit))]
     public partial LocalizedOption<InterpretationKind> SelectedInterpretation { get; set; }
+
+    /// <summary>Why the type of number was refused, or null.</summary>
+    public string? InterpretationError => _interpretationError?.Invoke(Texts);
 
     /// <summary>Whether the area has bits, which leave nothing to interpret.</summary>
     public bool IsState => SelectedArea.Value.IsBits();
@@ -199,17 +204,50 @@ internal sealed partial class VariableForm : ObservableObject
 
         if (TypeOf(SelectedInterpretation.Value) is { } type)
         {
-            return CreateNumber(type, order ?? Order, marks);
+            // Everything is checked, so that every wrong field is marked at once.
+            var number = CreateNumber(type, order ?? Order, marks);
+            return Fits(type.Registers(), marks) ? number : null;
         }
 
         if (IsText)
         {
-            return Take(Registers, TextLength.Create(Registers.Number), marks, texts => texts.AcceptedRange(1, TextLength.Max)) is { } length
+            return Take(Registers, TextLength.Create(Registers.Number), marks, texts => texts.AcceptedRange(1, TextLength.Max)) is { } length && Fits(length.Value, marks)
                 ? new Interpretation.Text(length, SwapsBytes)
                 : null;
         }
 
         return Take(Bit, BitNumber.Create(Bit.Number), marks, texts => texts.AcceptedRange(0, BitNumber.Max)) is { } position ? new Interpretation.Bit(position) : null;
+    }
+
+    /// <summary>Marks what defines the size of the value, which does not fit in the largest request of the connection.</summary>
+    public void RefuseSize(int registers)
+    {
+        var limit = _reading.Grouping.MaxRegisters;
+        if (IsText)
+        {
+            Registers.Refuse(texts => texts.LargerThanLimit(registers, limit));
+        }
+        else
+        {
+            SetInterpretationError(texts => texts.LargerThanLimit(registers, limit));
+        }
+    }
+
+    private bool Fits(int registers, bool marks)
+    {
+        var fits = registers <= _reading.Grouping.MaxRegisters;
+        if (!fits && marks)
+        {
+            RefuseSize(registers);
+        }
+
+        return fits;
+    }
+
+    private void SetInterpretationError(Func<Texts, string>? error)
+    {
+        _interpretationError = error;
+        OnPropertyChanged(nameof(InterpretationError));
     }
 
     private static T? Take<T>(InputField field, Result<T> result, bool marks, Func<Texts, string> error)
@@ -271,7 +309,11 @@ internal sealed partial class VariableForm : ObservableObject
 
     partial void OnSelectedBaseChanged(LocalizedOption<AddressBase> value) => OnRangeChanged();
 
-    partial void OnSelectedInterpretationChanged(LocalizedOption<InterpretationKind> value) => OnRangeChanged();
+    partial void OnSelectedInterpretationChanged(LocalizedOption<InterpretationKind> value)
+    {
+        SetInterpretationError(null);
+        OnRangeChanged();
+    }
 
     partial void OnSwapsBytesChanged(bool value) => Changed?.Invoke(this, EventArgs.Empty);
 

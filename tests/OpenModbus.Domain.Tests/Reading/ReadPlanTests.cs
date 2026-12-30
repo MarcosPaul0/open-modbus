@@ -112,6 +112,18 @@ public sealed class ReadPlanTests
         }
     }
 
+    [Fact(DisplayName = "PLAN-07 without grouping each variable has its own request, also when two of them use the same address")]
+    public void ReadsOneByOne()
+    {
+        var grouping = Grouping.Create(isOn: false, 50, 125, 2000).Value!;
+        IReadOnlyList<Variable> variables = [Holding(10), Holding(11), Holding(10), Text(10, 3)];
+
+        var plan = ReadPlan.Build(variables, grouping, Divisions.None);
+
+        Assert.All(plan, request => Assert.Single(request.Variables));
+        Assert.Equal([(10, 10), (10, 10), (10, 12), (11, 11)], plan.Ranges().Select(range => (range.First, range.Last)).Order());
+    }
+
     [Fact(DisplayName = "PLAN-09 the requests of 10,000 variables are calculated within 100 ms")]
     public void PlansFast()
     {

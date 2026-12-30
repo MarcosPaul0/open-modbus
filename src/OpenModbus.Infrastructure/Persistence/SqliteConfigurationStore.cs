@@ -245,16 +245,10 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
 
     private static LoadOutcome.Loaded Read(SqliteConnection connection, long version)
     {
-        var variables = version >= VariablesVersion ? ReadVariables(connection, version) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
-        List<ConnectionProfile> profiles = [];
-        using (var command = Command(connection, $"SELECT id, name, type, host, port, unit_id, timeout_ms, {(version == FormatVersion ? ReadPlanColumns : "1000, 1, 50, 125, 2000")} FROM profile"))
-        using (var row = command.ExecuteReader())
+        var profiles = ReadProfiles(connection, version);
+        if (profiles.Find(HasVariableTooLarge) is { } invalid)
         {
-            while (row.Read())
-            {
-                var id = new ProfileId(Guid.Parse(row.GetString(0)));
-                profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)) { Reading = ReadReading(row), Variables = [.. variables[id]] });
-            }
+            throw new FormatException($"A stored variable is larger than the limit of its connection: {invalid.Name.Value}");
         }
 
         using var preferences = Command(connection, "SELECT language FROM preference");
@@ -262,14 +256,35 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         return new(profiles, preference.Read() && !preference.IsDBNull(0) ? ReadLanguage(preference.GetString(0)) : null);
     }
 
-    private static ILookup<ProfileId, Variable> ReadVariables(SqliteConnection connection, long version)
+    private static bool HasVariableTooLarge(ConnectionProfile profile) => profile.LargerThan(profile.Reading.Grouping) is not null;
+
+    /// <param name="only">The profile to read, or null for all of them.</param>
+    private static List<ConnectionProfile> ReadProfiles(SqliteConnection connection, long version, ProfileId? only = null)
+    {
+        var variables = version >= VariablesVersion ? ReadVariables(connection, version, only) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
+        List<ConnectionProfile> profiles = [];
+        using var command = Command(connection, $"""
+            SELECT id, name, type, host, port, unit_id, timeout_ms, {(version == FormatVersion ? ReadPlanColumns : "1000, 1, 50, 125, 2000")}
+            FROM profile {(only is null ? "" : "WHERE id = $only")}
+            """, ("$only", Text(only)));
+        using var row = command.ExecuteReader();
+        while (row.Read())
+        {
+            var id = new ProfileId(Guid.Parse(row.GetString(0)));
+            profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)) { Reading = ReadReading(row), Variables = [.. variables[id]] });
+        }
+
+        return profiles;
+    }
+
+    private static ILookup<ProfileId, Variable> ReadVariables(SqliteConnection connection, long version, ProfileId? only)
     {
         List<OwnedVariable> variables = [];
         using var command = Command(connection, $"""
             SELECT id, profile_id, name, description, area, address, address_base, interpretation,
               register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed, {(version == FormatVersion ? "interval_ms" : "NULL")}
-            FROM variable
-            """);
+            FROM variable {(only is null ? "" : "WHERE profile_id = $only")}
+            """, ("$only", Text(only)));
         using var row = command.ExecuteReader();
         while (row.Read())
         {
@@ -345,6 +360,11 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         {
             return StorageFailures.Of(error);
         }
+        catch (FormatException)
+        {
+            // What another program left in the same connection makes no sense.
+            return StorageFailure.Damaged;
+        }
     }
 
     private StorageFailure? WriteAll(ConfigurationChange change)
@@ -397,6 +417,13 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
                 connection,
                 "INSERT INTO preference (id, language) VALUES (1, $language) ON CONFLICT (id) DO UPDATE SET language = excluded.language",
                 ("$language", Text(change.Language)));
+        }
+
+        // Another window may have stored a larger variable, or a smaller limit, that this one does not know. Leaving undoes everything.
+        var touched = change.Put.Select(profile => profile.Id).Concat(change.PutVariables.Select(owned => owned.Owner)).Distinct();
+        if (touched.Any(id => ReadProfiles(connection, FormatVersion, id).Exists(HasVariableTooLarge)))
+        {
+            return StorageFailure.Conflict;
         }
 
         transaction.Commit();
@@ -507,19 +534,19 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
 
     private static void Execute(SqliteConnection connection, string sql, params ReadOnlySpan<(string Name, object? Value)> parameters)
     {
-        using var command = Command(connection, sql);
+        using var command = Command(connection, sql, parameters);
+        command.ExecuteNonQuery();
+    }
+
+    private static SqliteCommand Command(SqliteConnection connection, string sql, params ReadOnlySpan<(string Name, object? Value)> parameters)
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
         foreach (var (name, value) in parameters)
         {
             command.Parameters.AddWithValue(name, value ?? DBNull.Value);
         }
 
-        command.ExecuteNonQuery();
-    }
-
-    private static SqliteCommand Command(SqliteConnection connection, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.CommandText = sql;
         return command;
     }
 }

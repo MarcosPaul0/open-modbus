@@ -42,7 +42,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="12">
             <TextBlock Name="VariableStateHint" Classes="caption" Text="{Binding Texts.StateHint}" TextWrapping="Wrap" IsVisible="{Binding IsState}" />
-            <ui:Field Label="{Binding Texts.InterpretationLabel}" IsVisible="{Binding IsRegisters}">
+            <ui:Field Label="{Binding Texts.InterpretationLabel}" Error="{Binding InterpretationError}" IsVisible="{Binding IsRegisters}">
               <ComboBox Name="VariableEditInterpretation" HorizontalAlignment="Stretch" ItemsSource="{Binding Interpretations}" SelectedItem="{Binding SelectedInterpretation}" />
             </ui:Field>
             <ui:Field Label="{Binding Texts.OrderLabel}" IsVisible="{Binding HasOrder}">

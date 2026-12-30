@@ -32,4 +32,7 @@ public sealed record Grouping
 
     /// <summary>The most addresses in one request to that area.</summary>
     public int LimitOf(ModbusArea area) => area.IsBits() ? MaxBits : MaxRegisters;
+
+    /// <summary>Whether a value of that size fits in one request, which it never leaves.</summary>
+    public bool Allows(ReadRange range) => range.Quantity <= LimitOf(range.Area);
 }

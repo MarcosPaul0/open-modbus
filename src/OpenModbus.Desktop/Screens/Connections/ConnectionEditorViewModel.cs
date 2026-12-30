@@ -84,6 +84,9 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
                 case SaveOutcome.NameInUse:
                     Form.Name.Refuse(texts => texts.NameInUse);
                     break;
+                case SaveOutcome.VariableTooLarge(var variable):
+                    Form.RefuseLimit(variable);
+                    break;
                 case SaveOutcome.Failed(var failure):
                     Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
                     break;

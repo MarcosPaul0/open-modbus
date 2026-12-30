@@ -65,6 +65,7 @@ internal abstract class Texts
     public abstract string CannotOpenFile { get; }
     public abstract string DiskFull { get; }
     public abstract string FileInUse { get; }
+    public abstract string ChangedElsewhere { get; }
     public abstract string FileDamaged { get; }
     public abstract string FileFailed { get; }
     public abstract string NotSaved(string reason);
@@ -100,6 +101,18 @@ internal abstract class Texts
     public abstract string BlankOrRange(int min, int max);
     public abstract string EveryInterval(int milliseconds);
     public abstract string EveryIntervalOfConnection(int milliseconds);
+    public abstract string Advanced { get; }
+    public abstract string GroupNeighbors { get; }
+    public abstract string LargestGap { get; }
+    public abstract string LargestGapHint { get; }
+    public abstract string MaxRegisters { get; }
+    public abstract string MaxBits { get; }
+
+    /// <summary>A variable that does not fit in the limit typed for its connection.</summary>
+    public abstract string VariableTooLarge(string variable, int registers);
+
+    /// <summary>A size that does not fit in the limit of the connection.</summary>
+    public abstract string LargerThanLimit(int registers, int limit);
     public abstract string PickFromReading { get; }
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }
@@ -248,6 +261,7 @@ internal abstract class Texts
         Application.Configuration.StorageFailure.DiskFull => DiskFull,
         Application.Configuration.StorageFailure.InUse => FileInUse,
         Application.Configuration.StorageFailure.NameInUse => NameInUse,
+        Application.Configuration.StorageFailure.Conflict => ChangedElsewhere,
         Application.Configuration.StorageFailure.Damaged => FileDamaged,
         _ => FileFailed,
     };

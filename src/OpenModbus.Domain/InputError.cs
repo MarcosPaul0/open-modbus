@@ -24,6 +24,9 @@ public enum InputError
     MaxRegistersOutOfRange,
     MaxBitsOutOfRange,
 
+    /// <summary>The value does not fit in the largest request of its connection.</summary>
+    LargerThanLimit,
+
     /// <summary>A bit area has nothing to interpret, and a register always has.</summary>
     InterpretationMismatch,
 }

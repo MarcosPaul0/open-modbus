@@ -400,7 +400,7 @@
       </ControlTemplate>
     </Setter>
   </Style>
-  <Style Selector="ui|Field:invalid TextBox /template/ Border#PART_BorderElement, ui|Field:invalid TextBox:pointerover /template/ Border#PART_BorderElement, ui|Field:invalid TextBox:focus /template/ Border#PART_BorderElement">
+  <Style Selector="ui|Field:invalid TextBox /template/ Border#PART_BorderElement, ui|Field:invalid TextBox:pointerover /template/ Border#PART_BorderElement, ui|Field:invalid TextBox:focus /template/ Border#PART_BorderElement, ui|Field:invalid ComboBox /template/ Border#Background, ui|Field:invalid ComboBox:pointerover /template/ Border#Background, ui|Field:invalid ComboBox:pressed /template/ Border#Background">
     <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
   </Style>
 

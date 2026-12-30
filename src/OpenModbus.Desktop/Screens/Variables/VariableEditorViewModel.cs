@@ -105,6 +105,9 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
                 case SaveVariableOutcome.NameInUse:
                     Form.Name.Refuse(texts => texts.VariableNameInUse);
                     break;
+                case SaveVariableOutcome.LargerThanLimit:
+                    Form.RefuseSize(variable.Range.Quantity);
+                    break;
                 case SaveVariableOutcome.Failed(var failure):
                     // The reason takes the place of the result of the test.
                     _read = null;

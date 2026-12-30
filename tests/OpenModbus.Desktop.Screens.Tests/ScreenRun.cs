@@ -162,14 +162,14 @@ internal sealed class ScreenRun : IDisposable
     /// Opens a new connection to the simulated server, on the screen of the readings. The connection is stored
     /// without the modal, which has its own tests, because each click costs a drawing of the window.
     /// </summary>
-    public async Task ConnectAsync(string unit = "1", string timeout = "1000", string name = "Boiler")
+    public async Task ConnectAsync(string unit = "1", string timeout = "1000", string name = "Boiler", ReadingOptions? reading = null)
     {
         var endpoint = new TcpEndpoint(ServerHost.Create(SimulatedServer.Host).Value!, TcpPort.Create(Server.Port).Value!);
         var settings = new TcpSettings(
             endpoint,
             UnitId.Create(int.Parse(unit, CultureInfo.InvariantCulture)).Value!,
             ResponseTimeout.Create(int.Parse(timeout, CultureInfo.InvariantCulture)).Value!);
-        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings, ReadingOptions.Default);
+        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings, reading ?? ReadingOptions.Default);
         Assert.IsType<SaveOutcome.Saved>(stored);
         ViewModel.Refresh();
         await ConnectStoredAsync(name);
@@ -280,21 +280,27 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>Stores variables in the only connection without typing them. The next opening shows them.</summary>
     public async Task StoreVariablesAsync(IEnumerable<string> names)
     {
-        var workspace = _services.GetRequiredService<Workspace>();
         foreach (var name in names)
         {
-            await workspace.SaveVariableAsync(Stored[0].Id, Variable.Create(
-                VariableId.New(),
-                VariableName.Create(name).Value!,
-                VariableDescription.Create("").Value!,
-                ModbusArea.HoldingRegisters,
-                ModbusAddress.Create(1, AddressBase.Zero).Value!,
-                AddressBase.Zero,
-                new Interpretation.Number(NumberType.UInt16),
-                interval: null,
-                isObserved: true).Value!);
+            await StoreVariableAsync(name, new Interpretation.Number(NumberType.UInt16), isObserved: true);
         }
     }
+
+    /// <summary>Stores a text in the only connection without typing it.</summary>
+    public Task StoreTextAsync(string name, int registers, bool isObserved) =>
+        StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved);
+
+    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved) =>
+        Assert.IsType<SaveVariableOutcome.Saved>(await _services.GetRequiredService<Workspace>().SaveVariableAsync(Stored[0].Id, Variable.Create(
+            VariableId.New(),
+            VariableName.Create(name).Value!,
+            VariableDescription.Create("").Value!,
+            ModbusArea.HoldingRegisters,
+            ModbusAddress.Create(1, AddressBase.Zero).Value!,
+            AddressBase.Zero,
+            interpretation,
+            interval: null,
+            isObserved).Value!));
 
     /// <summary>Clicks an action of the list or, given a connection, of its menu, without waiting for its end.</summary>
     public void Pick(string action, string? connection = null)

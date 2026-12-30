@@ -1,3 +1,4 @@
+using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -43,6 +44,11 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
             }
 
             var stored = Profiles.FirstOrDefault(profile => profile.Id == id);
+            if (stored?.LargerThan(reading.Grouping) is { } variable)
+            {
+                return new SaveOutcome.VariableTooLarge(variable);
+            }
+
             var profile = (stored ?? new(id ?? ProfileId.New(), name, settings)) with { Name = name, Settings = settings, Reading = reading };
             return await PutAsync(profile, new() { Put = [profile] }).ConfigureAwait(false);
         });
@@ -51,9 +57,10 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     public Task<SaveVariableOutcome> SaveVariableAsync(ProfileId owner, Variable variable) =>
         RunAloneAsync<SaveVariableOutcome>(async () =>
         {
-            if (Profiles.Single(profile => profile.Id == owner).With(variable).Value is not { } changed)
+            var result = Profiles.Single(profile => profile.Id == owner).With(variable);
+            if (result.Value is not { } changed)
             {
-                return new SaveVariableOutcome.NameInUse();
+                return result.Error == InputError.LargerThanLimit ? new SaveVariableOutcome.LargerThanLimit() : new SaveVariableOutcome.NameInUse();
             }
 
             if (await WriteAsync(new() { PutVariables = [new(owner, variable)] }).ConfigureAwait(false) is { } failure)

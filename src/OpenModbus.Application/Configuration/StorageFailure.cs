@@ -14,6 +14,9 @@ public enum StorageFailure
 
     /// <summary>Another window stored a profile with the same name.</summary>
     NameInUse,
+
+    /// <summary>Another window changed the connection in a way that does not allow this change.</summary>
+    Conflict,
     Damaged,
     Other,
 }

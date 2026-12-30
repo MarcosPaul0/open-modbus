@@ -51,6 +51,7 @@ internal sealed class EnglishTexts : Texts
     public override string CannotOpenFile => "The file could not be opened";
     public override string DiskFull => "The disk is full";
     public override string FileInUse => "Another program is using the file";
+    public override string ChangedElsewhere => "Another window changed this connection";
     public override string FileDamaged => "The file is damaged";
     public override string FileFailed => "The file could not be read or written";
     public override string NotSaved(string reason) => $"Not saved. {reason}.";
@@ -86,6 +87,14 @@ internal sealed class EnglishTexts : Texts
     public override string BlankOrRange(int min, int max) => $"Blank, or from {min} to {max}";
     public override string EveryInterval(int milliseconds) => $"Every {milliseconds} ms";
     public override string EveryIntervalOfConnection(int milliseconds) => $"Every {milliseconds} ms (connection)";
+    public override string Advanced => "Advanced";
+    public override string GroupNeighbors => "Read neighboring variables together";
+    public override string LargestGap => "Largest gap (addresses)";
+    public override string LargestGapHint => "Unused addresses read to join two variables";
+    public override string MaxRegisters => "Registers per request";
+    public override string MaxBits => "Bits per request";
+    public override string VariableTooLarge(string variable, int registers) => $"The variable \"{variable}\" has {registers} registers";
+    public override string LargerThanLimit(int registers, int limit) => $"It has {registers} registers, and the limit of the connection is {limit}";
     public override string PickFromReading => "Look for addresses in a one-off reading";
     public override string WaitingForValue => "Waiting for the first value…";
     public override string OutOfDate => "Out of date";
