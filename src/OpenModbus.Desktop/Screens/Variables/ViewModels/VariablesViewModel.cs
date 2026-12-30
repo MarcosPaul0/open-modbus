@@ -15,7 +15,8 @@ namespace OpenModbus.Desktop.Screens.Variables;
 /// <summary>The variables of the open connection, with the values that the observation brings.</summary>
 internal sealed partial class VariablesViewModel : ObservableObject
 {
-    private readonly Workspace _workspace;
+    private readonly SaveVariable _saveVariable;
+    private readonly RemoveVariable _removeVariable;
     private readonly VariableObserver _observer;
     private readonly Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> _createEditor;
     private readonly Questions _questions;
@@ -24,14 +25,15 @@ internal sealed partial class VariablesViewModel : ObservableObject
     private ConnectionProfile? _connection;
 
     public VariablesViewModel(
-        Workspace workspace,
+        SaveVariable saveVariable,
+        RemoveVariable removeVariable,
         VariableObserver observer,
         Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> createEditor,
         Questions questions,
         OperationMessage message,
         Localizer localizer)
     {
-        (_workspace, _observer, _createEditor, _questions, Message, _localizer) = (workspace, observer, createEditor, questions, message, localizer);
+        (_saveVariable, _removeVariable, _observer, _createEditor, _questions, Message, _localizer) = (saveVariable, removeVariable, observer, createEditor, questions, message, localizer);
         var refresh = new PostedRefresh(ShowReadings);
         observer.Changed += (_, _) => refresh.Request();
         localizer.PropertyChanged += (_, _) =>
@@ -139,7 +141,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
             ButtonVariant.Destructive));
         if (answer == Answer.Confirm)
         {
-            await ChangeAsync(row, () => _workspace.RemoveVariableAsync(_connection!.Id, row.Variable.Id));
+            await ChangeAsync(row, () => _removeVariable.ExecuteAsync(_connection!.Id, row.Variable.Id));
         }
     }
 
@@ -147,7 +149,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
     public void Observe(VariableRow row, bool isObserved)
     {
         Message.Clear();
-        _ = ChangeAsync(row, () => _workspace.SaveVariableAsync(_connection!.Id, row.Variable.WithObserved(isObserved)));
+        _ = ChangeAsync(row, () => _saveVariable.ExecuteAsync(_connection!.Id, row.Variable.WithObserved(isObserved)));
     }
 
     [RelayCommand]

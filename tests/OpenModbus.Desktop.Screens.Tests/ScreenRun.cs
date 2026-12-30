@@ -47,7 +47,7 @@ internal sealed class ScreenRun : IDisposable
         services.AddSingleton(provider => new HeldConnector((IModbusConnector)ActivatorUtilities.CreateInstance(provider, connector)));
         services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
         _services = CompositionRoot.Build(services);
-        _services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        _services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         _services.GetRequiredService<VariableObserver>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
@@ -169,7 +169,7 @@ internal sealed class ScreenRun : IDisposable
             endpoint,
             UnitId.Create(int.Parse(unit, CultureInfo.InvariantCulture)).Value!,
             ResponseTimeout.Create(int.Parse(timeout, CultureInfo.InvariantCulture)).Value!);
-        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings, reading ?? ReadingOptions.Default);
+        var stored = await _services.GetRequiredService<SaveProfile>().ExecuteAsync(null, ProfileName.Create(name).Value!, settings, reading ?? ReadingOptions.Default);
         Assert.IsType<SaveOutcome.Saved>(stored);
         ViewModel.Refresh();
         await ConnectStoredAsync(name);
@@ -266,11 +266,11 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>Stores connections without typing them, for the tests that need many. The next change shows them.</summary>
     public async Task StoreAsync(IEnumerable<string> names)
     {
-        var workspace = _services.GetRequiredService<Workspace>();
+        var saveProfile = _services.GetRequiredService<SaveProfile>();
         var settings = new TcpSettings(new(ServerHost.Create("plc.local").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!);
         foreach (var name in names)
         {
-            await workspace.SaveAsync(null, ProfileName.Create(name).Value!, settings, ReadingOptions.Default);
+            await saveProfile.ExecuteAsync(null, ProfileName.Create(name).Value!, settings, ReadingOptions.Default);
         }
     }
 
@@ -291,7 +291,7 @@ internal sealed class ScreenRun : IDisposable
         StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved, interval);
 
     private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved, int? interval = null, int address = 1) =>
-        Assert.IsType<SaveVariableOutcome.Saved>(await _services.GetRequiredService<Workspace>().SaveVariableAsync(Stored[0].Id, Variable.Create(
+        Assert.IsType<SaveVariableOutcome.Saved>(await _services.GetRequiredService<SaveVariable>().ExecuteAsync(Stored[0].Id, Variable.Create(
             VariableId.New(),
             VariableName.Create(name).Value!,
             VariableDescription.Create("").Value!,

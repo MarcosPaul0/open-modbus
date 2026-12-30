@@ -13,6 +13,10 @@ namespace OpenModbus.Desktop.Screens.Connections;
 internal sealed partial class ConnectionsViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
+    private readonly DuplicateProfile _duplicateProfile;
+    private readonly RemoveProfile _removeProfile;
+    private readonly ImportProfiles _importProfiles;
+    private readonly ExportProfiles _exportProfiles;
     private readonly DeviceSession _session;
     private readonly Func<ConnectionProfile?, ConnectionEditorViewModel> _createEditor;
     private readonly IFilePicker _files;
@@ -23,6 +27,10 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
     public ConnectionsViewModel(
         Workspace workspace,
+        DuplicateProfile duplicateProfile,
+        RemoveProfile removeProfile,
+        ImportProfiles importProfiles,
+        ExportProfiles exportProfiles,
         DeviceSession session,
         Func<ConnectionProfile?, ConnectionEditorViewModel> createEditor,
         IFilePicker files,
@@ -30,7 +38,8 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         OperationMessage message,
         Localizer localizer)
     {
-        (_workspace, _session, _createEditor, _files, _questions, Message, _localizer) = (workspace, session, createEditor, files, questions, message, localizer);
+        (_workspace, _duplicateProfile, _removeProfile, _importProfiles, _exportProfiles) = (workspace, duplicateProfile, removeProfile, importProfiles, exportProfiles);
+        (_session, _createEditor, _files, _questions, Message, _localizer) = (session, createEditor, files, questions, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -138,7 +147,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task DuplicateAsync(ConnectionProfile connection) => await RunAsync(async () =>
     {
-        switch (await _workspace.DuplicateAsync(connection, Texts.CopyMarker))
+        switch (await _duplicateProfile.ExecuteAsync(connection, Texts.CopyMarker))
         {
             case SaveOutcome.Saved:
                 Message.ShowSuccess(texts => texts.ConnectionSaved);
@@ -162,7 +171,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             texts => texts.Remove,
             texts => texts.Cancel,
             ButtonVariant.Destructive));
-        if (answer == Answer.Confirm && await _workspace.RemoveAsync(connection) is { } failure)
+        if (answer == Answer.Confirm && await _removeProfile.ExecuteAsync(connection) is { } failure)
         {
             Report(failure);
         }
@@ -203,7 +212,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
             return;
         }
 
-        switch (await _workspace.ImportAsync(path, CancellationToken.None))
+        switch (await _importProfiles.ExecuteAsync(path, CancellationToken.None))
         {
             case ImportOutcome.Imported(var count):
                 Message.ShowSuccess(texts => texts.ProfilesImported(count));
@@ -236,7 +245,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         }
 
         var count = connection is null ? Connections.Count : 1;
-        if (await _workspace.ExportAsync(path, connection, CancellationToken.None) is { } failure)
+        if (await _exportProfiles.ExecuteAsync(path, connection, CancellationToken.None) is { } failure)
         {
             Message.ShowFailure(texts => texts.NotExported(texts.StorageFailure(failure)));
             return;

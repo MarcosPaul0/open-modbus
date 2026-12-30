@@ -29,7 +29,7 @@ src/
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
     Configuration/                profiles and preferences in memory as they are stored, and the ports to store them
-      UseCases/                   planned
+      UseCases/                   one operation per class: load, save, duplicate, remove, import, export
       Services/
       Ports/
       Outcomes/

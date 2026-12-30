@@ -54,7 +54,7 @@ public sealed class ApplicationRun
         var folder = Directory.CreateTempSubdirectory("openmodbus-test-");
         var services = CompositionRoot.Build(CompositionRoot.CreateServices(folder.FullName));
         // Program does the same before the window opens.
-        services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         RegisteredViewModel = services.GetRequiredService<MainWindowViewModel>();
 
         var thread = new Thread(() => ExitCode = Program.CreateAppBuilder(services)

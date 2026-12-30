@@ -37,6 +37,7 @@ internal static class CompositionRoot
             .AddSingleton<Func<ConnectionProfile?, ConnectionEditorViewModel>>(services => connection => new(
                 connection,
                 services.GetRequiredService<Workspace>(),
+                services.GetRequiredService<SaveProfile>(),
                 services.GetRequiredService<DeviceSession>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
@@ -44,7 +45,7 @@ internal static class CompositionRoot
                 owner,
                 variable,
                 start,
-                services.GetRequiredService<Workspace>(),
+                services.GetRequiredService<SaveVariable>(),
                 services.GetRequiredService<DeviceSession>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
