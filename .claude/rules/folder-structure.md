@@ -6,6 +6,8 @@ Folders marked *planned* do not exist yet. Create one when a feature adds the fi
 OpenModbus.slnx
 Directory.Build.props             compiler settings shared by every project
 Directory.Packages.props          every NuGet version; a .csproj never states one
+.jscpd.json                       limits of duplicated code
+.github/workflows/                quality gates of the pull requests
 docs/                             product requirements
 .specs/                           roadmap, decisions and feature specs; local, ignored by git
 .claude/rules/                    these rules
@@ -52,6 +54,7 @@ tests/
   OpenModbus.Infrastructure.Tests/ adapters, against the simulator
   OpenModbus.Desktop.Tests/       composition root and the life of the application
   OpenModbus.Desktop.Screens.Tests/ screens, used through mouse and keyboard, without a display
+  OpenModbus.QualityGates/        limits of coverage, a program that the pull requests run
   OpenModbus.Simulator/           simulated Modbus server, a program that the tests also use
 ```
 

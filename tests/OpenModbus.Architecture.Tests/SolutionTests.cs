@@ -31,6 +31,11 @@ public sealed class SolutionTests
             Assert.Equal("net10.0", Repository.Evaluated[Path.GetFileNameWithoutExtension(path)].TargetFramework));
     }
 
+    [Theory(DisplayName = "GATE-07 a warning of a tool other than the compiler, such as Avalonia's XAML, is a build error")]
+    [MemberData(nameof(AllProjects))]
+    public void ToolWarningsAreErrors(string projectName) =>
+        Assert.Equal("true", Repository.Evaluated[projectName].MSBuildTreatWarningsAsErrors);
+
     [Theory(DisplayName = "FOUND-02 every compiler warning is a build error")]
     [MemberData(nameof(AllProjects))]
     public void WarningsAreErrors(string projectName)

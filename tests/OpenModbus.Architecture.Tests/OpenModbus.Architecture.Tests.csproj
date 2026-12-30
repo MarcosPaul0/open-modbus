@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../src/OpenModbus.Desktop/OpenModbus.Desktop.csproj" />
+    <ProjectReference Include="../OpenModbus.QualityGates/OpenModbus.QualityGates.csproj" />
     <PackageReference Include="TngTech.ArchUnitNET" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 </Project>

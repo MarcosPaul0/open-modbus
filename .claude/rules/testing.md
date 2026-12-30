@@ -28,6 +28,10 @@ Create `tests/OpenModbus.<Layer>.Tests` with the first code of that layer, and a
 - A test that needs a real device or serial port does not belong in the default suite.
 - A rule that forbids something also needs a sample that breaks it, to prove that the rule detects it.
 
+## Coverage
+
+Each layer keeps at least 90% of its lines and 85% of its branches covered; a pull request below that fails. Add the missing test, never an exclusion. Do not run two parts of one test project with `--coverage` at the same time in one clone: they damage each other's result.
+
 ## Commands
 
 ```bash
