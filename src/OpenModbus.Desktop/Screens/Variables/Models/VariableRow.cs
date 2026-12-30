@@ -11,7 +11,7 @@ namespace OpenModbus.Desktop.Screens.Variables;
 /// </summary>
 internal sealed class VariableRow(Variable variable, VariablesViewModel table) : ObservableObject
 {
-    private VariableReading? _reading;
+    private VariableStatus _status = VariableStatus.Unknown;
     private bool? _asked;
 
     public VariablesViewModel Table => table;
@@ -59,7 +59,9 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     /// <summary>How often it is read, and whether that comes from the connection.</summary>
     public string Interval => Variable.Interval is { } own ? Texts.EveryInterval(own.Value) : Texts.EveryIntervalOfConnection(table.Interval.Value);
 
-    public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
+    private VariableReading? Reading => _status.Reading;
+
+    public string? Value => Reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
 
     public string? Unit => Value is not null && Display?.Unit is { Length: > 0 } unit ? unit : null;
 
@@ -69,7 +71,7 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     public bool IsLong => Value?.Length > 14;
 
     /// <summary>What the user should know about the value. A good one needs no words.</summary>
-    public string? State => (Variable.IsObserved, _reading) switch
+    public string? State => (Variable.IsObserved, Reading) switch
     {
         (false, _) => Texts.NotObserved,
         (_, null) => Texts.WaitingForValue,
@@ -78,20 +80,23 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
         _ => null,
     };
 
-    public bool IsRefused => _reading is VariableReading.Refused;
+    public bool IsRefused => Reading is VariableReading.Refused;
+
+    /// <summary>When the value was read or, while the device refuses the variable, when the last one was.</summary>
+    public string? Time => _status.ReadAt is not { } at ? null : IsRefused ? Texts.LastValueAt(table.Moment(at)) : table.Moment(at);
 
     private NumberDisplay? Display => (Variable.Interpretation as Domain.Variables.Interpretation.Number)?.Display;
 
     private Texts Texts => table.Texts;
 
-    public void Show(Variable variable, VariableReading? reading)
+    public void Show(Variable variable, VariableStatus status)
     {
-        if (variable == Variable && reading == _reading)
+        if (variable == Variable && status == _status)
         {
             return;
         }
 
-        (Variable, _reading) = (variable, reading);
+        (Variable, _status) = (variable, status);
         Refresh();
     }
 

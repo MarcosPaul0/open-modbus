@@ -47,6 +47,15 @@ public sealed class VariableObserver : IDisposable
         }
     }
 
+    /// <summary>The reading together with what else is known, all of the same moment.</summary>
+    public VariableStatus StatusOf(VariableId id)
+    {
+        lock (_gate)
+        {
+            return _observed.StatusOf(id);
+        }
+    }
+
     /// <summary>Starts with nothing read. The previous observation must have been stopped.</summary>
     public void Start(ConnectionProfile connection)
     {

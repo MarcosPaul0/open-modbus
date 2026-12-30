@@ -117,6 +117,12 @@ internal abstract class Texts
     public abstract string PickFromReading { get; }
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }
+    public abstract string LastValueAt(string time);
+
+    /// <summary>A moment in the zone of the user, with its date when that is not today.</summary>
+    public string Moment(DateTimeOffset local, bool isToday) => local.ToString(isToday ? "HH:mm:ss" : $"{DateFormat} HH:mm:ss", CultureInfo.InvariantCulture);
+
+    protected abstract string DateFormat { get; }
     public abstract string Reconnect { get; }
     public abstract string NotReconnected(string reason);
     public abstract string NextAttempt(int attempt, int limit, int seconds);

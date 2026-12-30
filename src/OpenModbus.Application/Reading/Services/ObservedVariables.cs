@@ -11,6 +11,7 @@ namespace OpenModbus.Application.Reading;
 internal sealed class ObservedVariables(TimeProvider time)
 {
     private readonly Dictionary<VariableId, VariableReading> _readings = [];
+    private readonly Dictionary<VariableId, DateTimeOffset> _readAt = [];
 
     // Another object after each change of what is observed, so that a batch notices it.
     private Dictionary<VariableId, Question> _questions = [];
@@ -27,10 +28,13 @@ internal sealed class ObservedVariables(TimeProvider time)
 
     public VariableReading? ReadingOf(VariableId id) => _readings.GetValueOrDefault(id);
 
+    public VariableStatus StatusOf(VariableId id) => new(ReadingOf(id), _readAt.TryGetValue(id, out var at) ? at : null);
+
     public void Clear()
     {
         _questions = [];
         _readings.Clear();
+        _readAt.Clear();
     }
 
     /// <summary>Counts the schedule from now on.</summary>
@@ -55,13 +59,13 @@ internal sealed class ObservedVariables(TimeProvider time)
             {
                 isSame = false;
                 _questions.Add(variable.Id, new(variable, interval));
-                _readings.Remove(variable.Id);
+                Forget(variable.Id);
             }
         }
 
         foreach (var id in _readings.Keys.Where(id => !_questions.ContainsKey(id)).ToList())
         {
-            _readings.Remove(id);
+            Forget(id);
         }
 
         _grouping = connection.Reading.Grouping;
@@ -124,6 +128,10 @@ internal sealed class ObservedVariables(TimeProvider time)
         foreach (var variable in request.Variables.Where(variable => IsCurrent(variable.Id, batch)))
         {
             _readings[variable.Id] = reading(variable);
+            if (_readings[variable.Id] is VariableReading.Value)
+            {
+                _readAt[variable.Id] = time.GetUtcNow();
+            }
         }
     }
 
@@ -138,6 +146,12 @@ internal sealed class ObservedVariables(TimeProvider time)
                 question.Due = question.Interval.NextAfter(now);
             }
         }
+    }
+
+    private void Forget(VariableId id)
+    {
+        _readings.Remove(id);
+        _readAt.Remove(id);
     }
 
     private bool IsCurrent(VariableId id, Batch batch) => _questions.GetValueOrDefault(id) == batch.Asked[id];

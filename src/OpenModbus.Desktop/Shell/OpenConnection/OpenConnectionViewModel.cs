@@ -180,6 +180,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             // Nothing may come between the last change and the list, which would miss it.
             await Variables.WhenIdleAsync();
             _session.Disconnect();
+            Variables.Close();
         }
         finally
         {

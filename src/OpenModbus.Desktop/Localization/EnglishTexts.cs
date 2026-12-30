@@ -99,6 +99,8 @@ internal sealed class EnglishTexts : Texts
     public override string PickFromReading => "Look for addresses in a one-off reading";
     public override string WaitingForValue => "Waiting for the first value…";
     public override string OutOfDate => "Out of date";
+    public override string LastValueAt(string time) => $"Last value at {time}";
+    protected override string DateFormat => "MM/dd/yyyy";
     public override string Reconnect => "Reconnect";
     public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";
     public override string NextAttempt(int attempt, int limit, int seconds) => $"Attempt {attempt} of {limit} in {seconds} s";

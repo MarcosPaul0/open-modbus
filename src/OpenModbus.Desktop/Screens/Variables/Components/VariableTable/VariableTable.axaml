@@ -82,6 +82,13 @@
                                TextWrapping="Wrap"
                                Text="{Binding State}"
                                IsVisible="{Binding State, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Name="VariableTime"
+                               Classes="caption"
+                               HorizontalAlignment="Right"
+                               TextAlignment="Right"
+                               TextWrapping="Wrap"
+                               Text="{Binding Time}"
+                               IsVisible="{Binding Time, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </StackPanel>
                   <ui:Button Grid.Column="4"
                              Name="VariableActions"

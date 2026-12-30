@@ -20,7 +20,11 @@ internal sealed partial class VariablesViewModel : ObservableObject
     private readonly VariableObserver _observer;
     private readonly Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> _createEditor;
     private readonly Questions _questions;
+    private readonly TimeProvider _time;
     private readonly Localizer _localizer;
+    private readonly PostedRefresh _dayRefresh;
+    private ITimer? _dayWatch;
+    private DateOnly _today;
     private Task _action = Task.CompletedTask;
     private ConnectionProfile? _connection;
 
@@ -31,9 +35,11 @@ internal sealed partial class VariablesViewModel : ObservableObject
         Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> createEditor,
         Questions questions,
         OperationMessage message,
+        TimeProvider time,
         Localizer localizer)
     {
-        (_saveVariable, _removeVariable, _observer, _createEditor, _questions, Message, _localizer) = (saveVariable, removeVariable, observer, createEditor, questions, message, localizer);
+        (_saveVariable, _removeVariable, _observer, _createEditor, _questions, Message, _time, _localizer) = (saveVariable, removeVariable, observer, createEditor, questions, message, time, localizer);
+        _dayRefresh = new(FollowDay);
         var refresh = new PostedRefresh(ShowReadings);
         observer.Changed += (_, _) => refresh.Request();
         localizer.PropertyChanged += (_, _) =>
@@ -85,9 +91,24 @@ internal sealed partial class VariablesViewModel : ObservableObject
     {
         Message.Clear();
         Rows.Clear();
+        _today = LocalDay(_time.GetUtcNow());
+
+        // A single wait until midnight would be late after the computer slept.
+        _dayWatch?.Dispose();
+        _dayWatch = _time.CreateTimer(_ => _dayRefresh.Request(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         List(connection);
         OnPropertyChanged(nameof(EmptyText));
     }
+
+    /// <summary>The connection is not on screen any more.</summary>
+    public void Close()
+    {
+        _dayWatch?.Dispose();
+        _dayWatch = null;
+    }
+
+    /// <summary>A moment as the clock of the user showed it.</summary>
+    public string Moment(DateTimeOffset at) => Texts.Moment(TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone), LocalDay(at) == _today);
 
     /// <summary>Makes these variables, and no other, stand out from the rest.</summary>
     public void Highlight(IReadOnlyList<Variable> variables)
@@ -252,19 +273,38 @@ internal sealed partial class VariablesViewModel : ObservableObject
                 Rows.Move(current, index);
             }
 
-            row.Show(variable, _observer.ReadingOf(variable.Id));
+            row.Show(variable, _observer.StatusOf(variable.Id));
         }
 
         IsEmpty = Rows.Count == 0;
         Changed?.Invoke(this, connection);
     }
 
+    private DateOnly LocalDay(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone).DateTime);
+
+    /// <summary>Gives every row its date when the day of the user changes, also the ones that nothing else refreshes.</summary>
+    private void FollowDay()
+    {
+        var today = LocalDay(_time.GetUtcNow());
+        if (today == _today)
+        {
+            return;
+        }
+
+        _today = today;
+        foreach (var row in Rows)
+        {
+            row.Refresh();
+        }
+    }
+
     private void ShowReadings()
     {
+        FollowDay();
         OnPropertyChanged(nameof(Summary));
         foreach (var row in Rows)
         {
-            row.Show(row.Variable, _observer.ReadingOf(row.Variable.Id));
+            row.Show(row.Variable, _observer.StatusOf(row.Variable.Id));
         }
     }
 }
