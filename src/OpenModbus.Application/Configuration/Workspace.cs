@@ -122,11 +122,11 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         {
             var taken = TakenKeys();
             List<ConnectionProfile> added = [];
-            foreach (var (name, settings, variables) in imported)
+            foreach (var (name, settings, reading, variables) in imported)
             {
                 var free = name.FirstFree("", taken);
                 taken.Add(free.Key);
-                added.Add(new(ProfileId.New(), free, settings) { Variables = variables });
+                added.Add(new(ProfileId.New(), free, settings) { Reading = reading, Variables = variables });
             }
 
             if (await WriteAsync(Adding(added)).ConfigureAwait(false) is { } failure)

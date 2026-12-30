@@ -287,10 +287,10 @@ internal sealed class ScreenRun : IDisposable
     }
 
     /// <summary>Stores a text in the only connection without typing it.</summary>
-    public Task StoreTextAsync(string name, int registers, bool isObserved) =>
-        StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved);
+    public Task StoreTextAsync(string name, int registers, bool isObserved, int? interval = null) =>
+        StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved, interval);
 
-    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved) =>
+    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved, int? interval = null) =>
         Assert.IsType<SaveVariableOutcome.Saved>(await _services.GetRequiredService<Workspace>().SaveVariableAsync(Stored[0].Id, Variable.Create(
             VariableId.New(),
             VariableName.Create(name).Value!,
@@ -299,7 +299,7 @@ internal sealed class ScreenRun : IDisposable
             ModbusAddress.Create(1, AddressBase.Zero).Value!,
             AddressBase.Zero,
             interpretation,
-            interval: null,
+            interval is { } own ? ReadInterval.Create(own).Value : null,
             isObserved).Value!));
 
     /// <summary>Clicks an action of the list or, given a connection, of its menu, without waiting for its end.</summary>

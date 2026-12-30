@@ -3,6 +3,7 @@ using System.Text.Json;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Infrastructure.Persistence;
@@ -10,10 +11,13 @@ namespace OpenModbus.Infrastructure.Persistence;
 internal sealed class JsonProfileFile : IProfileFile
 {
     private const string Format = "openmodbus-profiles";
-    private const int FormatVersion = 2;
+    private const int FormatVersion = 3;
 
     /// <summary>The version before variables existed.</summary>
     private const int FirstVersion = 1;
+
+    /// <summary>The version before intervals and grouping existed.</summary>
+    private const int SecondVersion = 2;
 
     private const string Tcp = "tcp";
 
@@ -102,6 +106,11 @@ internal sealed class JsonProfileFile : IProfileFile
             writer.WriteNumber("port", settings.Endpoint.Port.Value);
             writer.WriteNumber("unitId", settings.Unit.Value);
             writer.WriteNumber("timeoutMs", settings.Timeout.Value);
+            writer.WriteNumber("intervalMs", profile.Reading.Interval.Value);
+            writer.WriteBoolean("grouped", profile.Reading.Grouping.IsOn);
+            writer.WriteNumber("largestGap", profile.Reading.Grouping.LargestGap);
+            writer.WriteNumber("maxRegisters", profile.Reading.Grouping.MaxRegisters);
+            writer.WriteNumber("maxBits", profile.Reading.Grouping.MaxBits);
             writer.WriteStartArray("variables");
             foreach (var variable in profile.Variables)
             {
@@ -134,6 +143,7 @@ internal sealed class JsonProfileFile : IProfileFile
         Write(writer, "offset", variable.Offset);
         Write(writer, "decimals", variable.Decimals);
         Write(writer, "unit", variable.Unit);
+        Write(writer, "intervalMs", variable.IntervalMs);
         Write(writer, "observed", variable.IsObserved);
         writer.WriteEndObject();
     }
@@ -182,7 +192,7 @@ internal sealed class JsonProfileFile : IProfileFile
         List<ImportedProfile> imported = [];
         foreach (var (index, element) in profiles.EnumerateArray().Index())
         {
-            if (ReadProfile(element, hasVariables: version > FirstVersion) is not { } profile)
+            if (ReadProfile(element, version) is not { } profile)
             {
                 return new ProfileFileOutcome.InvalidProfile(index + 1, ProfileName.Create(Text(element, "name")).Value?.Value);
             }
@@ -193,19 +203,31 @@ internal sealed class JsonProfileFile : IProfileFile
         return imported.Count == 0 ? new ProfileFileOutcome.NoProfile() : new ProfileFileOutcome.Read(imported);
     }
 
-    private static ImportedProfile? ReadProfile(JsonElement element, bool hasVariables) =>
+    private static ImportedProfile? ReadProfile(JsonElement element, int version) =>
         Text(element, "type") == Tcp
         && ProfileName.Create(Text(element, "name")).Value is { } name
         && ServerHost.Create(Text(element, "host")).Value is { } host
         && Valid(element, "port", TcpPort.Create) is { } port
         && Valid(element, "unitId", UnitId.Create) is { } unit
         && Valid(element, "timeoutMs", ResponseTimeout.Create) is { } timeout
-        && (hasVariables ? ReadVariables(element) : []) is { } variables
-            ? new(name, new(new(host, port), unit, timeout), variables)
+        && (version > SecondVersion ? ReadReading(element) : ReadingOptions.Default) is { } reading
+        && (version > FirstVersion ? ReadVariables(element, version) : []) is { } variables
+        && variables.All(variable => reading.Grouping.Allows(variable.Range))
+            ? new(name, new(new(host, port), unit, timeout), reading, variables)
+            : null;
+
+    private static ReadingOptions? ReadReading(JsonElement profile) =>
+        Valid(profile, "intervalMs", ReadInterval.Create) is { } interval
+        && Flag(profile, "grouped") is { } isOn
+        && Number(profile, "largestGap") is { } gap
+        && Number(profile, "maxRegisters") is { } registers
+        && Number(profile, "maxBits") is { } bits
+        && Grouping.Create(isOn, gap, registers, bits).Value is { } grouping
+            ? new(interval, grouping)
             : null;
 
     /// <summary>The variables of a profile, or null when one of them is invalid or two have the same name.</summary>
-    private static IReadOnlyList<Variable>? ReadVariables(JsonElement profile)
+    private static IReadOnlyList<Variable>? ReadVariables(JsonElement profile, int version)
     {
         if (!profile.TryGetProperty("variables", out var elements))
         {
@@ -221,7 +243,7 @@ internal sealed class JsonProfileFile : IProfileFile
         HashSet<string> taken = [];
         foreach (var element in elements.EnumerateArray())
         {
-            if (ReadVariable(element) is not { } variable || !taken.Add(variable.Name.Key))
+            if (ReadVariable(element, version) is not { } variable || !taken.Add(variable.Name.Key))
             {
                 return null;
             }
@@ -232,11 +254,15 @@ internal sealed class JsonProfileFile : IProfileFile
         return variables;
     }
 
-    private static Variable? ReadVariable(JsonElement element)
+    private static Variable? ReadVariable(JsonElement element, int version)
     {
-        // These two may be missing, so a value of another kind must not count as missing.
+        // Before that version it was one more unknown property.
+        var hasInterval = version > SecondVersion && IsPresent(element, "intervalMs");
+
+        // These may be missing, so a value of another kind must not count as missing.
         if (IsPresent(element, "description") && Text(element, "description") is null
-            || IsPresent(element, "decimals") && Number(element, "decimals") is null)
+            || IsPresent(element, "decimals") && Number(element, "decimals") is null
+            || hasInterval && Number(element, "intervalMs") is null)
         {
             return null;
         }
@@ -256,7 +282,7 @@ internal sealed class JsonProfileFile : IProfileFile
             Offset: Text(element, "offset"),
             Decimals: Number(element, "decimals"),
             Unit: Text(element, "unit"),
-            IntervalMs: null,
+            IntervalMs: hasInterval ? Number(element, "intervalMs") : null,
             IsObserved: Flag(element, "observed")).ToVariable(VariableId.New());
     }
 
