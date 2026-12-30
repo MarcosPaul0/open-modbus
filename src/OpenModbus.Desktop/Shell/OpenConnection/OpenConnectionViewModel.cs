@@ -173,8 +173,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         IsLeaving = true;
         try
         {
-            await Reading.StopAsync();
+            // First, because cancelling a read closes the connection, and leaving it is not a drop.
             await _reconnector.StopAsync();
+            await Reading.StopAsync();
             await _observer.StopAsync();
 
             // Nothing may come between the last change and the list, which would miss it.

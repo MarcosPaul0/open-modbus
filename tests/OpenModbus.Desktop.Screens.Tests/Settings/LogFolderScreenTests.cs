@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using OpenModbus.Desktop.Shell;
 using OpenModbus.Simulator;
 
 namespace OpenModbus.Desktop.Screens.Tests.Settings;
@@ -75,6 +76,34 @@ public sealed class LogFolderScreenTests
                 Assert.EndsWith(" by=user", lines[^1], StringComparison.Ordinal);
             }
         }
+    }
+
+    [AvaloniaFact(DisplayName = "LIVE-60 returning to the list during a one-off read is not a drop, and writes nothing")]
+    public async Task LogsNoDropWhenLeaving()
+    {
+        using var run = new ScreenRun();
+        await run.ConnectAsync(timeout: "60000");
+        run.Server.StaySilent();
+        run.Click("Read");
+        await run.Server.WaitForRequestsAsync(1, TestContext.Current.CancellationToken);
+
+        await run.LeaveAsync();
+
+        Assert.Equal(["Boiler"], run.Connections);
+        Assert.False(Directory.Exists(Path.Combine(run.Folder.Path, "logs")));
+    }
+
+    [Fact(DisplayName = "LIVE-68 on Linux a program that fails, or that does not exist, did not open the folder, and one that goes on did")]
+    public async Task TellsWhetherProgramOpened()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux opens a folder through another program.");
+        using var folder = new TemporaryFolder();
+        var patience = TimeSpan.FromSeconds(20);
+
+        Assert.True(await WindowFolderOpener.RunAsync("true", folder.Path, patience));
+        Assert.False(await WindowFolderOpener.RunAsync("false", folder.Path, patience));
+        Assert.False(await WindowFolderOpener.RunAsync("openmodbus-missing-program", folder.Path, patience));
+        Assert.True(await WindowFolderOpener.RunAsync("sleep", "2", TimeSpan.FromMilliseconds(50)));
     }
 
     private static async Task OpenAsync(ScreenRun run)
