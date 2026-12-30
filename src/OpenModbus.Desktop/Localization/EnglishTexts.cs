@@ -100,6 +100,11 @@ internal sealed class EnglishTexts : Texts
     public override string WaitingForValue => "Waiting for the first value…";
     public override string OutOfDate => "Out of date";
     public override string LastValueAt(string time) => $"Last value at {time}";
+    public override string Paused => "Paused";
+    public override string Pause => "Pause";
+    public override string Resume => "Resume";
+    public override string PauseAll => "Pause all";
+    public override string ResumeAll => "Resume all";
     protected override string DateFormat => "MM/dd/yyyy";
     public override string Reconnect => "Reconnect";
     public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";

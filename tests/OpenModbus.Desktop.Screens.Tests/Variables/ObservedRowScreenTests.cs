@@ -103,10 +103,14 @@ public sealed class ObservedRowScreenTests
         Press(PhysicalKey.ArrowDown);
         Assert.Equal(["First"], run.Highlighted);
         Press(PhysicalKey.Escape);
-        Press(PhysicalKey.Tab, RawInputModifiers.Shift);
-        Assert.True(run.InVariable<Control>("First", "VariableObserved").IsFocused);
-        Assert.Equal(["First"], run.Highlighted);
+        foreach (var control in new[] { "VariablePause", "VariableObserved" })
+        {
+            Press(PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.True(run.InVariable<Control>("First", control).IsFocused);
+            Assert.Equal(["First"], run.Highlighted);
+        }
 
+        Press(PhysicalKey.Tab);
         Press(PhysicalKey.Tab);
         Press(PhysicalKey.Tab);
         Assert.True(run.InVariable<Control>("Last", "VariableObserved").IsFocused);

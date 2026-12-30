@@ -20,7 +20,7 @@
   <ui:Card Padding="0">
     <Grid RowDefinitions="Auto,*">
       <Border Classes="row" Padding="16,12,16,8">
-        <Grid ColumnDefinitions="72,*,176,176,36" ColumnSpacing="16">
+        <Grid ColumnDefinitions="72,*,176,176,80" ColumnSpacing="16">
           <TextBlock Classes="columnHeader" Text="{Binding Texts.Observed}" />
           <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.ConnectionName}" />
           <TextBlock Grid.Column="2" Classes="columnHeader" Text="{Binding Texts.Address}" />
@@ -37,7 +37,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="screen:VariableRow">
               <Border Name="VariableRow" Classes="row" Classes.highlighted="{Binding IsHighlighted}">
-                <Grid ColumnDefinitions="72,*,176,176,36" ColumnSpacing="16">
+                <Grid ColumnDefinitions="72,*,176,176,80" ColumnSpacing="16">
                   <CheckBox Name="VariableObserved"
                             VerticalAlignment="Center"
                             IsChecked="{Binding IsObserved, Mode=TwoWay}"
@@ -76,7 +76,7 @@
                     </WrapPanel>
                     <TextBlock Name="VariableState"
                                Classes="caption"
-                               Classes.error="{Binding IsRefused}"
+                               Classes.error="{Binding IsFailing}"
                                HorizontalAlignment="Right"
                                TextAlignment="Right"
                                TextWrapping="Wrap"
@@ -90,21 +90,40 @@
                                Text="{Binding Time}"
                                IsVisible="{Binding Time, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </StackPanel>
-                  <ui:Button Grid.Column="4"
-                             Name="VariableActions"
-                             Variant="Outline"
-                             VerticalAlignment="Center"
-                             ToolTip.Tip="{Binding Table.Texts.MoreActions}"
-                             AutomationProperties.Name="{Binding Table.Texts.MoreActions}">
-                    <ui:Button.Flyout>
-                      <MenuFlyout Placement="BottomEdgeAlignedRight">
-                        <MenuItem Name="Edit" Header="{Binding Table.Texts.Edit}" Command="{Binding Table.EditCommand}" CommandParameter="{Binding}" />
-                        <Separator />
-                        <MenuItem Name="Remove" Header="{Binding Table.Texts.Remove}" Command="{Binding Table.RemoveCommand}" CommandParameter="{Binding}" />
-                      </MenuFlyout>
-                    </ui:Button.Flyout>
-                    <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
-                  </ui:Button>
+                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <ui:Button Name="VariablePause"
+                               Variant="Outline"
+                               Width="36"
+                               Padding="0"
+                               HorizontalContentAlignment="Center"
+                               IsVisible="{Binding CanPause}"
+                               Command="{Binding Table.TogglePauseCommand}"
+                               CommandParameter="{Binding}"
+                               ToolTip.Tip="{Binding PauseText}"
+                               AutomationProperties.Name="{Binding PauseLabel}">
+                      <Panel>
+                        <PathIcon Width="12" Height="12" IsVisible="{Binding IsRunning}" Data="M1,0 H4 V12 H1 Z M8,0 H11 V12 H8 Z" />
+                        <PathIcon Width="12" Height="12" IsVisible="{Binding IsPaused}" Data="M1,0 L11,6 L1,12 Z" />
+                      </Panel>
+                    </ui:Button>
+                    <ui:Button Name="VariableActions"
+                               Variant="Outline"
+                               Width="36"
+                               Padding="0"
+                               HorizontalContentAlignment="Center"
+                               VerticalAlignment="Center"
+                               ToolTip.Tip="{Binding Table.Texts.MoreActions}"
+                               AutomationProperties.Name="{Binding Table.Texts.MoreActions}">
+                      <ui:Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                          <MenuItem Name="Edit" Header="{Binding Table.Texts.Edit}" Command="{Binding Table.EditCommand}" CommandParameter="{Binding}" />
+                          <Separator />
+                          <MenuItem Name="Remove" Header="{Binding Table.Texts.Remove}" Command="{Binding Table.RemoveCommand}" CommandParameter="{Binding}" />
+                        </MenuFlyout>
+                      </ui:Button.Flyout>
+                      <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
+                    </ui:Button>
+                  </StackPanel>
                 </Grid>
               </Border>
             </DataTemplate>

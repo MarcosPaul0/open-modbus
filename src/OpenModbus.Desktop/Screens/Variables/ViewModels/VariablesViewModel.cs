@@ -46,6 +46,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(PauseAllText));
             OnPropertyChanged(nameof(EmptyText));
             foreach (var row in Rows)
             {
@@ -173,6 +174,46 @@ internal sealed partial class VariablesViewModel : ObservableObject
         _ = ChangeAsync(row, () => _saveVariable.ExecuteAsync(_connection!.Id, row.Variable.WithObserved(isObserved)));
     }
 
+    /// <summary>Stops reading a variable for now, or reads it again.</summary>
+    [RelayCommand]
+    private void TogglePause(VariableRow row)
+    {
+        if (row.IsPaused)
+        {
+            _observer.Resume(row.Variable.Id);
+        }
+        else
+        {
+            _observer.Pause(row.Variable.Id);
+        }
+
+        ShowReadings();
+    }
+
+    private IEnumerable<Variable> Observed => _connection?.Variables.Where(variable => variable.IsObserved) ?? [];
+
+    private bool IsEverythingPaused => Observed.All(variable => _observer.StatusOf(variable.Id).IsPaused);
+
+    private bool CanPauseAll => Observed.Any();
+
+    public string PauseAllText => CanPauseAll && IsEverythingPaused ? Texts.ResumeAll : Texts.PauseAll;
+
+    /// <summary>Pauses every observed variable or, when all of them are paused, resumes them.</summary>
+    [RelayCommand(CanExecute = nameof(CanPauseAll))]
+    private void TogglePauseAll()
+    {
+        if (IsEverythingPaused)
+        {
+            _observer.ResumeAll();
+        }
+        else
+        {
+            _observer.PauseAll();
+        }
+
+        ShowReadings();
+    }
+
     [RelayCommand]
     private void GoToReading() => ReadingRequested?.Invoke(this, EventArgs.Empty);
 
@@ -277,6 +318,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         }
 
         IsEmpty = Rows.Count == 0;
+        ShowPause();
         Changed?.Invoke(this, connection);
     }
 
@@ -298,10 +340,17 @@ internal sealed partial class VariablesViewModel : ObservableObject
         }
     }
 
+    private void ShowPause()
+    {
+        OnPropertyChanged(nameof(PauseAllText));
+        TogglePauseAllCommand.NotifyCanExecuteChanged();
+    }
+
     private void ShowReadings()
     {
         FollowDay();
         OnPropertyChanged(nameof(Summary));
+        ShowPause();
         foreach (var row in Rows)
         {
             row.Show(row.Variable, _observer.StatusOf(row.Variable.Id));

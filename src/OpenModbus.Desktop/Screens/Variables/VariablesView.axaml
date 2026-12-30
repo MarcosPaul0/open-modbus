@@ -7,13 +7,14 @@
              x:ClassModifier="internal"
              x:DataType="screen:VariablesViewModel">
   <Grid RowDefinitions="Auto,*" RowSpacing="12">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="36">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="36">
       <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
       <StackPanel Spacing="4" VerticalAlignment="Center">
         <TextBlock Name="VariablesSummary" Classes="caption" Text="{Binding Summary}" IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Name="VariablesMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
-      <ui:Button Grid.Column="1" Name="NewVariable" VerticalAlignment="Top" Content="{Binding Texts.NewVariable}" Command="{Binding NewCommand}" />
+      <ui:Button Grid.Column="1" Name="PauseAll" Variant="Outline" VerticalAlignment="Top" Content="{Binding PauseAllText}" Command="{Binding TogglePauseAllCommand}" />
+      <ui:Button Grid.Column="2" Name="NewVariable" VerticalAlignment="Top" Content="{Binding Texts.NewVariable}" Command="{Binding NewCommand}" />
     </Grid>
     <parts:VariableTable Grid.Row="1" IsVisible="{Binding HasVariables}" />
     <StackPanel Grid.Row="1" Name="NoVariable" IsVisible="{Binding IsEmpty}" MaxWidth="440" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">

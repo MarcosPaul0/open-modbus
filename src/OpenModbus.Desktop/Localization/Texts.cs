@@ -118,6 +118,11 @@ internal abstract class Texts
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }
     public abstract string LastValueAt(string time);
+    public abstract string Paused { get; }
+    public abstract string Pause { get; }
+    public abstract string Resume { get; }
+    public abstract string PauseAll { get; }
+    public abstract string ResumeAll { get; }
 
     /// <summary>A moment in the zone of the user, with its date when that is not today.</summary>
     public string Moment(DateTimeOffset local, bool isToday) => local.ToString(isToday ? "HH:mm:ss" : $"{DateFormat} HH:mm:ss", CultureInfo.InvariantCulture);

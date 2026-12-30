@@ -74,6 +74,7 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     public string? State => (Variable.IsObserved, Reading) switch
     {
         (false, _) => Texts.NotObserved,
+        _ when IsPaused => Texts.Paused,
         (_, null) => Texts.WaitingForValue,
         (_, VariableReading.Refused(var code)) => Texts.DeviceException(code),
         (_, VariableReading.Value { IsStale: true }) => Texts.OutOfDate,
@@ -81,6 +82,20 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     };
 
     public bool IsRefused => Reading is VariableReading.Refused;
+
+    public bool IsPaused => _status.IsPaused;
+
+    public bool CanPause => Variable.IsObserved;
+
+    public bool IsRunning => !IsPaused;
+
+    /// <summary>Whether the state is a problem, which one that nobody reads now is not.</summary>
+    public bool IsFailing => IsRefused && !IsPaused;
+
+    public string PauseText => IsPaused ? Texts.Resume : Texts.Pause;
+
+    /// <summary>Names the button for a screen reader, which does not see the row around it.</summary>
+    public string PauseLabel => $"{PauseText}: {Name}";
 
     /// <summary>When the value was read or, while the device refuses the variable, when the last one was.</summary>
     public string? Time => _status.ReadAt is not { } at ? null : IsRefused ? Texts.LastValueAt(table.Moment(at)) : table.Moment(at);

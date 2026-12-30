@@ -35,7 +35,7 @@ public sealed class VariableObserver : IDisposable
     /// <summary>The request of the observation that made the connection drop, or null.</summary>
     public PlannedRequest? DroppedBy { get; private set; }
 
-    /// <summary>Null while nothing is observed, and until it is counted, which happens in the background.</summary>
+    /// <summary>Null while there is nothing to read, and until it is counted, which happens in the background.</summary>
     public ReadSummary? Summary { get; private set; }
 
     /// <summary>What the variable gave last, or null while it waits for the first answer.</summary>
@@ -89,6 +89,17 @@ public sealed class VariableObserver : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Stops reading a variable, which keeps its last value.</summary>
+    public void Pause(VariableId id) => SetPaused(id, isPaused: true);
+
+    /// <summary>Reads a paused variable again, at once.</summary>
+    public void Resume(VariableId id) => SetPaused(id, isPaused: false);
+
+    /// <summary>Pauses everything that is observed. The connection stays open.</summary>
+    public void PauseAll() => SetPaused(null, isPaused: true);
+
+    public void ResumeAll() => SetPaused(null, isPaused: false);
+
     /// <summary>Stops reading and forgets every value.</summary>
     public async Task StopAsync()
     {
@@ -105,6 +116,18 @@ public sealed class VariableObserver : IDisposable
         _stop?.Cancel();
     }
 
+    private void SetPaused(VariableId? only, bool isPaused)
+    {
+        lock (_gate)
+        {
+            _observed.SetPaused(only, isPaused);
+        }
+
+        Count();
+        _signal.Wake();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     private void Clear()
     {
         lock (_gate)
@@ -119,7 +142,7 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            if (_observed.IsEmpty)
+            if (_observed.IsIdle)
             {
                 (Summary, _counting) = (null, null);
                 return;

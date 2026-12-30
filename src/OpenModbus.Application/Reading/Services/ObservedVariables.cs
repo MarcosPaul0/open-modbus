@@ -19,7 +19,8 @@ internal sealed class ObservedVariables(TimeProvider time)
     private Divisions _divisions = Divisions.None;
     private Opening _opening = new(0);
 
-    public bool IsEmpty => _questions.Count == 0;
+    /// <summary>Whether nothing is observed, or everything is paused.</summary>
+    public bool IsIdle => _questions.Values.All(question => question.IsPaused);
 
     /// <summary>Another object after each change of what is observed.</summary>
     public object Revision => _questions;
@@ -28,7 +29,7 @@ internal sealed class ObservedVariables(TimeProvider time)
 
     public VariableReading? ReadingOf(VariableId id) => _readings.GetValueOrDefault(id);
 
-    public VariableStatus StatusOf(VariableId id) => new(ReadingOf(id), _readAt.TryGetValue(id, out var at) ? at : null);
+    public VariableStatus StatusOf(VariableId id) => new(ReadingOf(id), _readAt.TryGetValue(id, out var at) ? at : null, _questions.GetValueOrDefault(id)?.IsPaused == true);
 
     public void Clear()
     {
@@ -49,7 +50,8 @@ internal sealed class ObservedVariables(TimeProvider time)
         foreach (var variable in connection.Variables.Where(variable => variable.IsObserved))
         {
             var interval = variable.Interval ?? connection.Reading.Interval;
-            if (previous.GetValueOrDefault(variable.Id) is { } asked && asked.Variable.ReadsTheSameAs(variable))
+            var asked = previous.GetValueOrDefault(variable.Id);
+            if (asked?.Variable.ReadsTheSameAs(variable) == true)
             {
                 asked.Variable = variable;
                 asked.Follow(interval, now);
@@ -58,7 +60,7 @@ internal sealed class ObservedVariables(TimeProvider time)
             else
             {
                 isSame = false;
-                _questions.Add(variable.Id, new(variable, interval));
+                _questions.Add(variable.Id, new(variable, interval, isPaused: asked?.IsPaused == true));
                 Forget(variable.Id);
             }
         }
@@ -70,6 +72,25 @@ internal sealed class ObservedVariables(TimeProvider time)
 
         _grouping = connection.Reading.Grouping;
         _divisions = isSame && _questions.Count == previous.Count ? _divisions : Divisions.None;
+    }
+
+    /// <summary>Stops reading some variables, or reads them again at once. The others stay as they are.</summary>
+    /// <param name="only">One variable, or null for all of them.</param>
+    public void SetPaused(VariableId? only, bool isPaused)
+    {
+        Dictionary<VariableId, Question> questions = [];
+        foreach (var (id, question) in _questions)
+        {
+            var changes = question.IsPaused != isPaused && (only is null || id == only);
+            questions.Add(id, changes ? new(question.Variable, question.Interval, isPaused) : question);
+            if (changes && !isPaused)
+            {
+                // It may be from hours ago.
+                MarkStale(id);
+            }
+        }
+
+        _questions = questions;
     }
 
     /// <summary>The connection opened again: everything is due, and no request was refused yet.</summary>
@@ -86,23 +107,24 @@ internal sealed class ObservedVariables(TimeProvider time)
     /// <summary>The connection dropped: the values stay, but they are old.</summary>
     public void MarkStale()
     {
-        foreach (var (id, reading) in _readings.ToList())
+        foreach (var id in _readings.Keys.ToList())
         {
-            _readings[id] = reading is VariableReading.Value value ? value with { IsStale = true } : reading;
+            MarkStale(id);
         }
     }
 
-    /// <returns>What is due now or, when nothing is, how long until something is. Neither while nothing is observed.</returns>
+    /// <returns>What is due now or, when nothing is, how long until something is. Neither while there is nothing to read.</returns>
     public (Batch? Batch, TimeSpan? Wait) Look()
     {
-        if (IsEmpty)
+        if (IsIdle)
         {
             return (null, null);
         }
 
         var now = Now;
-        var due = _questions.Where(asked => asked.Value.Due <= now).ToDictionary();
-        return due.Count > 0 ? (new(_opening, due), null) : (null, _questions.Values.Min(question => question.Due) - now);
+        var active = _questions.Where(asked => !asked.Value.IsPaused);
+        var due = active.Where(asked => asked.Value.Due <= now).ToDictionary();
+        return due.Count > 0 ? (new(_opening, due), null) : (null, active.Min(asked => asked.Value.Due) - now);
     }
 
     /// <summary>Whether the connection is still the one that the batch was taken from.</summary>
@@ -112,10 +134,10 @@ internal sealed class ObservedVariables(TimeProvider time)
     public IReadOnlyList<PlannedRequest> Plan(Batch batch, IEnumerable<VariableId> unread) =>
         ReadPlan.Build([.. unread.Where(id => IsCurrent(id, batch)).Select(id => batch.Asked[id].Variable)], _grouping, _divisions);
 
-    /// <summary>What counts the requests of everything that is observed now, later and without the lock.</summary>
+    /// <summary>What counts the requests of everything that is read now, later and without the lock.</summary>
     public Func<ReadSummary> Counting()
     {
-        var (variables, grouping, divisions) = (_questions.Values.Select(question => question.Variable).ToList(), _grouping, _divisions);
+        var (variables, grouping, divisions) = (_questions.Values.Where(question => !question.IsPaused).Select(question => question.Variable).ToList(), _grouping, _divisions);
         return () => new(variables.Count, ReadPlan.Build(variables, grouping, divisions).Count);
     }
 
@@ -145,6 +167,14 @@ internal sealed class ObservedVariables(TimeProvider time)
             {
                 question.Due = question.Interval.NextAfter(now);
             }
+        }
+    }
+
+    private void MarkStale(VariableId id)
+    {
+        if (_readings.GetValueOrDefault(id) is VariableReading.Value value)
+        {
+            _readings[id] = value with { IsStale = true };
         }
     }
 
