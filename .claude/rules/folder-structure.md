@@ -17,6 +17,7 @@ src/
     Connections/                  connection profiles and transport settings
       Entities/
       ValueObjects/
+      Services/
     Variables/                    variable, address, interpretation of its registers, value, quality
       Entities/
       ValueObjects/
@@ -35,10 +36,11 @@ src/
       Outcomes/
       Models/
       Enums/
-    Connections/                  session with a device and its ports, one request at a time
+    Connections/                  session with a device and its ports, one request at a time; reconnection after a drop
       Services/
       Ports/
       Outcomes/
+      Models/
       Enums/
     Reading/                      observation: reads what is due in the background, a batch at a time
       Services/

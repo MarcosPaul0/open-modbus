@@ -18,6 +18,7 @@ internal abstract class Texts
     public abstract string UnitId { get; }
     public abstract string Timeout { get; }
     public abstract string Connected { get; }
+    public abstract string Reconnecting { get; }
     public abstract string Disconnected { get; }
     public abstract string Disconnect { get; }
     public abstract string Connect { get; }
@@ -118,6 +119,9 @@ internal abstract class Texts
     public abstract string OutOfDate { get; }
     public abstract string Reconnect { get; }
     public abstract string NotReconnected(string reason);
+    public abstract string NextAttempt(int attempt, int limit, int seconds);
+    public abstract string RunningAttempt(int attempt, int limit);
+    public abstract string AttemptsOver(int attempts, string reason);
     public abstract string Dropped(string reason);
     public abstract string DroppedBy(string variable, string reason);
 

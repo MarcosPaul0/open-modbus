@@ -13,6 +13,7 @@ internal sealed class EnglishTexts : Texts
     public override string UnitId => "Unit ID";
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Connected";
+    public override string Reconnecting => "Reconnecting";
     public override string Disconnected => "Disconnected";
     public override string Disconnect => "Disconnect";
     public override string Connect => "Connect";
@@ -100,6 +101,9 @@ internal sealed class EnglishTexts : Texts
     public override string OutOfDate => "Out of date";
     public override string Reconnect => "Reconnect";
     public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";
+    public override string NextAttempt(int attempt, int limit, int seconds) => $"Attempt {attempt} of {limit} in {seconds} s";
+    public override string RunningAttempt(int attempt, int limit) => $"Attempt {attempt} of {limit}: waiting for the server…";
+    public override string AttemptsOver(int attempts, string reason) => $"{attempts} attempts were made. The last one failed: {reason}.";
     public override string Dropped(string reason) => $"The connection was closed. {reason}.";
     public override string DroppedBy(string variable, string reason) => $"The connection dropped while \"{variable}\" was being read. {reason}.";
     public override string DroppedByGroup(string addresses, string reason) => $"The connection dropped while {addresses} were being read. {reason}.";

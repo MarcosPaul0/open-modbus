@@ -41,7 +41,11 @@ Define every color once, as a resource with a light and a dark value, in `Compon
 | `OnPrimaryBrush` | `#ffffff` | `#ffffff` | Text on the two above |
 | `ScrimBrush` | `#800a0b0d` * | `#b30a0b0d` * | Layer over the window behind a question |
 | `SuccessBrush` | `#047a48` * | `#05b169` | Success text |
+| `WarningBrush` | `#805300` * | `#f0b429` * | Text of a state that may solve itself |
 | `ErrorBrush` | `#cf202f` | `#f0616d` * | Error text |
+| `SuccessSurfaceBrush` | `#e3f5ec` * | `#0d2a1e` * | Fill of a badge, under the text of the same tone |
+| `WarningSurfaceBrush` | `#fdf1d8` * | `#33270a` * | The same |
+| `ErrorSurfaceBrush` | `#fdebec` * | `#3a1619` * | The same |
 
 `*` is not in DESIGN.md. It was added because the source has no value for that case or its value is too hard to read.
 
@@ -50,7 +54,7 @@ Contrast rules behind the table:
 - Text needs 4.5:1 against its background, and the border of an input 3:1. Compute the ratio of any new pair.
 - `#7c828a` is too light for text on white, so secondary text uses `BodyBrush`.
 - `#0052ff` is too dark for text on the dark canvas. There, it is only a fill; text and links use `InkBrush`.
-- Success and error color text, never a button or a background.
+- Success, warning and error color text, never a button or a background. The only exception is the badge, with the surface of its tone.
 
 ## Type
 
@@ -86,7 +90,8 @@ Large text stays at weight 400. Emphasis comes from size and space, not from bol
 - **State:** always color plus text or shape. An active bit is filled, bold and `1`; `Connected` is written, not only colored.
 - **Blue is scarce:** the main action, focus, and what is active. Never decoration, a title or a border at rest.
 - **Tables:** numbers in monospace. The header stays in place and only the rows scroll.
-- **Motion:** only to show progress or a change of state, 150 ms or less.
+- **Badge:** the state of the connection, with a text, an icon and a tone. The icon turns while something is going on.
+- **Motion:** only to show progress or a change of state. A change takes 150 ms or less; progress moves for as long as it lasts.
 
 ## Avalonia
 

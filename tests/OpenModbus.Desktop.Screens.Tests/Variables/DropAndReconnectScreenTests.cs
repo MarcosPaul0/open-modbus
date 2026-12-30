@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Simulator;
 
@@ -33,7 +34,7 @@ public sealed class DropAndReconnectScreenTests
         await run.UntilValueAsync("Level", "7");
         await DropByTimeoutAsync(run);
 
-        Assert.Equal(("7", "Out of date", "Disconnected"), (run.ValueOf("Level"), run.StateOf("Level"), State(run)));
+        Assert.Equal(("7", "Out of date", "Reconnecting"), (run.ValueOf("Level"), run.StateOf("Level"), State(run)));
         Assert.Equal([Timeout], run.TextsOf("DropReason"));
         run.ShowReading();
         Assert.Equal([Timeout], run.TextsOf("DropReason"));
@@ -52,7 +53,7 @@ public sealed class DropAndReconnectScreenTests
         Assert.Null(run.StateOf("Level"));
     }
 
-    [AvaloniaFact(DisplayName = "VAR-49 a reconnection that fails says why, and keeps the values and the offer")]
+    [AvaloniaFact(DisplayName = "VAR-49 LIVE-05 a reconnection that fails says why, and keeps the values and the offer")]
     public async Task ReconnectionFails()
     {
         using var run = await OpenAsync("Level", "7");
@@ -62,7 +63,8 @@ public sealed class DropAndReconnectScreenTests
 
         await run.ReconnectAsync();
 
-        Assert.Equal(["Could not reconnect. The server refused the connection."], run.TextsOf("DropReason"));
+        Assert.Equal([Timeout], run.TextsOf("DropReason"));
+        Assert.Equal(["Could not reconnect. The server refused the connection. Attempt 2 of 20 in 2 s"], run.TextsOf("ReconnectProgress"));
         Assert.Equal(("7", "Out of date"), (run.ValueOf("Level"), run.StateOf("Level")));
         Assert.True(run.Find<Control>("Reconnect").IsEffectivelyEnabled);
     }
@@ -102,8 +104,8 @@ public sealed class DropAndReconnectScreenTests
         Assert.Equal("Out of date", run.StateOf("Level"));
     }
 
-    [AvaloniaFact(DisplayName = "VAR-49 VAR-50 a reconnection without an answer can be cancelled, or left behind with the way back to the list")]
-    public async Task CancelsReconnection()
+    [AvaloniaFact(DisplayName = "LIVE-06 LIVE-08 nothing on screen stops a reconnection without an answer, and the way back to the list ends it")]
+    public async Task LeavesReconnection()
     {
         using var run = await OpenAsync("Level", "7");
         await run.UntilValueAsync("Level", "7");
@@ -111,17 +113,92 @@ public sealed class DropAndReconnectScreenTests
         run.Connector.Opening = new TaskCompletionSource().Task;
 
         run.Pick("Reconnect");
-        Assert.Equal(["Waiting for the device…"], run.TextsOf("DropReason"));
+        await run.UntilAsync(() => run.TextsOf("ReconnectProgress") is ["Attempt 1 of 20: waiting for the server…"]);
+        Assert.Equal([Timeout], run.TextsOf("DropReason"));
         Assert.False(run.Find<Control>("Reconnect").IsEffectivelyEnabled);
-        run.Pick("CancelReconnect");
-        await run.OpenConnection.ReconnectCommand.ExecutionTask!;
-        Assert.Equal(["Could not reconnect. Cancelled."], run.TextsOf("DropReason"));
+        Assert.Single(run.Find<Control>("DropNotice").GetVisualDescendants().OfType<Avalonia.Controls.Button>());
 
-        run.Pick("Reconnect");
         run.Pick("Back");
         await run.OpenConnection.BackCommand.ExecutionTask!;
         Assert.False(run.IsAsking);
         Assert.Equal(["Boiler"], run.Connections);
+        var accepted = run.Server.AcceptedConnections;
+        run.Connector.Opening = Task.CompletedTask;
+        run.Time.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(accepted, run.Server.AcceptedConnections);
+    }
+
+    [AvaloniaFact(DisplayName = "LIVE-01 LIVE-04 LIVE-09 the connection comes back without the user, who sees the attempt and the seconds left")]
+    public async Task ReconnectsAlone()
+    {
+        using var run = await OpenAsync("Level", "7");
+        await run.UntilValueAsync("Level", "7");
+        await DropByTimeoutAsync(run);
+        await run.UntilAsync(() => run.TextsOf("ReconnectProgress") is ["Attempt 1 of 20 in 1 s"]);
+        Assert.Equal("Reconnecting", State(run));
+        run.Server.Set(3, 7, 9);
+        run.Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Normal());
+
+        await run.Time.NextCycleAsync(Token);
+
+        await run.UntilValueAsync("Level", "9");
+        await run.UntilAsync(() => State(run) == "Connected");
+        Assert.Null(run.StateOf("Level"));
+        Assert.False(run.IsShown("DropNotice"));
+    }
+
+    [AvaloniaFact(DisplayName = "LIVE-02 LIVE-07 LIVE-16 after the last attempt the state is Disconnected, with the old value and the offer to start again")]
+    public async Task GivesUp()
+    {
+        using var run = await OpenAsync("Level", "7");
+        await run.UntilValueAsync("Level", "7");
+        await DropByTimeoutAsync(run);
+        run.Server.Dispose();
+        for (var attempt = 1; attempt <= 20; attempt++)
+        {
+            await run.ReconnectAsync();
+        }
+
+        Assert.Equal("Disconnected", State(run));
+        Assert.Equal([Timeout], run.TextsOf("DropReason"));
+        Assert.Equal(["20 attempts were made. The last one failed: The server refused the connection."], run.TextsOf("ReconnectProgress"));
+        Assert.Equal(("7", "Out of date"), (run.ValueOf("Level"), run.StateOf("Level")));
+
+        await run.ReconnectAsync();
+        Assert.Equal("Reconnecting", State(run));
+        Assert.Equal(["Could not reconnect. The server refused the connection. Attempt 2 of 20 in 1 s"], run.TextsOf("ReconnectProgress"));
+    }
+
+    [AvaloniaFact(DisplayName = "LIVE-10 while an attempt has no answer the user switches screens and creates a variable")]
+    public async Task StaysResponsiveWhileReconnecting()
+    {
+        using var run = await OpenAsync("Level", "7");
+        await run.UntilValueAsync("Level", "7");
+        await DropByTimeoutAsync(run);
+        run.Connector.Opening = new TaskCompletionSource().Task;
+        run.Pick("Reconnect");
+
+        run.ShowReading();
+        Assert.True(run.ShowsReadings);
+        run.ShowVariables();
+        await run.CreateVariableAsync("Pump", "3");
+
+        Assert.Equal(["Level", "Pump"], run.TextsOf("VariableName"));
+        Assert.Equal("Reconnecting", State(run));
+    }
+
+    [AvaloniaFact(DisplayName = "LIVE-11 while nothing is observed a server that closed is noticed by the next read")]
+    public async Task NoticesAtNextRead()
+    {
+        using var run = new ScreenRun();
+        await run.ConnectAsync();
+        run.Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Close());
+        run.Time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal("Connected", State(run));
+
+        await run.ReadAsync();
+
+        Assert.Equal("Reconnecting", State(run));
     }
 
     [AvaloniaFact(DisplayName = "VAR-50 VAR-41 while a request has no answer the user goes on creating a variable")]

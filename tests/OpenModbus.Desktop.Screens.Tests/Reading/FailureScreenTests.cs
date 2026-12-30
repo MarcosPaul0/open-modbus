@@ -85,7 +85,7 @@ public sealed class FailureScreenTests
     private static void AssertFailed(ScreenRun run, string message)
     {
         Assert.Equal([message], run.TextsOf("Message"));
-        Assert.Equal("Disconnected", run.Find<Badge>("ConnectionState").Text);
+        Assert.Equal("Reconnecting", run.Find<Badge>("ConnectionState").Text);
         Assert.Empty(run.Rows);
     }
 }

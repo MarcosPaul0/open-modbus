@@ -136,7 +136,7 @@ public sealed class ConnectAndReturnScreenTests
         await run.ConnectAsync();
         run.Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Close());
         await run.ReadAsync();
-        Assert.Equal("Disconnected", State(run));
+        Assert.Equal("Reconnecting", State(run));
 
         run.Click("Back");
 
