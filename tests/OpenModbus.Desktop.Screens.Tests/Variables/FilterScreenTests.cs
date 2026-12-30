@@ -141,7 +141,7 @@ public sealed class FilterScreenTests
         run.Server.Set(3, 1, 77);
         Assert.Equal(before, await CycleAsync());
 
-        Assert.Equal("2 variables in 1 request", run.Variables.Summary);
+        Assert.StartsWith("2 variables in 1 request", run.Variables.Summary, StringComparison.Ordinal);
         run.Click("ClearFilter");
         await run.UntilValueAsync("Level", "77");
 

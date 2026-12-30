@@ -16,7 +16,7 @@ public abstract class ObserverTestBase : IAsyncLifetime
     protected ObserverTestBase()
     {
         Device = new(_connector);
-        Session = new(_connector);
+        Session = new(_connector, Time);
         Observer = new(Session, Time);
         Observer.Changed += (_, _) => _changed.Release();
     }

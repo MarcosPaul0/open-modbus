@@ -140,7 +140,7 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
         IsTesting = true;
         try
         {
-            switch (await _session.ReadIfOpenAsync(range, isUser: true, cancellationToken))
+            switch (await _session.ReadIfOpenAsync(range, cancellationToken))
             {
                 case ReadOutcome.Values(var values):
                     (_read, _asked) = (values, Form.Asked);

@@ -105,7 +105,7 @@ public sealed class PauseTests : ObserverTestBase
         Time.Advance(TimeSpan.FromHours(1));
         Assert.False(Device.HasRequest);
         Assert.True(Session.IsConnected);
-        var read = Session.ReadIfOpenAsync(Variable("Asked", 40).Range, isUser: true, Token);
+        var read = Session.ReadIfOpenAsync(Variable("Asked", 40).Range, Token);
         await ReplyAsync((Registers, 40, 1), 5);
         Assert.IsType<ReadOutcome.Values>(await read);
 

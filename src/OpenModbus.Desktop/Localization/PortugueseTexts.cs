@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Localization;
@@ -130,6 +131,13 @@ internal sealed class PortugueseTexts : Texts
     public override string DroppedBy(string variable, string reason) => $"A conexão caiu ao ler \"{variable}\". {reason}.";
     public override string DroppedByGroup(string addresses, string reason) => $"A conexão caiu ao ler {addresses}. {reason}.";
     public override string ReadSummary(int variables, int requests) => $"{variables} {(variables == 1 ? "variável" : "variáveis")} em {requests} {(requests == 1 ? "requisição" : "requisições")}";
+    public override string Load(EstimatedLoad load) => load.Share < 0.01m ? "carga abaixo de 1%" : $"carga {load.Percent}%";
+    public override string? LoadWarning(LoadLevel level) => level switch
+    {
+        LoadLevel.MayBeLate => "As leituras podem atrasar: o dispositivo fica ocupado quase o tempo todo.",
+        LoadLevel.Impossible => "O dispositivo não consegue cumprir os intervalos. Aumente-os ou pause variáveis.",
+        _ => null,
+    };
     protected override string AddressesOf(string area, int first, int last) => first == last ? $"{area} {first}" : $"{area} {first} a {last}";
     public override string NotObserved => "Não observada";
     public override string Observed => "Observada";

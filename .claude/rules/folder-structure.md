@@ -23,8 +23,9 @@ src/
       ValueObjects/
       Enums/
       Services/
-    Reading/                      range of a request, read plan and its grouping; planned: estimated load
+    Reading/                      range of a request, read plan and its grouping, estimated load
       ValueObjects/
+      Enums/
       Services/
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need

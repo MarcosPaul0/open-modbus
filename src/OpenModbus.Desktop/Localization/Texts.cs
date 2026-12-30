@@ -157,6 +157,12 @@ internal abstract class Texts
 
     /// <summary>How many requests read the observed variables.</summary>
     public abstract string ReadSummary(int variables, int requests);
+
+    /// <summary>The part of the time that the device spends on those requests.</summary>
+    public abstract string Load(EstimatedLoad load);
+
+    /// <summary>What a high load means for the readings, or null while it is fine.</summary>
+    public abstract string? LoadWarning(LoadLevel level);
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
     public abstract string Observe { get; }

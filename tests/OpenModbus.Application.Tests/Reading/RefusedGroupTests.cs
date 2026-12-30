@@ -120,7 +120,7 @@ public sealed class RefusedGroupTests : ObserverTestBase
         Observer.Start(Of(Grouping.Default, _a, _b));
         await ReplyAsync((Registers, 10, 2), new ReadOutcome.DeviceException(2));
         var left = await Device.NextAsync();
-        var read = Session.ReadIfOpenAsync(Variable("Asked", 40).Range, isUser: true, Token);
+        var read = Session.ReadIfOpenAsync(Variable("Asked", 40).Range, Token);
         Assert.False(Device.HasRequest);
 
         left.Reply(new ReadOutcome.Values([100]));

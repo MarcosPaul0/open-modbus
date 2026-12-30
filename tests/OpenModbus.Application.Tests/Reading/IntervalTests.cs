@@ -45,7 +45,7 @@ public sealed class IntervalTests : ObserverTestBase
         for (var time = 100; time <= 600; time += 100)
         {
             await Time.PassAsync(TimeSpan.FromMilliseconds(100));
-            foreach (var address in time switch { 200 or 400 => new[] { 500 }, 300 => [1], 600 => [1, 500], _ => [] })
+            foreach (var address in time switch { 200 or 400 => new[] { 500 }, 300 => [1], 600 => [500, 1], _ => [] })
             {
                 asked.Add((time, await Device.AnswerAsync(1)));
                 Assert.Equal((time, address), asked[^1]);

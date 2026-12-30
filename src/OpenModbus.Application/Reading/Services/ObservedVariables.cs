@@ -18,6 +18,7 @@ internal sealed class ObservedVariables(TimeProvider time)
     private Grouping _grouping = Grouping.Default;
     private Divisions _divisions = Divisions.None;
     private Opening _opening = new(0);
+    private readonly RequestTimes _times = new();
 
     /// <summary>Whether nothing is observed, or everything is paused.</summary>
     public bool IsIdle => _questions.Values.All(question => question.IsPaused);
@@ -39,7 +40,14 @@ internal sealed class ObservedVariables(TimeProvider time)
     }
 
     /// <summary>Counts the schedule from now on.</summary>
-    public void StartClock() => _opening = new(time.GetTimestamp());
+    public void StartClock()
+    {
+        _opening = new(time.GetTimestamp());
+        _times.Clear();
+    }
+
+    /// <summary>How long a request takes over the open connection, or null while none was answered.</summary>
+    public TimeSpan? MeanTime => _times.Mean;
 
     /// <summary>Goes on with other definitions. A value read with an old one does not survive a change of what is read.</summary>
     public void Update(ConnectionProfile connection)
@@ -131,22 +139,55 @@ internal sealed class ObservedVariables(TimeProvider time)
     public bool IsOpenFor(Batch batch) => _opening == batch.Opening;
 
     /// <summary>The requests for what is left of a batch. The user may have changed or removed some of it since it was taken.</summary>
-    public IReadOnlyList<PlannedRequest> Plan(Batch batch, IEnumerable<VariableId> unread) =>
-        ReadPlan.Build([.. unread.Where(id => IsCurrent(id, batch)).Select(id => batch.Asked[id].Variable)], _grouping, _divisions);
+    public IReadOnlyList<PlannedRequest> Plan(Batch batch)
+    {
+        var requests = ReadPlan.Build([.. batch.Unread.Where(id => IsCurrent(id, batch)).Select(id => batch.Asked[id].Variable)], _grouping, _divisions);
+
+        // The one whose cycle ends first goes first, so that a long queue does not make a short interval miss its cycle.
+        return batch.Grows ? [.. requests.OrderBy(request => request.Variables.Min(variable => EndOfCycle(batch.Asked[variable.Id])))] : requests;
+
+        static TimeSpan EndOfCycle(Question question) => question.Due + TimeSpan.FromMilliseconds(question.Interval.Value);
+    }
+
+    /// <summary>Adds to a batch what became due since it was taken.</summary>
+    /// <returns>Whether something was added.</returns>
+    public bool Grow(Batch batch)
+    {
+        Schedule(batch);
+        var now = Now;
+        var isLarger = false;
+        foreach (var (id, question) in _questions)
+        {
+            if (!question.IsPaused && question.Due <= now && !(batch.Unread.Contains(id) && IsCurrent(id, batch)))
+            {
+                batch.Asked[id] = question;
+                batch.Unread.Add(id);
+                isLarger = true;
+            }
+        }
+
+        return isLarger;
+    }
 
     /// <summary>What counts the requests of everything that is read now, later and without the lock.</summary>
-    public Func<ReadSummary> Counting()
+    public Func<RequestCount> Counting()
     {
-        var (variables, grouping, divisions) = (_questions.Values.Where(question => !question.IsPaused).Select(question => question.Variable).ToList(), _grouping, _divisions);
-        return () => new(variables.Count, ReadPlan.Build(variables, grouping, divisions).Count);
+        var active = _questions.Values.Where(question => !question.IsPaused).ToDictionary(question => question.Variable, question => question.Interval);
+        var (grouping, divisions) = (_grouping, _divisions);
+        return () => new(
+            active.Count,
+            [.. ReadPlan.Build([.. active.Keys], grouping, divisions).Select(request => request.Variables.Select(variable => active[variable]).MinBy(interval => interval.Value)!)]);
     }
 
     /// <summary>Remembers where a refused request was divided.</summary>
     public void Divide(ReadRange before) => _divisions = _divisions.With(before);
 
     /// <summary>Keeps an answer for each variable only if its question is still the one that the user wants answered.</summary>
-    public void Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading)
+    /// <param name="took">How long the device took to answer.</param>
+    public void Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading, TimeSpan took)
     {
+        var sent = Now - took;
+        batch.Unread.ExceptWith(request.Variables.Select(variable => variable.Id));
         foreach (var variable in request.Variables.Where(variable => IsCurrent(variable.Id, batch)))
         {
             _readings[variable.Id] = reading(variable);
@@ -154,19 +195,30 @@ internal sealed class ObservedVariables(TimeProvider time)
             {
                 _readAt[variable.Id] = time.GetUtcNow();
             }
+
+            if (batch.Grows && IsOpenFor(batch) && batch.Asked.Remove(variable.Id, out var question))
+            {
+                // A cycle that began while the device was answering still counts.
+                question.Due = question.Interval.NextAfter(sent);
+            }
         }
     }
 
-    /// <summary>Says when what was just read is due again. The cycles that a slow device made impossible are skipped, and not made up for.</summary>
+    /// <summary>Remembers how long the device took to answer a request, also with a refusal.</summary>
+    public void Measure(TimeSpan took) => _times.Add(took);
+
+    /// <summary>Says when what was read is due again, unless it was said already. The cycles that a slow device made impossible are skipped, and not made up for.</summary>
     public void Schedule(Batch batch)
     {
         var now = time.GetElapsedTime(batch.Opening.Start);
-        foreach (var (id, question) in batch.Asked)
+        foreach (var (id, question) in batch.Asked.Where(asked => !batch.Unread.Contains(asked.Key)).ToList())
         {
             if (IsCurrent(id, batch))
             {
                 question.Due = question.Interval.NextAfter(now);
             }
+
+            batch.Asked.Remove(id);
         }
     }
 
@@ -184,5 +236,5 @@ internal sealed class ObservedVariables(TimeProvider time)
         _readAt.Remove(id);
     }
 
-    private bool IsCurrent(VariableId id, Batch batch) => _questions.GetValueOrDefault(id) == batch.Asked[id];
+    private bool IsCurrent(VariableId id, Batch batch) => batch.Asked.TryGetValue(id, out var asked) && _questions.GetValueOrDefault(id) == asked;
 }

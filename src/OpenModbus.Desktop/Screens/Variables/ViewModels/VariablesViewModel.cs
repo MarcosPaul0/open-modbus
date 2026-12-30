@@ -49,6 +49,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(LoadWarning));
             OnPropertyChanged(nameof(PauseAllText));
             OnPropertyChanged(nameof(EmptyText));
             OnPropertyChanged(nameof(ShownText));
@@ -69,8 +70,16 @@ internal sealed partial class VariablesViewModel : ObservableObject
 
     public OperationMessage Message { get; }
 
-    /// <summary>How many requests read what is observed, or null while nothing is.</summary>
-    public string? Summary => _observer.Summary is { } summary ? Texts.ReadSummary(summary.Variables, summary.Requests) : null;
+    /// <summary>How many requests read what is observed and how busy they keep the device, or null while nothing is.</summary>
+    public string? Summary => (_observer.Summary, _observer.Load) switch
+    {
+        (null, _) => null,
+        ({ } summary, null) => Texts.ReadSummary(summary.Variables, summary.Requests),
+        ({ } summary, { } load) => $"{Texts.ReadSummary(summary.Variables, summary.Requests)} · {Texts.Load(load)}",
+    };
+
+    /// <summary>What a high load means for the readings, or null while the device keeps up.</summary>
+    public string? LoadWarning => _observer.Load is { } load ? Texts.LoadWarning(load.Level) : null;
 
     /// <summary>The interval of every variable that has none of its own.</summary>
     public ReadInterval Interval => (_connection?.Reading ?? ReadingOptions.Default).Interval;
@@ -421,6 +430,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
     {
         FollowDay();
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(LoadWarning));
         ShowPause();
         foreach (var row in _all.Values)
         {

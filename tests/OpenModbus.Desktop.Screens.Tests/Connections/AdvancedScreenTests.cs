@@ -182,7 +182,7 @@ public sealed class AdvancedScreenTests
         run.ShowVariables();
         await run.CreateVariableAsync("Two", "3");
 
-        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is ["2 variables in 2 requests"]);
+        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [{ } text] && text.StartsWith("2 variables in 2 requests", StringComparison.Ordinal));
     }
 
     /// <summary>A new connection with Advanced open.</summary>

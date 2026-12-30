@@ -9,7 +9,7 @@ namespace OpenModbus.Application.Connections;
 /// Owns the connection to one device, keeps it open between reads and runs one operation at a time.
 /// A second one waits for its turn, and what the user asks for goes before what repeats by itself.
 /// </summary>
-public sealed class DeviceSession(IModbusConnector connector) : IDisposable
+public sealed class DeviceSession(IModbusConnector connector, TimeProvider time) : IDisposable
 {
     private const byte GatewayPathUnavailable = 0x0A;
     private const byte GatewayTargetFailed = 0x0B;
@@ -76,14 +76,26 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
             },
             cancellationToken);
 
-    /// <summary>Reads over the open connection and never opens one.</summary>
-    /// <param name="isUser">Whether the user waits for it, and not only the observation.</param>
+    /// <summary>Reads for the user over the open connection, and never opens one.</summary>
     /// <returns>Null when no connection is open, or when something else closed it during the read.</returns>
-    public Task<ReadOutcome?> ReadIfOpenAsync(ReadRange range, bool isUser, CancellationToken cancellationToken) =>
+    public Task<ReadOutcome?> ReadIfOpenAsync(ReadRange range, CancellationToken cancellationToken) =>
         RunAloneAsync(
-            isUser,
+            isUser: true,
             token => ReadIfOpenCoreAsync(range, token),
             () => new ReadOutcome.Failed(ConnectionFailure.Cancelled),
+            cancellationToken);
+
+    /// <summary>The same for the observation, which gives its turn to the user and wants to know how long the device takes.</summary>
+    public Task<TimedOutcome?> ObserveAsync(ReadRange range, CancellationToken cancellationToken) =>
+        RunAloneAsync(
+            isUser: false,
+            async token =>
+            {
+                var sent = time.GetTimestamp();
+                var outcome = await ReadIfOpenCoreAsync(range, token).ConfigureAwait(false);
+                return outcome is null ? null : new TimedOutcome(outcome, time.GetElapsedTime(sent));
+            },
+            () => new TimedOutcome(new ReadOutcome.Failed(ConnectionFailure.Cancelled), TimeSpan.Zero),
             cancellationToken);
 
     /// <summary>Opens a new connection, reads one register to prove that the device answers, and closes it.</summary>

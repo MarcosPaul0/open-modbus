@@ -22,7 +22,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
     public ReconnectorTests()
     {
-        _session = new(_connector);
+        _session = new(_connector, _time);
         _reconnector = new(_session, _time);
         _reconnector.Changed += (_, _) => _changed.Release();
     }
@@ -107,7 +107,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await UntilAsync(new ConnectionStatus.Connected());
 
         _connector.Answer = new ReadOutcome.DeviceException(2);
-        Assert.IsType<ReadOutcome.DeviceException>(await _session.ReadIfOpenAsync(_range, isUser: false, Token));
+        Assert.IsType<ReadOutcome.DeviceException>((await _session.ObserveAsync(_range, Token))?.Outcome);
         await DropAsync();
 
         await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ClosedByServer, null, 1, 1));
@@ -255,7 +255,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
     {
         var before = _connector.Answer;
         _connector.Answer = new ReadOutcome.Failed(ConnectionFailure.ClosedByServer);
-        await _session.ReadIfOpenAsync(_range, isUser: false, Token);
+        await _session.ObserveAsync(_range, Token);
         _connector.Answer = before;
     }
 

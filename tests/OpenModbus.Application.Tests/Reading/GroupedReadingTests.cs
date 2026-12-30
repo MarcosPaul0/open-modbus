@@ -44,7 +44,7 @@ public sealed class GroupedReadingTests : ObserverTestBase
     {
         Observer.Start(Of(Grouping.Default, Variable("Level", 7), Variable("Far", 500)));
         var pending = await Device.NextAsync();
-        var read = Session.ReadIfOpenAsync(Variable("Asked", 40).Range, isUser: true, Token);
+        var read = Session.ReadIfOpenAsync(Variable("Asked", 40).Range, Token);
         Assert.False(Device.HasRequest);
 
         pending.Reply(new ReadOutcome.Values([1]));
