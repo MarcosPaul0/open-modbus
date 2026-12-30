@@ -20,6 +20,7 @@ internal static class PlanSamples
         ModbusAddress.Create(address, AddressBase.Zero).Value!,
         AddressBase.Zero,
         interpretation,
+        interval: null,
         isObserved: true).Value!;
 
     /// <summary>A grouping that is on, with the default of each value that is left out.</summary>

@@ -22,6 +22,7 @@ using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Desktop.Screens.Variables.Components;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Simulator;
 
@@ -168,7 +169,7 @@ internal sealed class ScreenRun : IDisposable
             endpoint,
             UnitId.Create(int.Parse(unit, CultureInfo.InvariantCulture)).Value!,
             ResponseTimeout.Create(int.Parse(timeout, CultureInfo.InvariantCulture)).Value!);
-        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings);
+        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings, ReadingOptions.Default);
         Assert.IsType<SaveOutcome.Saved>(stored);
         ViewModel.Refresh();
         await ConnectStoredAsync(name);
@@ -269,7 +270,7 @@ internal sealed class ScreenRun : IDisposable
         var settings = new TcpSettings(new(ServerHost.Create("plc.local").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!);
         foreach (var name in names)
         {
-            await workspace.SaveAsync(null, ProfileName.Create(name).Value!, settings);
+            await workspace.SaveAsync(null, ProfileName.Create(name).Value!, settings, ReadingOptions.Default);
         }
     }
 
@@ -290,6 +291,7 @@ internal sealed class ScreenRun : IDisposable
                 ModbusAddress.Create(1, AddressBase.Zero).Value!,
                 AddressBase.Zero,
                 new Interpretation.Number(NumberType.UInt16),
+                interval: null,
                 isObserved: true).Value!);
         }
     }

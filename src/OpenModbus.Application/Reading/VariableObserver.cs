@@ -11,8 +11,6 @@ namespace OpenModbus.Application.Reading;
 /// </summary>
 public sealed class VariableObserver : IDisposable
 {
-    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
-
     // Illegal data address, illegal data value and device failure. Only these may be about one of the addresses.
     private static readonly byte[] _refusals = [2, 3, 4];
 
@@ -82,18 +80,21 @@ public sealed class VariableObserver : IDisposable
         lock (_gate)
         {
             var (previous, isSame) = (_questions, true);
+            var now = _time.GetElapsedTime(_opening.Start);
             _questions = [];
             foreach (var variable in connection.Variables.Where(variable => variable.IsObserved))
             {
+                var interval = variable.Interval ?? connection.Reading.Interval;
                 if (previous.GetValueOrDefault(variable.Id) is { } asked && asked.Variable.ReadsTheSameAs(variable))
                 {
                     asked.Variable = variable;
+                    asked.Follow(interval, now);
                     _questions.Add(variable.Id, asked);
                 }
                 else
                 {
                     isSame = false;
-                    _questions.Add(variable.Id, new(variable));
+                    _questions.Add(variable.Id, new(variable, interval));
                     _readings.Remove(variable.Id);
                 }
             }
@@ -319,7 +320,7 @@ public sealed class VariableObserver : IDisposable
         {
             if (IsCurrent(id, batch))
             {
-                question.Due = Interval * (Math.Floor(now / Interval) + 1);
+                question.Due = question.Interval.NextAfter(now);
             }
         }
     }
@@ -375,13 +376,25 @@ public sealed class VariableObserver : IDisposable
     /// A variable that the user wants to follow. There is another object after each change of what is read. The definition
     /// is not enough: a change that was undone while a request ran would accept its answer, which is older than the change.
     /// </summary>
-    private sealed class Question(Variable variable)
+    private sealed class Question(Variable variable, ReadInterval interval)
     {
+        public ReadInterval Interval { get; private set; } = interval;
+
         /// <summary>The current definition, which may have another name than the one that was asked.</summary>
         public Variable Variable { get; set; } = variable;
 
         /// <summary>When to read it, counted from the opening of the connection.</summary>
         public TimeSpan Due { get; set; }
+
+        /// <summary>Goes on at another interval. What is due already stays due.</summary>
+        public void Follow(ReadInterval interval, TimeSpan now)
+        {
+            if (interval != Interval)
+            {
+                Interval = interval;
+                Due = Due <= now ? Due : interval.NextAfter(now);
+            }
+        }
     }
 
     /// <summary>One opening of the connection. The schedule of every variable counts from its start.</summary>

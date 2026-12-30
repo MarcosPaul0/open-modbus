@@ -18,7 +18,7 @@
     <parts:VariableTable Grid.Row="1" IsVisible="{Binding HasVariables}" />
     <StackPanel Grid.Row="1" Name="NoVariable" IsVisible="{Binding IsEmpty}" MaxWidth="440" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock Classes="title" Text="{Binding Texts.NoVariableTitle}" TextTrimming="None" TextWrapping="Wrap" />
-      <TextBlock Classes="lead" Text="{Binding Texts.NoVariableText}" />
+      <TextBlock Classes="lead" Text="{Binding EmptyText}" />
       <ui:Button Name="PickFromReading" Variant="Outline" Margin="0,8,0,0" Content="{Binding Texts.PickFromReading}" Command="{Binding GoToReadingCommand}" />
     </StackPanel>
   </Grid>

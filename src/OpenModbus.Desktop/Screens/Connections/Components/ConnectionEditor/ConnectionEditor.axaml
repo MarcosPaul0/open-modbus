@@ -27,6 +27,9 @@
             <TextBox Name="Timeout" Text="{Binding Form.Timeout.Text}" />
           </ui:Field>
         </Grid>
+        <ui:Field Label="{Binding Texts.Interval}" Error="{Binding Form.Interval.Error}" Hint="{Binding Texts.IntervalHint}">
+          <TextBox Name="Interval" Text="{Binding Form.Interval.Text}" />
+        </ui:Field>
       </StackPanel>
       <Panel MinHeight="36">
         <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->

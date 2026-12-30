@@ -43,6 +43,7 @@ public static class SimulatorCommand
                 {ProcessValues.LargestSigned}                 the largest signed integer of 64 bits
                 {ProcessValues.LargestUnsigned}                 the largest unsigned integer of 64 bits
                 {ProcessValues.Counter}                 a counter that changes every second
+                {ProcessValues.Total}                 the integer 70000, in 32 bits
 
                 Any other address answers with exception 02. Press Ctrl+C to stop.
                 """);

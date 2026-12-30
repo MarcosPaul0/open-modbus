@@ -92,7 +92,14 @@ internal abstract class Texts
     public abstract string ObserveAfterSaving { get; }
     public abstract string VariableSaved { get; }
     public abstract string NoVariableTitle { get; }
-    public abstract string NoVariableText { get; }
+    public abstract string NoVariableText(int milliseconds);
+    public abstract string Interval { get; }
+    public abstract string IntervalHint { get; }
+    public abstract string OptionalInterval { get; }
+    public abstract string BlankInterval(int milliseconds);
+    public abstract string BlankOrRange(int min, int max);
+    public abstract string EveryInterval(int milliseconds);
+    public abstract string EveryIntervalOfConnection(int milliseconds);
     public abstract string PickFromReading { get; }
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }

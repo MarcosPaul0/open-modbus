@@ -78,7 +78,14 @@ internal sealed class PortugueseTexts : Texts
     public override string ObserveAfterSaving => "Observar esta variável";
     public override string VariableSaved => "Variável salva";
     public override string NoVariableTitle => "Nada está sendo observado ainda";
-    public override string NoVariableText => "Uma variável dá nome a um endereço do dispositivo e mostra aqui o seu valor, atualizado a cada segundo.";
+    public override string NoVariableText(int milliseconds) => $"Uma variável dá nome a um endereço do dispositivo e mostra aqui o seu valor, atualizado {(milliseconds == 1000 ? "a cada segundo" : $"a cada {milliseconds} ms")}.";
+    public override string Interval => "Intervalo de leitura (ms)";
+    public override string IntervalHint => "Para toda variável sem intervalo próprio";
+    public override string OptionalInterval => "Intervalo de leitura (ms, opcional)";
+    public override string BlankInterval(int milliseconds) => $"Vazio usa o da conexão: {milliseconds} ms";
+    public override string BlankOrRange(int min, int max) => $"Vazio, ou de {min} a {max}";
+    public override string EveryInterval(int milliseconds) => $"A cada {milliseconds} ms";
+    public override string EveryIntervalOfConnection(int milliseconds) => $"A cada {milliseconds} ms (conexão)";
     public override string PickFromReading => "Procurar endereços em uma leitura avulsa";
     public override string WaitingForValue => "Aguardando o primeiro valor…";
     public override string OutOfDate => "Desatualizado";

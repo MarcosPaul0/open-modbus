@@ -53,11 +53,11 @@ public abstract class ObserverTestBase : IAsyncLifetime
     }
 
     protected static ConnectionProfile Of(Grouping grouping, params Variable[] variables) =>
-        new(ProfileId.New(), ProfileName.Create("Boiler").Value!, Settings) { Reading = new(grouping), Variables = variables };
+        new(ProfileId.New(), ProfileName.Create("Boiler").Value!, Settings) { Reading = new(ReadInterval.Default, grouping), Variables = variables };
 
     protected static VariableReading Value(decimal number, bool isStale = false) => new VariableReading.Value(new VariableValue.Exact(number), isStale);
 
-    protected static Variable Variable(string name, int address, bool isObserved = true, ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, VariableId? id = null, Interpretation? interpretation = null) => Domain.Variables.Variable.Create(
+    protected static Variable Variable(string name, int address, bool isObserved = true, ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, VariableId? id = null, Interpretation? interpretation = null, int? interval = null) => Domain.Variables.Variable.Create(
         id ?? VariableId.New(),
         VariableName.Create(name).Value!,
         VariableDescription.Create("").Value!,
@@ -65,6 +65,7 @@ public abstract class ObserverTestBase : IAsyncLifetime
         ModbusAddress.Create(address, AddressBase.Zero).Value!,
         addressBase,
         interpretation ?? new Interpretation.Number(NumberType.UInt16),
+        interval is { } own ? ReadInterval.Create(own).Value! : null,
         isObserved).Value!;
 
     /// <summary>Waits until a variable gives that reading.</summary>

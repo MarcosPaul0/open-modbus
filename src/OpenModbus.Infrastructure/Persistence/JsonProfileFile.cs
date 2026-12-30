@@ -256,6 +256,7 @@ internal sealed class JsonProfileFile : IProfileFile
             Offset: Text(element, "offset"),
             Decimals: Number(element, "decimals"),
             Unit: Text(element, "unit"),
+            IntervalMs: null,
             IsObserved: Flag(element, "observed")).ToVariable(VariableId.New());
     }
 

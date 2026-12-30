@@ -49,6 +49,9 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
 
     public string? Interpretation => Texts.Interpretation(Variable.Interpretation);
 
+    /// <summary>How often it is read, and whether that comes from the connection.</summary>
+    public string Interval => Variable.Interval is { } own ? Texts.EveryInterval(own.Value) : Texts.EveryIntervalOfConnection(table.Interval.Value);
+
     public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
 
     public string? Unit => Value is not null && Display?.Unit is { Length: > 0 } unit ? unit : null;

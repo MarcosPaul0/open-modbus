@@ -35,6 +35,9 @@
                 <TextBox Name="VariableEditAddress" Text="{Binding Address.Text}" />
               </ui:Field>
             </Grid>
+            <ui:Field Label="{Binding Texts.OptionalInterval}" Error="{Binding Interval.Error}" Hint="{Binding IntervalHint}">
+              <TextBox Name="VariableEditInterval" Text="{Binding Interval.Text}" />
+            </ui:Field>
             <CheckBox Name="VariableEditObserved" Content="{Binding Texts.ObserveAfterSaving}" IsChecked="{Binding IsObserved}" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="12">

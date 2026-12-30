@@ -78,7 +78,14 @@ internal sealed class EnglishTexts : Texts
     public override string ObserveAfterSaving => "Observe this variable";
     public override string VariableSaved => "Variable saved";
     public override string NoVariableTitle => "Nothing is being observed yet";
-    public override string NoVariableText => "A variable gives a name to an address of the device and shows its value here, updated every second.";
+    public override string NoVariableText(int milliseconds) => $"A variable gives a name to an address of the device and shows its value here, updated {(milliseconds == 1000 ? "every second" : $"every {milliseconds} ms")}.";
+    public override string Interval => "Read interval (ms)";
+    public override string IntervalHint => "For every variable without an interval of its own";
+    public override string OptionalInterval => "Read interval (ms, optional)";
+    public override string BlankInterval(int milliseconds) => $"Blank uses the one of the connection: {milliseconds} ms";
+    public override string BlankOrRange(int min, int max) => $"Blank, or from {min} to {max}";
+    public override string EveryInterval(int milliseconds) => $"Every {milliseconds} ms";
+    public override string EveryIntervalOfConnection(int milliseconds) => $"Every {milliseconds} ms (connection)";
     public override string PickFromReading => "Look for addresses in a one-off reading";
     public override string WaitingForValue => "Waiting for the first value…";
     public override string OutOfDate => "Out of date";

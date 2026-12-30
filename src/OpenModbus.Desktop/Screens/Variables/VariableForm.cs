@@ -12,13 +12,15 @@ internal sealed partial class VariableForm : ObservableObject
 {
     private readonly Localizer _localizer;
     private readonly Variable? _stored;
+    private readonly ReadingOptions _reading;
     private readonly Choices _initial;
 
+    /// <param name="reading">How the connection reads its variables.</param>
     /// <param name="stored">The variable that it starts from, or null for a new one.</param>
     /// <param name="start">Where a new variable starts, or null for the first address.</param>
-    public VariableForm(Localizer localizer, Variable? stored, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start)
+    public VariableForm(Localizer localizer, ReadingOptions reading, Variable? stored, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start)
     {
-        (_localizer, _stored) = (localizer, stored);
+        (_localizer, _reading, _stored) = (localizer, reading, stored);
         var number = stored?.Interpretation as Interpretation.Number;
         var text = stored?.Interpretation as Interpretation.Text;
         var bit = stored?.Interpretation as Interpretation.Bit;
@@ -44,6 +46,7 @@ internal sealed partial class VariableForm : ObservableObject
         Unit = new(localizer, number?.Display.Unit ?? "");
         Decimals = new(localizer, $"{number?.Display.Decimals}");
         Registers = new(localizer, $"{text?.Length.Value ?? 1}");
+        Interval = new(localizer, $"{stored?.Interval?.Value}");
         Name = new(localizer, stored?.Name.Value ?? "");
         Description = new(localizer, stored?.Description.Value ?? "");
         Address = new(localizer, $"{(stored?.Range.Start ?? start?.Address)?.ToEntered(_initial.Base) ?? 0}");
@@ -51,6 +54,7 @@ internal sealed partial class VariableForm : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(SentAddress));
+            OnPropertyChanged(nameof(IntervalHint));
         };
         foreach (var field in Fields)
         {
@@ -139,6 +143,11 @@ internal sealed partial class VariableForm : ObservableObject
     /// <summary>How many registers the text takes.</summary>
     public InputField Registers { get; }
 
+    /// <summary>How often it is read. Blank follows the connection.</summary>
+    public InputField Interval { get; }
+
+    public string IntervalHint => Texts.BlankInterval(_reading.Interval.Value);
+
     [ObservableProperty]
     public partial bool SwapsBytes { get; set; }
 
@@ -153,7 +162,7 @@ internal sealed partial class VariableForm : ObservableObject
     /// <summary>What decides which addresses are read. A value read for another one says nothing about this one.</summary>
     public object Asked => (SelectedArea.Value, SelectedBase.Value, SelectedInterpretation.Value, Address.Text.Trim(), IsText ? Registers.Text.Trim() : "");
 
-    private InputField[] Fields => [Name, Description, Address, Scale, Offset, Unit, Decimals, Bit, Registers];
+    private InputField[] Fields => [Name, Description, Address, Scale, Offset, Unit, Decimals, Bit, Registers, Interval];
 
     private RegisterOrder Order => Orders.Single(option => option.IsSelected).Order;
 
@@ -164,9 +173,10 @@ internal sealed partial class VariableForm : ObservableObject
         var description = Description.Check(VariableDescription.Create(Description.Text), texts => texts.TextLength(VariableDescription.MaxLength));
         var interpretation = CreateInterpretation(marks: true);
         var address = CheckAddress(interpretation?.Quantity ?? 1);
-        return name is null || description is null || interpretation is null || address is null
+        var interval = CheckInterval();
+        return name is null || description is null || interpretation is null || address is null || !interval.IsAccepted
             ? null
-            : Variable.Create(_stored?.Id ?? VariableId.New(), name, description, SelectedArea.Value, address, SelectedBase.Value, interpretation, IsObserved).Value;
+            : Variable.Create(_stored?.Id ?? VariableId.New(), name, description, SelectedArea.Value, address, SelectedBase.Value, interpretation, interval.Value, IsObserved).Value;
     }
 
     /// <summary>What to read for a test, which needs no name. Null after marking every wrong field.</summary>
@@ -236,6 +246,17 @@ internal sealed partial class VariableForm : ObservableObject
     };
 
     private Result<ModbusAddress> EnteredAddress() => ModbusAddress.Create(Address.Number, SelectedBase.Value);
+
+    private (bool IsAccepted, ReadInterval? Value) CheckInterval()
+    {
+        if (string.IsNullOrWhiteSpace(Interval.Text))
+        {
+            return (true, null);
+        }
+
+        var interval = Interval.Check(ReadInterval.Create(Interval.Number), texts => texts.BlankOrRange(ReadInterval.Min, ReadInterval.Max));
+        return (interval is not null, interval);
+    }
 
     /// <param name="quantity">How many addresses the value takes, all of which must exist.</param>
     private ModbusAddress? CheckAddress(int quantity)

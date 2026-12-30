@@ -9,7 +9,7 @@ public sealed class StoredVariablesTests : StoreTestBase
     [Fact(DisplayName = "VAR-60 the variables of each profile are the same when another run of the application opens the database")]
     public async Task KeepsVariables()
     {
-        var level = Variable("Nível Nº 1", 65_535, "Tanque de água", ModbusArea.InputRegisters, AddressBase.One, isObserved: false);
+        var level = Variable("Nível Nº 1", 65_535, "Tanque de água", ModbusArea.InputRegisters, AddressBase.One, isObserved: false, interval: 3_600_000);
         var pump = Variable("Pump", 3);
         var (boiler, mill) = (Profile("Boiler"), Profile("Mill"));
         Assert.Null(await Open().WriteAsync(new() { Put = [boiler, mill], PutVariables = [new(boiler.Id, pump), new(boiler.Id, level), new(mill.Id, Variable("Pump"))] }, Token));
@@ -58,6 +58,7 @@ public sealed class StoredVariablesTests : StoreTestBase
     [InlineData("address = 65535, interpretation = 'int32'")]
     [InlineData("address_base = 2")]
     [InlineData("name = ' '")]
+    [InlineData("interval_ms = 99")]
     public async Task RefusesInvalidVariable(string change)
     {
         var boiler = Profile("Boiler");
@@ -65,6 +66,19 @@ public sealed class StoredVariablesTests : StoreTestBase
         Query($"UPDATE variable SET {change}");
 
         Assert.IsType<LoadOutcome.Replaced>(await Create().LoadAsync(Token));
+    }
+
+    [Fact(DisplayName = "PLAN-50 the interval of each variable is the same after reopening, and can become blank again")]
+    public async Task KeepsIntervals()
+    {
+        var (boiler, slow, plain) = (Profile("Boiler"), Variable("Slow", interval: 5000), Variable("Plain"));
+        await Open().WriteAsync(new() { Put = [boiler], PutVariables = [new(boiler.Id, slow), new(boiler.Id, plain)] }, Token);
+        Assert.Equal([null, 5000], (await ProfilesAsync())[0].Variables.Select(variable => variable.Interval?.Value));
+
+        var blank = Domain.Variables.Variable.Create(slow.Id, slow.Name, slow.Description, slow.Range.Area, slow.Range.Start, slow.Base, slow.Interpretation, null, isObserved: true).Value!;
+        await Open().WriteAsync(new() { PutVariables = [new(boiler.Id, blank)] }, Token);
+
+        Assert.All((await ProfilesAsync())[0].Variables, variable => Assert.Null(variable.Interval));
     }
 
     [Fact(DisplayName = "VAR-67 a profile that is stored again keeps its variables")]

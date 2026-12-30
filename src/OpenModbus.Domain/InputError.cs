@@ -19,6 +19,7 @@ public enum InputError
     OffsetInvalid,
     DecimalsOutOfRange,
     UnitTooLong,
+    IntervalOutOfRange,
     LargestGapOutOfRange,
     MaxRegistersOutOfRange,
     MaxBitsOutOfRange,

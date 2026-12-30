@@ -218,7 +218,7 @@ public sealed class ProfileFileTests : StoreTestBase
     }
 
     private static Variable WithoutId(Variable variable) => Domain.Variables.Variable.Create(
-        new(Guid.Empty), variable.Name, variable.Description, variable.Range.Area, variable.Range.Start, variable.Base, variable.Interpretation, variable.IsObserved).Value!;
+        new(Guid.Empty), variable.Name, variable.Description, variable.Range.Area, variable.Range.Start, variable.Base, variable.Interpretation, variable.Interval, variable.IsObserved).Value!;
 
     private static string WithVariables(params string[] variables) => Good.Replace("}", $", \"variables\": [{string.Join(",", variables)}] }}");
 

@@ -1,6 +1,7 @@
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 
 namespace OpenModbus.Desktop.Screens.Connections;
 
@@ -18,10 +19,18 @@ internal sealed class ProfileForm(Localizer localizer, ConnectionProfile? connec
 
     public InputField Timeout { get; } = new(localizer, $"{connection?.Settings.Timeout.Value ?? 1000}");
 
+    /// <summary>How often a variable without an interval of its own is read.</summary>
+    public InputField Interval { get; } = new(localizer, $"{(connection?.Reading ?? ReadingOptions.Default).Interval.Value}");
+
     /// <summary>Whether something typed would be lost with the form.</summary>
-    public bool IsChanged => new[] { Name, Host, Port, Unit, Timeout }.Any(typed => typed.IsChanged);
+    public bool IsChanged => new[] { Name, Host, Port, Unit, Timeout, Interval }.Any(typed => typed.IsChanged);
 
     public ProfileName? CreateName() => Name.Check(ProfileName.Create(Name.Text), texts => texts.NameLength(ProfileName.MaxLength));
+
+    public ReadingOptions? CreateReading() =>
+        Interval.Check(ReadInterval.Create(Interval.Number), texts => texts.AcceptedRange(ReadInterval.Min, ReadInterval.Max)) is { } interval
+            ? (connection?.Reading ?? ReadingOptions.Default) with { Interval = interval }
+            : null;
 
     public TcpSettings? CreateSettings()
     {

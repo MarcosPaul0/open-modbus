@@ -1,4 +1,5 @@
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Application.Configuration;
@@ -33,7 +34,7 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     }
 
     /// <param name="id">The profile to change, or null to create one.</param>
-    public Task<SaveOutcome> SaveAsync(ProfileId? id, ProfileName name, TcpSettings settings) =>
+    public Task<SaveOutcome> SaveAsync(ProfileId? id, ProfileName name, TcpSettings settings, ReadingOptions reading) =>
         RunAloneAsync<SaveOutcome>(async () =>
         {
             if (Profiles.Any(other => other.Id != id && other.Name.Key == name.Key))
@@ -42,7 +43,7 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
             }
 
             var stored = Profiles.FirstOrDefault(profile => profile.Id == id);
-            var profile = stored is null ? new(id ?? ProfileId.New(), name, settings) : stored with { Name = name, Settings = settings };
+            var profile = (stored ?? new(id ?? ProfileId.New(), name, settings)) with { Name = name, Settings = settings, Reading = reading };
             return await PutAsync(profile, new() { Put = [profile] }).ConfigureAwait(false);
         });
 

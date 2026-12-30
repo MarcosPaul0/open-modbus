@@ -46,6 +46,7 @@
                       <TextBlock Name="VariableInterpretation" Classes="caption" VerticalAlignment="Center" Text="{Binding Interpretation}" />
                     </StackPanel>
                     <TextBlock Name="VariableArea" Classes="caption" Text="{Binding Area}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Name="VariableInterval" Classes="caption" Text="{Binding Interval}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                   <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center">
                     <!-- The unit goes to another line when both do not fit in one. -->
