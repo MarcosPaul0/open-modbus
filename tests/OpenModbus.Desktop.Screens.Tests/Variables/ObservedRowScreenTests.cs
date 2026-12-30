@@ -55,6 +55,71 @@ public sealed class ObservedRowScreenTests
         Assert.Equal(["Last"], run.Highlighted);
     }
 
+    [AvaloniaFact(DisplayName = "PLAN-62 a click on the variable keeps it standing out, and a click anywhere else ends that, even where nothing takes the focus")]
+    public async Task EndsWithClickElsewhere()
+    {
+        using var run = await ReadAsync();
+        await run.StoreElsewhereAsync("First", "20");
+        await run.StoreElsewhereAsync("Last", "22");
+        foreach (var elsewhere in new Func<Control>[] { () => run.InVariable<Control>("Last", "VariableName"), () => run.Find<ScrollViewer>("VariablesScroll") })
+        {
+            run.ShowReading();
+            run.ClickObserve(0);
+            run.Click(run.InVariable<Control>("First", "VariableName"));
+            Assert.Equal(["First"], run.Highlighted);
+
+            run.Click(elsewhere());
+
+            Assert.Empty(run.Highlighted);
+            Assert.True(run.ShowsVariables);
+        }
+    }
+
+    [AvaloniaFact(DisplayName = "PLAN-62 the click that ends the highlight still does what it is for")]
+    public async Task KeepsClickElsewhere()
+    {
+        using var run = await ReadAsync();
+        await run.StoreElsewhereAsync("First", "20");
+        await run.StoreElsewhereAsync("Last", "22");
+        run.ShowReading();
+        run.ClickObserve(0);
+
+        await run.ToggleObservedAsync("Last");
+
+        Assert.Empty(run.Highlighted);
+        Assert.False(run.Stored[0].Variables.Single(variable => variable.Name.Value == "Last").IsObserved);
+    }
+
+    [AvaloniaFact(DisplayName = "PLAN-62 the keyboard keeps the variable standing out inside its row and its menu, and ends that when it leaves the row")]
+    public async Task EndsWithFocusElsewhere()
+    {
+        using var run = await ReadAsync();
+        await run.StoreElsewhereAsync("First", "20");
+        await run.StoreElsewhereAsync("Last", "22");
+        run.ShowReading();
+        run.ClickObserve(0);
+
+        Press(PhysicalKey.Enter);
+        Press(PhysicalKey.ArrowDown);
+        Assert.Equal(["First"], run.Highlighted);
+        Press(PhysicalKey.Escape);
+        Press(PhysicalKey.Tab, RawInputModifiers.Shift);
+        Assert.True(run.InVariable<Control>("First", "VariableObserved").IsFocused);
+        Assert.Equal(["First"], run.Highlighted);
+
+        Press(PhysicalKey.Tab);
+        Press(PhysicalKey.Tab);
+        Assert.True(run.InVariable<Control>("Last", "VariableObserved").IsFocused);
+        Assert.Empty(run.Highlighted);
+
+        void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            run.Window.KeyPressQwerty(key, modifiers);
+            run.Window.KeyReleaseQwerty(key, modifiers);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     [AvaloniaFact(DisplayName = "PLAN-60 every row that a value takes says so, a new read too, and it offers Observe again when nothing observes it")]
     public async Task FollowsVariables()
     {
