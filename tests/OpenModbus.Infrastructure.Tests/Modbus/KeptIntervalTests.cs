@@ -5,7 +5,10 @@ using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
+using OpenModbus.Infrastructure.Logging;
 using OpenModbus.Infrastructure.Modbus;
+using OpenModbus.Infrastructure.Persistence;
+using OpenModbus.Infrastructure.Tests.Persistence;
 using OpenModbus.Simulator;
 
 namespace OpenModbus.Infrastructure.Tests.Modbus;
@@ -52,6 +55,7 @@ public sealed class KeptIntervalTests
     /// <returns>What went wrong, or null when every watched variable was asked for in every cycle after the first one.</returns>
     private static async Task<string?> MissedAsync(int cycles, int interval, int delay, Variable[] watched, Variable[] others)
     {
+        using var folder = new TemporaryFolder();
         using var server = SimulatedServer.Start();
         ConcurrentQueue<(TimeSpan At, SimulatedRequest Request)> sent = new();
         long start = 0;
@@ -72,7 +76,7 @@ public sealed class KeptIntervalTests
             ResponseTimeout.Create(1000).Value!);
         using var session = new DeviceSession(new FluentModbusConnector(TimeProvider.System), TimeProvider.System);
         Assert.Null(await session.ConnectAsync(settings, Token));
-        using var observer = new VariableObserver(session, TimeProvider.System);
+        using var observer = new VariableObserver(session, TimeProvider.System, new FileErrorLog(new ConfigurationFolder(folder.Path), TimeProvider.System));
 
         Volatile.Write(ref start, Stopwatch.GetTimestamp());
         observer.Start(new(ProfileId.New(), ProfileName.Create("Plant").Value!, settings) { Variables = [.. watched, .. others] });

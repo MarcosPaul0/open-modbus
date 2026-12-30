@@ -13,6 +13,9 @@ internal abstract class Texts
 {
     public abstract string Connections { get; }
     public abstract string Language { get; }
+    public abstract string OpenLogFolder { get; }
+    public abstract string LogFolderHint { get; }
+    public abstract string FolderNotOpened(string path);
     public abstract string Settings { get; }
     public abstract string Host { get; }
     public abstract string Port { get; }

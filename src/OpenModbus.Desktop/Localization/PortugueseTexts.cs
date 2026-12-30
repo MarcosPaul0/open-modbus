@@ -9,6 +9,9 @@ internal sealed class PortugueseTexts : Texts
 {
     public override string Connections => "Conexões";
     public override string Language => "Idioma";
+    public override string OpenLogFolder => "Abrir pasta do log";
+    public override string LogFolderHint => "Quedas da conexão, variáveis recusadas e outros erros, sem os valores lidos";
+    public override string FolderNotOpened(string path) => $"Não foi possível abrir a pasta. Ela fica em {path}";
     public override string Settings => "Configurações";
     public override string Host => "Host";
     public override string Port => "Porta";

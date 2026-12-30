@@ -32,6 +32,7 @@ internal static class CompositionRoot
             .AddSingleton(services => new Localizer(
                 services.GetRequiredService<Workspace>().Language ?? Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
             .AddSingleton<IFilePicker, WindowFilePicker>()
+            .AddSingleton<IFolderOpener, WindowFolderOpener>()
             .AddTransient<OperationMessage>()
             .AddSingleton<Questions>()
             .AddSingleton<Func<ConnectionProfile?, ConnectionEditorViewModel>>(services => connection => new(

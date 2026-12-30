@@ -1,3 +1,4 @@
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -19,6 +20,8 @@ internal sealed class ObservedVariables(TimeProvider time)
     private Divisions _divisions = Divisions.None;
     private Opening _opening = new(0);
     private readonly RequestTimes _times = new();
+    private readonly RefusalJournal _refusals = new();
+    private ProfileName? _connection;
 
     /// <summary>Whether nothing is observed, or everything is paused.</summary>
     public bool IsIdle => _questions.Values.All(question => question.IsPaused);
@@ -37,6 +40,7 @@ internal sealed class ObservedVariables(TimeProvider time)
         _questions = [];
         _readings.Clear();
         _readAt.Clear();
+        _refusals.Clear();
     }
 
     /// <summary>Counts the schedule from now on.</summary>
@@ -78,6 +82,7 @@ internal sealed class ObservedVariables(TimeProvider time)
             Forget(id);
         }
 
+        _connection = connection.Name;
         _grouping = connection.Reading.Grouping;
         _divisions = isSame && _questions.Count == previous.Count ? _divisions : Divisions.None;
     }
@@ -184,8 +189,10 @@ internal sealed class ObservedVariables(TimeProvider time)
 
     /// <summary>Keeps an answer for each variable only if its question is still the one that the user wants answered.</summary>
     /// <param name="took">How long the device took to answer.</param>
-    public void Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading, TimeSpan took)
+    /// <returns>What the log should tell about it.</returns>
+    public IReadOnlyList<LogEntry> Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading, TimeSpan took)
     {
+        List<LogEntry> entries = [];
         var sent = Now - took;
         batch.Unread.ExceptWith(request.Variables.Select(variable => variable.Id));
         foreach (var variable in request.Variables.Where(variable => IsCurrent(variable.Id, batch)))
@@ -196,12 +203,19 @@ internal sealed class ObservedVariables(TimeProvider time)
                 _readAt[variable.Id] = time.GetUtcNow();
             }
 
+            if (_refusals.Note(_connection!, variable, _readings[variable.Id]) is { } entry)
+            {
+                entries.Add(entry);
+            }
+
             if (batch.Grows && IsOpenFor(batch) && batch.Asked.Remove(variable.Id, out var question))
             {
                 // A cycle that began while the device was answering still counts.
                 question.Due = question.Interval.NextAfter(sent);
             }
         }
+
+        return entries;
     }
 
     /// <summary>Remembers how long the device took to answer a request, also with a refusal.</summary>
@@ -234,6 +248,7 @@ internal sealed class ObservedVariables(TimeProvider time)
     {
         _readings.Remove(id);
         _readAt.Remove(id);
+        _refusals.Forget(id);
     }
 
     private bool IsCurrent(VariableId id, Batch batch) => batch.Asked.TryGetValue(id, out var asked) && _questions.GetValueOrDefault(id) == asked;

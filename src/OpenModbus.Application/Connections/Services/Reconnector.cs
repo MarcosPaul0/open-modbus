@@ -1,3 +1,4 @@
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Application.Connections;
@@ -10,16 +11,18 @@ public sealed class Reconnector : IDisposable
 {
     private readonly DeviceSession _session;
     private readonly TimeProvider _time;
+    private readonly IErrorLog _log;
     private readonly WakeSignal _signal;
     private readonly Lock _gate = new();
     private ReconnectionSeries? _series;
+    private ConnectionJournal? _journal;
     private TaskCompletionSource? _asked;
     private CancellationTokenSource? _stop;
     private Task _loop = Task.CompletedTask;
 
-    public Reconnector(DeviceSession session, TimeProvider time)
+    public Reconnector(DeviceSession session, TimeProvider time, IErrorLog log)
     {
-        (_session, _time, _signal) = (session, time, new(time));
+        (_session, _time, _log, _signal) = (session, time, log, new(time));
         session.ConnectionChanged += OnConnectionChanged;
     }
 
@@ -38,7 +41,7 @@ public sealed class Reconnector : IDisposable
 
         lock (_gate)
         {
-            _series = new(_session, _time);
+            (_series, _journal) = (new(_session, _time), new(connection));
         }
 
         Look();
@@ -90,6 +93,7 @@ public sealed class Reconnector : IDisposable
                 // Taken before the look, so that what happens between the two still wakes the wait.
                 var woken = _signal.Next();
                 var left = Look();
+                WriteLog();
                 if (left == TimeSpan.Zero || IsAsked())
                 {
                     await TryAsync(settings, cancellationToken).ConfigureAwait(false);
@@ -112,9 +116,12 @@ public sealed class Reconnector : IDisposable
         {
             lock (_gate)
             {
+                _journal!.Leave();
                 _series = null;
                 Answer();
             }
+
+            WriteLog();
         }
     }
 
@@ -171,6 +178,21 @@ public sealed class Reconnector : IDisposable
         _asked = null;
     }
 
+    // Only the loop writes, because whoever drops or opens the connection may be the thread of the interface.
+    private void WriteLog()
+    {
+        IReadOnlyList<LogEntry> entries;
+        lock (_gate)
+        {
+            entries = _journal!.Take();
+        }
+
+        foreach (var entry in entries)
+        {
+            _log.Write(entry);
+        }
+    }
+
     private TimeSpan? Look()
     {
         TimeSpan? left;
@@ -188,6 +210,7 @@ public sealed class Reconnector : IDisposable
             }
 
             Status = _series.Status;
+            _journal!.Follow(Status);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

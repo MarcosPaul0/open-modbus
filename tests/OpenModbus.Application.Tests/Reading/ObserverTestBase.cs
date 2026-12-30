@@ -17,8 +17,9 @@ public abstract class ObserverTestBase : IAsyncLifetime
     {
         Device = new(_connector);
         Session = new(_connector, Time);
-        Observer = new(Session, Time);
+        Observer = new(Session, Time, Log);
         Observer.Changed += (_, _) => _changed.Release();
+        Log.Written += (_, _) => _changed.Release();
     }
 
     protected static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -26,6 +27,8 @@ public abstract class ObserverTestBase : IAsyncLifetime
     protected static TimeSpan Second { get; } = TimeSpan.FromSeconds(1);
 
     private protected ObservedTime Time { get; } = new();
+
+    private protected RecordingLog Log { get; } = new();
 
     private protected ScriptedDevice Device { get; }
 

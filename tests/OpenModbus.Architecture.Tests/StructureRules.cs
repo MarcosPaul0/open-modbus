@@ -21,6 +21,7 @@ internal static partial class StructureRules
     {
         ["Modbus"] = ["Adapters", "Protocol", "Exceptions"],
         ["Persistence"] = ["Sqlite", "Json"],
+        ["Logging"] = ["Adapters", "Format"],
     };
 
     // What the formats of a technology share stays beside their folders.

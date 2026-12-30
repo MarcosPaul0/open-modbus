@@ -42,7 +42,7 @@ internal sealed class ScreenRun : IDisposable
         _ownFolder = folder is null ? new() : null;
         Folder = folder ?? _ownFolder!;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
-        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files);
+        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders);
         var connector = services.Single(service => service.ServiceType == typeof(IModbusConnector)).ImplementationType!;
         services.AddSingleton(provider => new HeldConnector((IModbusConnector)ActivatorUtilities.CreateInstance(provider, connector)));
         services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
@@ -59,6 +59,8 @@ internal sealed class ScreenRun : IDisposable
     public HeldConnector Connector => _services.GetRequiredService<HeldConnector>();
 
     public FakeFilePicker Files { get; } = new();
+
+    public FakeFolderOpener Folders { get; } = new();
 
     /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
     public ObservedTime Time { get; } = new();

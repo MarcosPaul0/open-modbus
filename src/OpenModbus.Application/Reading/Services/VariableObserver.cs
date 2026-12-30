@@ -1,4 +1,5 @@
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -16,6 +17,7 @@ public sealed class VariableObserver : IDisposable
 
     private readonly DeviceSession _session;
     private readonly WakeSignal _signal;
+    private readonly IErrorLog _log;
 
     private readonly Lock _gate = new();
     private readonly ObservedVariables _observed;
@@ -24,9 +26,9 @@ public sealed class VariableObserver : IDisposable
     private CancellationTokenSource? _stop;
     private Task _loop = Task.CompletedTask;
 
-    public VariableObserver(DeviceSession session, TimeProvider time)
+    public VariableObserver(DeviceSession session, TimeProvider time, IErrorLog log)
     {
-        (_session, _signal, _observed) = (session, new(time), new(time));
+        (_session, _log, _signal, _observed) = (session, log, new(time), new(time));
         session.ConnectionChanged += OnConnectionChanged;
     }
 
@@ -306,12 +308,17 @@ public sealed class VariableObserver : IDisposable
     // The readings are made under the lock, so that a connection that drops meanwhile cannot leave them looking fresh.
     private void Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading, TimeSpan took)
     {
+        IReadOnlyList<LogEntry> entries;
         lock (_gate)
         {
-            _observed.Keep(batch, request, reading, took);
+            entries = _observed.Keep(batch, request, reading, took);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+        foreach (var entry in entries)
+        {
+            _log.Write(entry);
+        }
     }
 
     private void OnConnectionChanged(object? sender, EventArgs e)

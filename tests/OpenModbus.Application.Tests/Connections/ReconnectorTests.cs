@@ -1,4 +1,5 @@
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -14,8 +15,11 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
     private static readonly ReadRange _range = ReadRange.Create(ModbusArea.HoldingRegisters, ModbusAddress.Create(0, AddressBase.Zero).Value!, 1).Value!;
 
+    private static readonly ProfileName _name = ProfileName.Create("Boiler").Value!;
+
     private readonly CountingConnector _connector = new();
     private readonly ObservedTime _time = new();
+    private readonly RecordingLog _log = new();
     private readonly SemaphoreSlim _changed = new(0);
     private readonly DeviceSession _session;
     private readonly Reconnector _reconnector;
@@ -23,7 +27,8 @@ public sealed class ReconnectorTests : IAsyncLifetime
     public ReconnectorTests()
     {
         _session = new(_connector, _time);
-        _reconnector = new(_session, _time);
+        _reconnector = new(_session, _time, _log);
+        _log.Written += (_, _) => _changed.Release();
         _reconnector.Changed += (_, _) => _changed.Release();
     }
 
@@ -32,7 +37,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _session.ConnectAsync(_settings, Token);
-        _reconnector.Start(new(ProfileId.New(), ProfileName.Create("Boiler").Value!, _settings));
+        _reconnector.Start(new(ProfileId.New(), _name, _settings));
         _connector.Attempts = 0;
     }
 
@@ -243,6 +248,63 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await _session.ReadAsync(_settings, _range, Token);
 
         await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.MalformedResponse, null, 1, 1));
+    }
+
+    [Fact(DisplayName = "LIVE-60 LIVE-61 a drop, the first failure, another reason and the reopening are in the log, and a repeated reason is not")]
+    public async Task LogsReopening()
+    {
+        _connector.Failure = ConnectionFailure.Refused;
+        await DropAsync();
+        await FailAsync(3);
+        _connector.Failure = ConnectionFailure.ConnectTimeout;
+        await FailAsync(2);
+        _connector.Failure = null;
+        await _time.PassAsync(TimeSpan.FromSeconds(30));
+
+        await UntilAsync(() => _log.Entries.Count == 4);
+        Assert.Equal(
+            [
+                new LogEntry.Dropped(_name, _settings.Endpoint, ConnectionFailure.ClosedByServer),
+                new LogEntry.AttemptFailed(_name, _settings.Endpoint, ConnectionFailure.Refused),
+                new LogEntry.AttemptFailed(_name, _settings.Endpoint, ConnectionFailure.ConnectTimeout),
+                new LogEntry.Reopened(_name, _settings.Endpoint, Attempts: 6),
+            ],
+            _log.Entries);
+    }
+
+    [Fact(DisplayName = "LIVE-60 the end of the attempts by the limit is in the log once, also when the user leaves afterwards")]
+    public async Task LogsLimit()
+    {
+        _connector.Failure = ConnectionFailure.Refused;
+        await DropAsync();
+        await FailAsync(20);
+        await UntilAsync(() => _log.Entries.Count == 3);
+        await _reconnector.StopAsync();
+
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings.Endpoint, 20, IsByUser: false), _log.Entries[^1]);
+        Assert.Equal(3, _log.Entries.Count);
+    }
+
+    [Theory(DisplayName = "LIVE-60 the end of the attempts by the return to the list is in the log, with how many were made")]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task LogsReturn(int attempts)
+    {
+        _connector.Failure = ConnectionFailure.Refused;
+        await DropAsync();
+        await FailAsync(attempts);
+
+        await _reconnector.StopAsync();
+
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings.Endpoint, attempts, IsByUser: true), _log.Entries[^1]);
+    }
+
+    [Fact(DisplayName = "LIVE-60 leaving an open connection writes nothing")]
+    public async Task LogsNothingWhenOpen()
+    {
+        await _reconnector.StopAsync();
+
+        Assert.Empty(_log.Entries);
     }
 
     private static ConnectionFailure? LastFailure(int attempts) => attempts == 0 ? null : ConnectionFailure.Refused;

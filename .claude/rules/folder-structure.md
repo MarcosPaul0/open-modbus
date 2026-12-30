@@ -47,6 +47,9 @@ src/
       Services/
       Models/
       Enums/
+    Diagnostics/                  what goes to the error log, and the port to write it
+      Ports/
+      Models/
     Alerts/                       planned: same context as in Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
@@ -58,12 +61,14 @@ src/
       Sqlite/                     versioned database of the configuration
       Json/                       file of exported profiles
     Notifications/                planned: operating system notifications
-    Logging/                      planned: rotating error log
+    Logging/                      error log in a few files of limited size
+      Adapters/
+      Format/                     each entry as text
   OpenModbus.Desktop/             Avalonia interface
     Program.cs                    entry point
     App.axaml                     theme and main window creation
     Composition/                  composition root, the only user of Infrastructure
-    Shell/                        main window: which screen it shows, questions and the file picker
+    Shell/                        main window: which screen it shows, questions, the file picker and the folder opener
       OpenConnection/             frame of the open connection, around its screens
     Interaction/                  what several screens use to talk to the user: fields, messages and questions
     Localization/                 every text, in pt-BR and en-US
