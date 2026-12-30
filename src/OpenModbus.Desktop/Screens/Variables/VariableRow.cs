@@ -37,6 +37,13 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
         }
     }
 
+    /// <summary>Whether it is the one that the user came to see.</summary>
+    public bool IsHighlighted
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
     /// <summary>Names the checkbox for a screen reader, which does not see the row around it.</summary>
     public string ObservedLabel => $"{Texts.Observed}: {Name}";
 

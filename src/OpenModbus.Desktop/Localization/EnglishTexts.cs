@@ -108,6 +108,8 @@ internal sealed class EnglishTexts : Texts
     public override string NotObserved => "Not observed";
     public override string Observed => "Observed";
     public override string Observe => "Observe";
+    protected override string ObservedAs(string variables) => $"Already observed: {variables}. Click to see it";
+    public override string VariableExists(string variable) => $"\"{variable}\" already reads this address in the same way";
     public override string VariableNameInUse => "Another variable of this connection has this name";
     public override string TextLength(int max) => $"Up to {max} characters";
     public override NumberFormatInfo Numbers { get; } = new() { NumberDecimalSeparator = "." };

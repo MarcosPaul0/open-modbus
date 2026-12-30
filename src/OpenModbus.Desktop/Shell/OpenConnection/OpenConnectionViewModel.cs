@@ -44,6 +44,13 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         // Which variable made the connection drop is known only after it is closed.
         observer.Changed += (_, _) => refresh.Request();
         variables.ReadingRequested += (_, _) => ShowsReading = true;
+        variables.Changed += (_, connection) => reading.Update(connection);
+        reading.ObservedRequested += (_, observed) =>
+        {
+            variables.Message.Clear();
+            variables.Highlight(observed);
+            ShowsVariables = true;
+        };
         reading.ObserveRequested += async (_, start) =>
         {
             reading.Message.Clear();
@@ -215,4 +222,13 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     }
 
     private void Show(object screen) => Screen = screen;
+
+    // What stands out answers one click, and means nothing when the user comes back later.
+    partial void OnScreenChanged(object value)
+    {
+        if (value != Variables)
+        {
+            Variables.Highlight([]);
+        }
+    }
 }

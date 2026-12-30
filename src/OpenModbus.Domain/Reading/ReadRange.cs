@@ -25,4 +25,7 @@ public sealed record ReadRange
     /// <summary>The protocol limit, or less when the address space ends first.</summary>
     public static int MaxQuantity(ModbusArea area, ModbusAddress start) =>
         Math.Min(area.IsBits() ? MaxBits : MaxRegisters, ModbusAddress.Max + 1 - start.Value);
+
+    public bool Contains(ModbusArea area, ModbusAddress address) =>
+        area == Area && address.Value >= Start.Value && address.Value < Start.Value + Quantity;
 }

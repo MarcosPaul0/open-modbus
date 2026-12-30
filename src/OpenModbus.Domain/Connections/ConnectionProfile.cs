@@ -21,10 +21,23 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettin
         var others = Variables.Where(other => other.Id != variable.Id).ToList();
         return others.Exists(other => other.Name.Key == variable.Name.Key)
             ? InputError.NameInUse
-            : Reading.Grouping.Allows(variable.Range)
-                ? this with { Variables = [.. others, variable] }
-                : InputError.LargerThanLimit;
+            : !Reading.Grouping.Allows(variable.Range) ? InputError.LargerThanLimit
+            : TwinOf(variable) is not null ? InputError.SameVariable
+            : this with { Variables = [.. others, variable] };
     }
+
+    /// <summary>
+    /// The variable that makes a new or changed one useless, because both read the same addresses in the same way.
+    /// Equal ones that are stored already may still be renamed, observed or not, and removed.
+    /// </summary>
+    public Variable? TwinOf(Variable variable) =>
+        Variables.Any(stored => stored.Id == variable.Id && stored.ReadsTheSameAs(variable))
+            ? null
+            : Variables.FirstOrDefault(other => other.Id != variable.Id && other.ReadsTheSameAs(variable));
+
+    /// <summary>The observed variables whose value takes that address, by name.</summary>
+    public IReadOnlyList<Variable> ObservedAt(ModbusArea area, ModbusAddress address) =>
+        [.. Variables.Where(variable => variable.IsObserved && variable.Range.Contains(area, address))];
 
     /// <summary>The first variable that would not fit in the requests of that grouping, or null when all of them would.</summary>
     public Variable? LargerThan(Grouping grouping) => Variables.FirstOrDefault(variable => !grouping.Allows(variable.Range));

@@ -1,6 +1,7 @@
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Tests.Reading;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Domain.Tests.Connections;
 
@@ -26,6 +27,59 @@ public sealed class ConnectionProfileTests
         Assert.Equal(larger, profile.LargerThan(PlanSamples.Within(registers: 11)));
         Assert.Null(profile.LargerThan(PlanSamples.Within(registers: 20)));
     }
+
+    [Fact(DisplayName = "PLAN-61 a connection refuses a new variable that reads the same addresses in the same way, whatever its name, unit or interval")]
+    public void RefusesTwin()
+    {
+        var stored = Named("Level", PlanSamples.Holding(7));
+        var profile = Limited(125).With(stored).Value!;
+
+        Assert.Equal(InputError.SameVariable, profile.With(Named("Other", PlanSamples.Holding(7), interval: 5000)).Error);
+        Assert.Equal(stored, profile.TwinOf(Named("Other", PlanSamples.Holding(7))));
+        Assert.True(profile.With(Named("Other", PlanSamples.Holding(8))).IsValid);
+        Assert.True(profile.With(Named("Other", PlanSamples.Holding(7, NumberType.Int16))).IsValid);
+        Assert.True(profile.With(Named("Other", PlanSamples.Of(ModbusArea.InputRegisters, 7, new Interpretation.Number(NumberType.UInt16)))).IsValid);
+        Assert.True(profile.With(Named("Other", PlanSamples.Of(ModbusArea.HoldingRegisters, 7, new Interpretation.Bit(BitNumber.Create(0).Value!)))).IsValid);
+    }
+
+    [Fact(DisplayName = "PLAN-61 a variable cannot be changed into an equal one, and equal ones that are stored already can still be changed")]
+    public void ChecksChangedVariable()
+    {
+        var (level, pump) = (Named("Level", PlanSamples.Holding(7)), Named("Pump", PlanSamples.Holding(8)));
+        var profile = Limited(125) with { Variables = [level, pump] };
+        Assert.Equal(InputError.SameVariable, profile.With(Named("Pump", PlanSamples.Holding(7), id: pump.Id)).Error);
+
+        var twins = Limited(125) with { Variables = [level, Named("Twin", PlanSamples.Holding(7))] };
+        Assert.True(twins.With(level.WithObserved(false)).IsValid);
+        Assert.True(twins.With(Named("Renamed", PlanSamples.Holding(7), id: level.Id)).IsValid);
+    }
+
+    [Fact(DisplayName = "PLAN-60 an address is observed by every observed variable whose value takes it, in its own area only")]
+    public void FindsObserved()
+    {
+        var (wide, first, off) = (Named("Wide", PlanSamples.Holding(6, NumberType.Float32)), Named("First", PlanSamples.Holding(7)), Named("Off", PlanSamples.Holding(9)).WithObserved(false));
+        var profile = Limited(125) with { Variables = [wide, first, off] };
+
+        Assert.Equal([], At(5));
+        Assert.Equal(["Wide"], At(6));
+        Assert.Equal(["First", "Wide"], At(7));
+        Assert.Equal([], At(8));
+        Assert.Equal([], At(9));
+        Assert.Empty(profile.ObservedAt(ModbusArea.InputRegisters, ModbusAddress.Create(7, AddressBase.Zero).Value!));
+
+        IEnumerable<string> At(int address) => profile.ObservedAt(ModbusArea.HoldingRegisters, ModbusAddress.Create(address, AddressBase.Zero).Value!).Select(variable => variable.Name.Value);
+    }
+
+    private static Variable Named(string name, Variable like, int? interval = null, VariableId? id = null) => Variable.Create(
+        id ?? VariableId.New(),
+        VariableName.Create(name).Value!,
+        like.Description,
+        like.Range.Area,
+        like.Range.Start,
+        like.Base,
+        like.Interpretation,
+        interval is { } own ? ReadInterval.Create(own).Value : null,
+        like.IsObserved).Value!;
 
     private static ConnectionProfile Limited(int registers) => new(
         ProfileId.New(),

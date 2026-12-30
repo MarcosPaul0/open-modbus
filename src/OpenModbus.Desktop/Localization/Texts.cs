@@ -132,6 +132,11 @@ internal abstract class Texts
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
     public abstract string Observe { get; }
+
+    /// <summary>Which variables observe an address, on what leads to them.</summary>
+    public string ObservedAs(IEnumerable<string> variables) => ObservedAs(string.Join(", ", variables.Select(name => $"\"{name}\"")));
+    protected abstract string ObservedAs(string variables);
+    public abstract string VariableExists(string variable);
     public abstract string VariableNameInUse { get; }
     public abstract string TextLength(int max);
     public abstract string TestReading { get; }

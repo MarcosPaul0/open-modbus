@@ -49,6 +49,9 @@ internal sealed partial class VariablesViewModel : ObservableObject
     /// <summary>The user wants to look for addresses in a one-off reading.</summary>
     public event EventHandler? ReadingRequested;
 
+    /// <summary>The variables of the connection are others now.</summary>
+    public event EventHandler<ConnectionProfile>? Changed;
+
     public Texts Texts => _localizer.Texts;
 
     public OperationMessage Message { get; }
@@ -82,6 +85,15 @@ internal sealed partial class VariablesViewModel : ObservableObject
         Rows.Clear();
         List(connection);
         OnPropertyChanged(nameof(EmptyText));
+    }
+
+    /// <summary>Makes these variables, and no other, stand out from the rest.</summary>
+    public void Highlight(IReadOnlyList<Variable> variables)
+    {
+        foreach (var row in Rows)
+        {
+            row.IsHighlighted = variables.Any(variable => variable.Id == row.Variable.Id);
+        }
     }
 
     /// <summary>Whether nothing is being written and no modal is open.</summary>
@@ -242,6 +254,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         }
 
         IsEmpty = Rows.Count == 0;
+        Changed?.Invoke(this, connection);
     }
 
     private void ShowReadings()

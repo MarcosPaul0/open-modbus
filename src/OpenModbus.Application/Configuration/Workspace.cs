@@ -57,10 +57,16 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     public Task<SaveVariableOutcome> SaveVariableAsync(ProfileId owner, Variable variable) =>
         RunAloneAsync<SaveVariableOutcome>(async () =>
         {
-            var result = Profiles.Single(profile => profile.Id == owner).With(variable);
+            var stored = Profiles.Single(profile => profile.Id == owner);
+            var result = stored.With(variable);
             if (result.Value is not { } changed)
             {
-                return result.Error == InputError.LargerThanLimit ? new SaveVariableOutcome.LargerThanLimit() : new SaveVariableOutcome.NameInUse();
+                return result.Error switch
+                {
+                    InputError.LargerThanLimit => new SaveVariableOutcome.LargerThanLimit(),
+                    InputError.SameVariable => new SaveVariableOutcome.AlreadyExists(stored.TwinOf(variable)!),
+                    _ => new SaveVariableOutcome.NameInUse(),
+                };
             }
 
             if (await WriteAsync(new() { PutVariables = [new(owner, variable)] }).ConfigureAwait(false) is { } failure)

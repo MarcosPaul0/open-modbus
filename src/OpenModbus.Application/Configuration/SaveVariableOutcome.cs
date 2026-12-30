@@ -1,4 +1,5 @@
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Application.Configuration;
 
@@ -16,6 +17,9 @@ public abstract record SaveVariableOutcome
 
     /// <summary>The variable does not fit in the largest request of its connection.</summary>
     public sealed record LargerThanLimit : SaveVariableOutcome;
+
+    /// <summary>Another variable of the connection already gives the same value.</summary>
+    public sealed record AlreadyExists(Variable Existing) : SaveVariableOutcome;
 
     public sealed record Failed(StorageFailure Failure) : SaveVariableOutcome;
 }

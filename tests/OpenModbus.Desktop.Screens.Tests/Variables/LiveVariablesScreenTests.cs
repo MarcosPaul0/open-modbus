@@ -72,9 +72,9 @@ public sealed class LiveVariablesScreenTests
         using var run = new ScreenRun();
         await run.ConnectAsync(timeout: "60000");
         run.ShowVariables();
-        foreach (var name in new[] { "pump", "Álcool", "Mill", "boiler" })
+        foreach (var (index, name) in new[] { "pump", "Álcool", "Mill", "boiler" }.Index())
         {
-            run.OpenNewVariable(name, "5");
+            run.OpenNewVariable(name, $"{5 + index}");
             await run.SaveVariableAsync();
         }
 

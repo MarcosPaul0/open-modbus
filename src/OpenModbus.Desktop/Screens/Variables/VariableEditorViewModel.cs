@@ -105,6 +105,9 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
                 case SaveVariableOutcome.NameInUse:
                     Form.Name.Refuse(texts => texts.VariableNameInUse);
                     break;
+                case SaveVariableOutcome.AlreadyExists(var existing):
+                    Form.Address.Refuse(texts => texts.VariableExists(existing.Name.Value));
+                    break;
                 case SaveVariableOutcome.LargerThanLimit:
                     Form.RefuseSize(variable.Range.Quantity);
                     break;

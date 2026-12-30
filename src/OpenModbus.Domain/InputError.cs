@@ -27,6 +27,9 @@ public enum InputError
     /// <summary>The value does not fit in the largest request of its connection.</summary>
     LargerThanLimit,
 
+    /// <summary>Another variable of the connection gives the same value.</summary>
+    SameVariable,
+
     /// <summary>A bit area has nothing to interpret, and a register always has.</summary>
     InterpretationMismatch,
 }
