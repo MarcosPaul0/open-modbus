@@ -6,12 +6,13 @@ using OpenModbus.Infrastructure.Persistence;
 namespace OpenModbus.Infrastructure.Logging;
 
 /// <summary>Writes the log to a few files of limited size, beside the configuration. The oldest one gives its place to a new one.</summary>
-internal sealed class FileErrorLog(ConfigurationFolder configuration, TimeProvider time) : IErrorLog
+internal sealed class FileErrorLog(ConfigurationFolder configuration, TimeProvider time) : IErrorLog, IDisposable
 {
     public const int MaxFiles = 5;
     public const int MaxBytes = 1_048_576;
 
     private readonly Lock _gate = new();
+    private bool _isClosed;
 
     public string Folder { get; } = Path.Combine(configuration.Path, "logs");
 
@@ -19,6 +20,11 @@ internal sealed class FileErrorLog(ConfigurationFolder configuration, TimeProvid
     {
         lock (_gate)
         {
+            if (_isClosed)
+            {
+                return;
+            }
+
             Try(() =>
             {
                 var text = Encoding.UTF8.GetBytes(LogText.Of(entry, time.GetLocalNow()));
@@ -29,6 +35,15 @@ internal sealed class FileErrorLog(ConfigurationFolder configuration, TimeProvid
                     Fits(text);
                 }
             });
+        }
+    }
+
+    /// <summary>Waits for the entry that is being written. What still runs in the background after the end writes nothing more.</summary>
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _isClosed = true;
         }
     }
 

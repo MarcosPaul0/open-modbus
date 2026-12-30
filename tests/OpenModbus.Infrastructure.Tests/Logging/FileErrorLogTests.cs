@@ -31,7 +31,11 @@ public sealed partial class FileErrorLogTests : IDisposable
 
     private string Current => Path.Combine(_log.Folder, "openmodbus.log");
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _log.Dispose();
+        _folder.Dispose();
+    }
 
     [Fact(DisplayName = "LIVE-60 LIVE-62 LIVE-63 LIVE-66 each entry is one line in English, in the folder logs, with the local time, its offset and every field")]
     public void WritesEntries()
@@ -169,6 +173,16 @@ public sealed partial class FileErrorLogTests : IDisposable
         var lines = File.ReadAllLines(Current, Encoding.UTF8);
         Assert.Equal(200, lines.Length);
         Assert.Single(lines.Distinct());
+    }
+
+    [Fact(DisplayName = "LIVE-67 what still runs when the application ends does not write to the log any more")]
+    public void StopsAtEnd()
+    {
+        _log.Dispose();
+
+        _log.Write(new LogEntry.ConfigurationNotStored(StorageFailure.Other));
+
+        Assert.False(Directory.Exists(_log.Folder));
     }
 
     private static T Thrown<T>(T error)

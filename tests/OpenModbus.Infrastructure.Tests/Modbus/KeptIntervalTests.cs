@@ -76,7 +76,8 @@ public sealed class KeptIntervalTests
             ResponseTimeout.Create(1000).Value!);
         using var session = new DeviceSession(new FluentModbusConnector(TimeProvider.System), TimeProvider.System);
         Assert.Null(await session.ConnectAsync(settings, Token));
-        using var observer = new VariableObserver(session, TimeProvider.System, new FileErrorLog(new ConfigurationFolder(folder.Path), TimeProvider.System));
+        using var log = new FileErrorLog(new ConfigurationFolder(folder.Path), TimeProvider.System);
+        using var observer = new VariableObserver(session, TimeProvider.System, log);
 
         Volatile.Write(ref start, Stopwatch.GetTimestamp());
         observer.Start(new(ProfileId.New(), ProfileName.Create("Plant").Value!, settings) { Variables = [.. watched, .. others] });
