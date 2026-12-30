@@ -8,8 +8,8 @@ namespace OpenModbus.Domain.Variables;
 /// </summary>
 public sealed record Variable
 {
-    private Variable(VariableId id, VariableName name, VariableDescription description, ReadRange range, AddressBase addressBase, Interpretation interpretation, bool isObserved) =>
-        (Id, Name, Description, Range, Base, Interpretation, IsObserved) = (id, name, description, range, addressBase, interpretation, isObserved);
+    private Variable(VariableId id, VariableName name, VariableDescription description, ReadRange range, AddressBase addressBase, Interpretation interpretation, ReadInterval? interval, bool isObserved) =>
+        (Id, Name, Description, Range, Base, Interpretation, Interval, IsObserved) = (id, name, description, range, addressBase, interpretation, interval, isObserved);
 
     public VariableId Id { get; private init; }
 
@@ -25,6 +25,9 @@ public sealed record Variable
 
     public Interpretation Interpretation { get; }
 
+    /// <summary>Its own interval, or null to follow the one of the connection.</summary>
+    public ReadInterval? Interval { get; }
+
     public bool IsObserved { get; private init; }
 
     /// <param name="first">Where the value starts.</param>
@@ -36,10 +39,11 @@ public sealed record Variable
         ModbusAddress first,
         AddressBase addressBase,
         Interpretation interpretation,
+        ReadInterval? interval,
         bool isObserved) =>
         !interpretation.Suits(area) ? InputError.InterpretationMismatch
             : ReadRange.Create(area, first, interpretation.Quantity).Value is { } range
-                ? new Variable(id, name, description, range, addressBase, interpretation, isObserved)
+                ? new Variable(id, name, description, range, addressBase, interpretation, interval, isObserved)
                 : InputError.AddressOutOfRange;
 
     /// <summary>An equal variable for another connection, where a change to one leaves the other as it was.</summary>

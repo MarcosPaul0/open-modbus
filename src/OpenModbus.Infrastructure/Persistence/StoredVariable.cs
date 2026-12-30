@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Domain;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 using Kind = OpenModbus.Domain.Variables.Interpretation;
 
@@ -25,6 +26,7 @@ internal sealed record StoredVariable(
     string? Offset,
     int? Decimals,
     string? Unit,
+    int? IntervalMs,
     bool? IsObserved)
 {
     private const string State = "state";
@@ -76,6 +78,7 @@ internal sealed record StoredVariable(
             Offset: null,
             Decimals: null,
             Unit: null,
+            variable.Interval?.Value,
             variable.IsObserved);
         return variable.Interpretation switch
         {
@@ -103,8 +106,9 @@ internal sealed record StoredVariable(
         && ModbusAddress.Create(Address ?? -1, Domain.Variables.AddressBase.Zero).Value is { } address
         && AddressBase is 0 or 1
         && ToInterpretation() is { } interpretation
+        && (IntervalMs is null || ReadInterval.Create(IntervalMs.Value).IsValid)
         && IsObserved is { } isObserved
-            ? Variable.Create(id, name, description, area, address, (AddressBase)AddressBase, interpretation, isObserved).Value
+            ? Variable.Create(id, name, description, area, address, (AddressBase)AddressBase, interpretation, IntervalMs is { } interval ? ReadInterval.Create(interval).Value : null, isObserved).Value
             : null;
 
     private Kind? ToInterpretation() => Interpretation switch

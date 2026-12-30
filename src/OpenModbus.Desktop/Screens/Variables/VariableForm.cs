@@ -12,13 +12,16 @@ internal sealed partial class VariableForm : ObservableObject
 {
     private readonly Localizer _localizer;
     private readonly Variable? _stored;
+    private readonly ReadingOptions _reading;
     private readonly Choices _initial;
+    private Func<Texts, string>? _interpretationError;
 
+    /// <param name="reading">How the connection reads its variables.</param>
     /// <param name="stored">The variable that it starts from, or null for a new one.</param>
     /// <param name="start">Where a new variable starts, or null for the first address.</param>
-    public VariableForm(Localizer localizer, Variable? stored, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start)
+    public VariableForm(Localizer localizer, ReadingOptions reading, Variable? stored, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start)
     {
-        (_localizer, _stored) = (localizer, stored);
+        (_localizer, _reading, _stored) = (localizer, reading, stored);
         var number = stored?.Interpretation as Interpretation.Number;
         var text = stored?.Interpretation as Interpretation.Text;
         var bit = stored?.Interpretation as Interpretation.Bit;
@@ -44,6 +47,7 @@ internal sealed partial class VariableForm : ObservableObject
         Unit = new(localizer, number?.Display.Unit ?? "");
         Decimals = new(localizer, $"{number?.Display.Decimals}");
         Registers = new(localizer, $"{text?.Length.Value ?? 1}");
+        Interval = new(localizer, $"{stored?.Interval?.Value}");
         Name = new(localizer, stored?.Name.Value ?? "");
         Description = new(localizer, stored?.Description.Value ?? "");
         Address = new(localizer, $"{(stored?.Range.Start ?? start?.Address)?.ToEntered(_initial.Base) ?? 0}");
@@ -51,6 +55,8 @@ internal sealed partial class VariableForm : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(SentAddress));
+            OnPropertyChanged(nameof(IntervalHint));
+            OnPropertyChanged(nameof(InterpretationError));
         };
         foreach (var field in Fields)
         {
@@ -107,6 +113,9 @@ internal sealed partial class VariableForm : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsNumber), nameof(HasOrder), nameof(IsText), nameof(IsBit))]
     public partial LocalizedOption<InterpretationKind> SelectedInterpretation { get; set; }
 
+    /// <summary>Why the type of number was refused, or null.</summary>
+    public string? InterpretationError => _interpretationError?.Invoke(Texts);
+
     /// <summary>Whether the area has bits, which leave nothing to interpret.</summary>
     public bool IsState => SelectedArea.Value.IsBits();
 
@@ -139,6 +148,11 @@ internal sealed partial class VariableForm : ObservableObject
     /// <summary>How many registers the text takes.</summary>
     public InputField Registers { get; }
 
+    /// <summary>How often it is read. Blank follows the connection.</summary>
+    public InputField Interval { get; }
+
+    public string IntervalHint => Texts.BlankInterval(_reading.Interval.Value);
+
     [ObservableProperty]
     public partial bool SwapsBytes { get; set; }
 
@@ -153,7 +167,7 @@ internal sealed partial class VariableForm : ObservableObject
     /// <summary>What decides which addresses are read. A value read for another one says nothing about this one.</summary>
     public object Asked => (SelectedArea.Value, SelectedBase.Value, SelectedInterpretation.Value, Address.Text.Trim(), IsText ? Registers.Text.Trim() : "");
 
-    private InputField[] Fields => [Name, Description, Address, Scale, Offset, Unit, Decimals, Bit, Registers];
+    private InputField[] Fields => [Name, Description, Address, Scale, Offset, Unit, Decimals, Bit, Registers, Interval];
 
     private RegisterOrder Order => Orders.Single(option => option.IsSelected).Order;
 
@@ -164,9 +178,10 @@ internal sealed partial class VariableForm : ObservableObject
         var description = Description.Check(VariableDescription.Create(Description.Text), texts => texts.TextLength(VariableDescription.MaxLength));
         var interpretation = CreateInterpretation(marks: true);
         var address = CheckAddress(interpretation?.Quantity ?? 1);
-        return name is null || description is null || interpretation is null || address is null
+        var interval = CheckInterval();
+        return name is null || description is null || interpretation is null || address is null || !interval.IsAccepted
             ? null
-            : Variable.Create(_stored?.Id ?? VariableId.New(), name, description, SelectedArea.Value, address, SelectedBase.Value, interpretation, IsObserved).Value;
+            : Variable.Create(_stored?.Id ?? VariableId.New(), name, description, SelectedArea.Value, address, SelectedBase.Value, interpretation, interval.Value, IsObserved).Value;
     }
 
     /// <summary>What to read for a test, which needs no name. Null after marking every wrong field.</summary>
@@ -189,17 +204,50 @@ internal sealed partial class VariableForm : ObservableObject
 
         if (TypeOf(SelectedInterpretation.Value) is { } type)
         {
-            return CreateNumber(type, order ?? Order, marks);
+            // Everything is checked, so that every wrong field is marked at once.
+            var number = CreateNumber(type, order ?? Order, marks);
+            return Fits(type.Registers(), marks) ? number : null;
         }
 
         if (IsText)
         {
-            return Take(Registers, TextLength.Create(Registers.Number), marks, texts => texts.AcceptedRange(1, TextLength.Max)) is { } length
+            return Take(Registers, TextLength.Create(Registers.Number), marks, texts => texts.AcceptedRange(1, TextLength.Max)) is { } length && Fits(length.Value, marks)
                 ? new Interpretation.Text(length, SwapsBytes)
                 : null;
         }
 
         return Take(Bit, BitNumber.Create(Bit.Number), marks, texts => texts.AcceptedRange(0, BitNumber.Max)) is { } position ? new Interpretation.Bit(position) : null;
+    }
+
+    /// <summary>Marks what defines the size of the value, which does not fit in the largest request of the connection.</summary>
+    public void RefuseSize(int registers)
+    {
+        var limit = _reading.Grouping.MaxRegisters;
+        if (IsText)
+        {
+            Registers.Refuse(texts => texts.LargerThanLimit(registers, limit));
+        }
+        else
+        {
+            SetInterpretationError(texts => texts.LargerThanLimit(registers, limit));
+        }
+    }
+
+    private bool Fits(int registers, bool marks)
+    {
+        var fits = registers <= _reading.Grouping.MaxRegisters;
+        if (!fits && marks)
+        {
+            RefuseSize(registers);
+        }
+
+        return fits;
+    }
+
+    private void SetInterpretationError(Func<Texts, string>? error)
+    {
+        _interpretationError = error;
+        OnPropertyChanged(nameof(InterpretationError));
     }
 
     private static T? Take<T>(InputField field, Result<T> result, bool marks, Func<Texts, string> error)
@@ -237,6 +285,17 @@ internal sealed partial class VariableForm : ObservableObject
 
     private Result<ModbusAddress> EnteredAddress() => ModbusAddress.Create(Address.Number, SelectedBase.Value);
 
+    private (bool IsAccepted, ReadInterval? Value) CheckInterval()
+    {
+        if (string.IsNullOrWhiteSpace(Interval.Text))
+        {
+            return (true, null);
+        }
+
+        var interval = Interval.Check(ReadInterval.Create(Interval.Number), texts => texts.BlankOrRange(ReadInterval.Min, ReadInterval.Max));
+        return (interval is not null, interval);
+    }
+
     /// <param name="quantity">How many addresses the value takes, all of which must exist.</param>
     private ModbusAddress? CheckAddress(int quantity)
     {
@@ -250,7 +309,11 @@ internal sealed partial class VariableForm : ObservableObject
 
     partial void OnSelectedBaseChanged(LocalizedOption<AddressBase> value) => OnRangeChanged();
 
-    partial void OnSelectedInterpretationChanged(LocalizedOption<InterpretationKind> value) => OnRangeChanged();
+    partial void OnSelectedInterpretationChanged(LocalizedOption<InterpretationKind> value)
+    {
+        SetInterpretationError(null);
+        OnRangeChanged();
+    }
 
     partial void OnSwapsBytesChanged(bool value) => Changed?.Invoke(this, EventArgs.Empty);
 

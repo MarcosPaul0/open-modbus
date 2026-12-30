@@ -22,6 +22,7 @@ using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Desktop.Screens.Variables.Components;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Simulator;
 
@@ -161,14 +162,14 @@ internal sealed class ScreenRun : IDisposable
     /// Opens a new connection to the simulated server, on the screen of the readings. The connection is stored
     /// without the modal, which has its own tests, because each click costs a drawing of the window.
     /// </summary>
-    public async Task ConnectAsync(string unit = "1", string timeout = "1000", string name = "Boiler")
+    public async Task ConnectAsync(string unit = "1", string timeout = "1000", string name = "Boiler", ReadingOptions? reading = null)
     {
         var endpoint = new TcpEndpoint(ServerHost.Create(SimulatedServer.Host).Value!, TcpPort.Create(Server.Port).Value!);
         var settings = new TcpSettings(
             endpoint,
             UnitId.Create(int.Parse(unit, CultureInfo.InvariantCulture)).Value!,
             ResponseTimeout.Create(int.Parse(timeout, CultureInfo.InvariantCulture)).Value!);
-        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings);
+        var stored = await _services.GetRequiredService<Workspace>().SaveAsync(null, ProfileName.Create(name).Value!, settings, reading ?? ReadingOptions.Default);
         Assert.IsType<SaveOutcome.Saved>(stored);
         ViewModel.Refresh();
         await ConnectStoredAsync(name);
@@ -269,30 +270,37 @@ internal sealed class ScreenRun : IDisposable
         var settings = new TcpSettings(new(ServerHost.Create("plc.local").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!);
         foreach (var name in names)
         {
-            await workspace.SaveAsync(null, ProfileName.Create(name).Value!, settings);
+            await workspace.SaveAsync(null, ProfileName.Create(name).Value!, settings, ReadingOptions.Default);
         }
     }
 
     /// <summary>The connections as they are stored.</summary>
     public IReadOnlyList<ConnectionProfile> Stored => _services.GetRequiredService<Workspace>().Profiles;
 
-    /// <summary>Stores variables in the only connection without typing them. The next opening shows them.</summary>
+    /// <summary>Stores variables in the only connection, each at its own address, without typing them. The next opening shows them.</summary>
     public async Task StoreVariablesAsync(IEnumerable<string> names)
     {
-        var workspace = _services.GetRequiredService<Workspace>();
         foreach (var name in names)
         {
-            await workspace.SaveVariableAsync(Stored[0].Id, Variable.Create(
-                VariableId.New(),
-                VariableName.Create(name).Value!,
-                VariableDescription.Create("").Value!,
-                ModbusArea.HoldingRegisters,
-                ModbusAddress.Create(1, AddressBase.Zero).Value!,
-                AddressBase.Zero,
-                new Interpretation.Number(NumberType.UInt16),
-                isObserved: true).Value!);
+            await StoreVariableAsync(name, new Interpretation.Number(NumberType.UInt16), isObserved: true, address: 1 + Stored[0].Variables.Count);
         }
     }
+
+    /// <summary>Stores a text in the only connection without typing it.</summary>
+    public Task StoreTextAsync(string name, int registers, bool isObserved, int? interval = null) =>
+        StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved, interval);
+
+    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved, int? interval = null, int address = 1) =>
+        Assert.IsType<SaveVariableOutcome.Saved>(await _services.GetRequiredService<Workspace>().SaveVariableAsync(Stored[0].Id, Variable.Create(
+            VariableId.New(),
+            VariableName.Create(name).Value!,
+            VariableDescription.Create("").Value!,
+            ModbusArea.HoldingRegisters,
+            ModbusAddress.Create(address, AddressBase.Zero).Value!,
+            AddressBase.Zero,
+            interpretation,
+            interval is { } own ? ReadInterval.Create(own).Value : null,
+            isObserved).Value!));
 
     /// <summary>Clicks an action of the list or, given a connection, of its menu, without waiting for its end.</summary>
     public void Pick(string action, string? connection = null)
@@ -389,6 +397,26 @@ internal sealed class ScreenRun : IDisposable
         .Where(button => button.Name == "Observe" && button.IsEffectivelyVisible)
         .OrderBy(button => button.TranslatePoint(default, Window)!.Value.Y)];
 
+    /// <summary>Whether the row of the reading, counted from 0, says that its address is observed.</summary>
+    public bool IsRowObserved(int row)
+    {
+        Dispatcher.UIThread.RunJobs();
+        return ((ReadRow)ObserveButtons[row].DataContext!).IsObserved && ObserveButtons[row].Classes.Contains("observed");
+    }
+
+    /// <summary>The variables that stand out from the others, from top to bottom.</summary>
+    public IReadOnlyList<string?> Highlighted
+    {
+        get
+        {
+            Dispatcher.UIThread.RunJobs();
+            return [.. Window.GetVisualDescendants().OfType<Border>()
+                .Where(row => row.Name == "VariableRow" && row.IsEffectivelyVisible && row.Classes.Contains("highlighted"))
+                .OrderBy(row => row.TranslatePoint(default, Window)!.Value.Y)
+                .Select(row => (row.DataContext as VariableRow)?.Name)];
+        }
+    }
+
     /// <summary>Bit 0 of the first row of the reading.</summary>
     public Control LastBit => Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name == "Bit").Take(16).Last();
 
@@ -449,6 +477,18 @@ internal sealed class ScreenRun : IDisposable
     {
         OpenNewVariable(name, address);
         await SaveVariableAsync();
+    }
+
+    /// <summary>Stores a variable on the list of variables, and returns to the screen that was open.</summary>
+    public async Task StoreElsewhereAsync(string name, string address)
+    {
+        var wasReading = ShowsReadings;
+        ShowVariables();
+        await CreateVariableAsync(name, address);
+        if (wasReading)
+        {
+            ShowReading();
+        }
     }
 
     /// <summary>Name, description and address as the open modal of a variable shows them.</summary>

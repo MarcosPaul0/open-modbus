@@ -128,7 +128,7 @@ public sealed class ConnectionEditorScreenTests
     {
         using var run = new ScreenRun();
         run.OpenNew("Boiler");
-        string[] controls = ["EditName", "Host", "Port", "Unit", "Timeout", "Save", "Test"];
+        string[] controls = ["EditName", "Host", "Port", "Unit", "Timeout", "Interval", "Advanced", "Save", "Test"];
         Assert.All(controls, name => Assert.True(run.Find<Control>(name).IsEffectivelyEnabled, name));
         run.Server.StaySilent();
 
@@ -154,13 +154,13 @@ public sealed class ConnectionEditorScreenTests
         Assert.Contains("New connection", run.TextsIn("Editor"));
 
         List<string?> visited = [];
-        for (var step = 0; step < 9; step++)
+        for (var step = 0; step < 11; step++)
         {
             visited.Add(((Control)run.Window.FocusManager!.GetFocusedElement()!).Name);
             run.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         }
 
-        Assert.Equal(["EditName", "Host", "Port", "Unit", "Timeout", "Test", "CancelEdit", "Save", "EditName"], visited);
+        Assert.Equal(["EditName", "Host", "Port", "Unit", "Timeout", "Interval", "Advanced", "Test", "CancelEdit", "Save", "EditName"], visited);
         run.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Assert.False(run.IsEditing);
         Assert.True(run.Find<Control>("NewConnection").IsFocused);
@@ -186,7 +186,7 @@ public sealed class ConnectionEditorScreenTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(run.Find<Control>("Test").IsFocused);
-        AssertTabStaysInModal(run, "EditName", "Host", "Port", "Unit", "Timeout", "Test", "CancelEdit", "Save");
+        AssertTabStaysInModal(run, "EditName", "Host", "Port", "Unit", "Timeout", "Interval", "Advanced", "Test", "CancelEdit", "Save");
         Assert.Equal("99", run.Form[3]);
     }
 
@@ -201,7 +201,7 @@ public sealed class ConnectionEditorScreenTests
         Assert.Equal("Another connection has this name", run.ErrorOf("EditName"));
 
         Assert.True(run.Find<Control>("Save").IsFocused);
-        AssertTabStaysInModal(run, "EditName", "Host", "Port", "Unit", "Timeout", "Test", "CancelEdit", "Save");
+        AssertTabStaysInModal(run, "EditName", "Host", "Port", "Unit", "Timeout", "Interval", "Advanced", "Test", "CancelEdit", "Save");
     }
 
     [AvaloniaFact(DisplayName = "PROF-11 PROF-47 keeping the changes after Escape stopped a test returns the focus to the modal")]

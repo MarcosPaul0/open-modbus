@@ -5,30 +5,62 @@
              x:Class="OpenModbus.Desktop.Screens.Connections.Components.ConnectionEditor"
              x:ClassModifier="internal"
              x:DataType="screen:ConnectionEditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="PathIcon.open">
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+  </UserControl.Styles>
   <ui:Dialog Title="{Binding Title}" HorizontalContentAlignment="Stretch">
-    <StackPanel Spacing="16">
-      <StackPanel Spacing="12" IsEnabled="{Binding CanType}">
-        <ui:Field Label="{Binding Texts.ConnectionName}" Error="{Binding Form.Name.Error}">
-          <TextBox Name="EditName" Text="{Binding Form.Name.Text}" />
-        </ui:Field>
-        <Grid ColumnDefinitions="*,120" ColumnSpacing="12">
-          <ui:Field Label="{Binding Texts.Host}" Error="{Binding Form.Host.Error}">
-            <TextBox Name="Host" Text="{Binding Form.Host.Text}" />
+    <Grid RowDefinitions="*,Auto,Auto">
+      <!-- The scroll bar stands outside the fields. -->
+      <ScrollViewer Name="EditScroll" Margin="0,0,-16,0" IsEnabled="{Binding CanType}">
+        <StackPanel Spacing="12" Margin="0,0,16,0">
+          <ui:Field Label="{Binding Texts.ConnectionName}" Error="{Binding Form.Name.Error}">
+            <TextBox Name="EditName" Text="{Binding Form.Name.Text}" />
           </ui:Field>
-          <ui:Field Grid.Column="1" Label="{Binding Texts.Port}" Error="{Binding Form.Port.Error}">
-            <TextBox Name="Port" Text="{Binding Form.Port.Text}" />
+          <Grid ColumnDefinitions="*,120" ColumnSpacing="12">
+            <ui:Field Label="{Binding Texts.Host}" Error="{Binding Form.Host.Error}">
+              <TextBox Name="Host" Text="{Binding Form.Host.Text}" />
+            </ui:Field>
+            <ui:Field Grid.Column="1" Label="{Binding Texts.Port}" Error="{Binding Form.Port.Error}">
+              <TextBox Name="Port" Text="{Binding Form.Port.Text}" />
+            </ui:Field>
+          </Grid>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <ui:Field Label="{Binding Texts.UnitId}" Error="{Binding Form.Unit.Error}">
+              <TextBox Name="Unit" Text="{Binding Form.Unit.Text}" />
+            </ui:Field>
+            <ui:Field Grid.Column="1" Label="{Binding Texts.Timeout}" Error="{Binding Form.Timeout.Error}">
+              <TextBox Name="Timeout" Text="{Binding Form.Timeout.Text}" />
+            </ui:Field>
+          </Grid>
+          <ui:Field Label="{Binding Texts.Interval}" Error="{Binding Form.Interval.Error}" Hint="{Binding Texts.IntervalHint}">
+            <TextBox Name="Interval" Text="{Binding Form.Interval.Text}" />
           </ui:Field>
-        </Grid>
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-          <ui:Field Label="{Binding Texts.UnitId}" Error="{Binding Form.Unit.Error}">
-            <TextBox Name="Unit" Text="{Binding Form.Unit.Text}" />
-          </ui:Field>
-          <ui:Field Grid.Column="1" Label="{Binding Texts.Timeout}" Error="{Binding Form.Timeout.Error}">
-            <TextBox Name="Timeout" Text="{Binding Form.Timeout.Text}" />
-          </ui:Field>
-        </Grid>
-      </StackPanel>
-      <Panel MinHeight="36">
+          <ui:Button Name="Advanced" Variant="Outline" Command="{Binding Form.ToggleAdvancedCommand}" AutomationProperties.Name="{Binding Texts.Advanced}">
+            <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+            <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding Form}">
+              <TextBlock Text="{Binding Texts.Advanced}" />
+              <PathIcon Width="10" Height="6" VerticalAlignment="Center" Classes.open="{Binding ShowsAdvanced}" Data="M0,1 L1,0 L5,4 L9,0 L10,1 L5,6 Z" />
+            </StackPanel>
+          </ui:Button>
+          <StackPanel Name="AdvancedFields" Spacing="12" DataContext="{Binding Form}" IsVisible="{Binding ShowsAdvanced}">
+            <CheckBox Name="IsGrouped" Content="{Binding Texts.GroupNeighbors}" IsChecked="{Binding IsGrouped}" />
+            <ui:Field Label="{Binding Texts.LargestGap}" Error="{Binding LargestGap.Error}" Hint="{Binding Texts.LargestGapHint}">
+              <TextBox Name="LargestGap" Text="{Binding LargestGap.Text}" IsEnabled="{Binding IsGrouped}" />
+            </ui:Field>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <ui:Field Label="{Binding Texts.MaxRegisters}" Error="{Binding MaxRegisters.Error}">
+                <TextBox Name="MaxRegisters" Text="{Binding MaxRegisters.Text}" />
+              </ui:Field>
+              <ui:Field Grid.Column="1" Label="{Binding Texts.MaxBits}" Error="{Binding MaxBits.Error}">
+                <TextBox Name="MaxBits" Text="{Binding MaxBits.Text}" />
+              </ui:Field>
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+      <Panel Grid.Row="1" MinHeight="36" Margin="0,16,0,0">
         <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
         <TextBlock Name="EditorMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsTesting}">
@@ -39,11 +71,11 @@
           <ui:Button Grid.Column="1" Name="StopTest" Variant="Outline" Content="{Binding Texts.StopTest}" Command="{Binding StopTestCommand}" />
         </Grid>
       </Panel>
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
         <ui:Button Name="Test" Variant="Outline" Content="{Binding Texts.Test}" Command="{Binding TestCommand}" />
         <ui:Button Grid.Column="2" Name="CancelEdit" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
         <ui:Button Grid.Column="3" Name="Save" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
       </Grid>
-    </StackPanel>
+    </Grid>
   </ui:Dialog>
 </UserControl>

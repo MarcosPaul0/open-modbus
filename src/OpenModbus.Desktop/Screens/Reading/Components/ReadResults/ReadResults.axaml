@@ -61,17 +61,7 @@
               <TextBlock Name="RowAddress" Classes="value" Text="{Binding Address}" />
               <TextBlock Grid.Column="1" Name="RowSentAddress" Classes="value" Text="{Binding SentAddress}" />
               <TextBlock Grid.Column="2" Name="RowValue" Classes="value" Text="{Binding Value}" />
-              <ui:Button Grid.Column="3"
-                         Name="Observe"
-                         Classes="inRow"
-                         Variant="Outline"
-                         HorizontalAlignment="Center"
-                         ToolTip.Tip="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
-                         AutomationProperties.Name="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
-                         Command="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).ObserveCommand}"
-                         CommandParameter="{Binding}">
-                <PathIcon Width="10" Height="10" Data="M4,0 H6 V4 H10 V6 H6 V10 H4 V6 H0 V4 H4 Z" />
-              </ui:Button>
+              <parts:ObserveButton Grid.Column="3" />
             </Grid>
           </DataTemplate>
           <DataTemplate x:DataType="screen:RegisterReadRow">
@@ -82,17 +72,7 @@
               <TextBlock Grid.Column="3" Name="RowSigned" Classes="value" Text="{Binding Value.Signed}" />
               <TextBlock Grid.Column="4" Name="RowHexadecimal" Classes="value" Text="{Binding Value.Hexadecimal}" />
               <parts:BitRow Grid.Column="5" DataContext="{Binding Value}" />
-              <ui:Button Grid.Column="6"
-                         Name="Observe"
-                         Classes="inRow"
-                         Variant="Outline"
-                         HorizontalAlignment="Center"
-                         ToolTip.Tip="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
-                         AutomationProperties.Name="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).Texts.Observe}"
-                         Command="{Binding $parent[ListBox].((screen:ReadingViewModel)DataContext).ObserveCommand}"
-                         CommandParameter="{Binding}">
-                <PathIcon Width="10" Height="10" Data="M4,0 H6 V4 H10 V6 H6 V10 H4 V6 H0 V4 H4 Z" />
-              </ui:Button>
+              <parts:ObserveButton Grid.Column="6" />
             </Grid>
           </DataTemplate>
         </ListBox.DataTemplates>

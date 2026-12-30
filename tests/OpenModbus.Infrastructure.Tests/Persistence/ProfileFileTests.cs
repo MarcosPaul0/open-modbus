@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure.Persistence;
 
@@ -30,7 +31,7 @@ public sealed class ProfileFileTests : StoreTestBase
         Assert.Equal([(pump.Name, pump.Settings), (mill.Name, mill.Settings)], read.Profiles.Select(profile => (profile.Name, profile.Settings)));
     }
 
-    [Fact(DisplayName = "PROF-30 VAR-63 the exported file is JSON with the number of its format version")]
+    [Fact(DisplayName = "PROF-30 VAR-63 PLAN-53 the exported file is JSON with the number of its format version")]
     public async Task WritesFormat()
     {
         await _file.WriteAsync(FilePath, [Profile("Estação", "10.0.0.5", 1502, 7, 2500)], Token);
@@ -38,10 +39,10 @@ public sealed class ProfileFileTests : StoreTestBase
         var text = await File.ReadAllTextAsync(FilePath, Token);
         var root = JsonDocument.Parse(text).RootElement;
         Assert.Equal("openmodbus-profiles", root.GetProperty("format").GetString());
-        Assert.Equal(2, root.GetProperty("version").GetInt32());
+        Assert.Equal(3, root.GetProperty("version").GetInt32());
         var profile = Assert.Single(root.GetProperty("profiles").EnumerateArray());
         Assert.Equal(
-            ["name=Estação", "type=tcp", "host=10.0.0.5", "port=1502", "unitId=7", "timeoutMs=2500", "variables=[]"],
+            ["name=Estação", "type=tcp", "host=10.0.0.5", "port=1502", "unitId=7", "timeoutMs=2500", "intervalMs=1000", "grouped=True", "largestGap=50", "maxRegisters=125", "maxBits=2000", "variables=[]"],
             profile.EnumerateObject().Select(property => $"{property.Name}={property.Value}"));
         Assert.Contains("Estação", text);
     }
@@ -93,7 +94,7 @@ public sealed class ProfileFileTests : StoreTestBase
     public async Task TellsReasonsApart()
     {
         Assert.Equal(new ProfileFileOutcome.CannotOpen(StorageFailure.CannotOpen), await _file.ReadAsync(FilePath, Token));
-        Assert.IsType<ProfileFileOutcome.NewerVersion>(await ReadAsync("""{ "format": "openmodbus-profiles", "version": 3, "items": 1 }"""));
+        Assert.IsType<ProfileFileOutcome.NewerVersion>(await ReadAsync("""{ "format": "openmodbus-profiles", "version": 4, "items": 1 }"""));
         Assert.IsType<ProfileFileOutcome.NoProfile>(await ReadAsync("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [] }"""));
     }
 
@@ -217,12 +218,76 @@ public sealed class ProfileFileTests : StoreTestBase
         Assert.Equal(new ProfileFileOutcome.InvalidProfile(1, "Pump"), outcome);
     }
 
+    [Fact(DisplayName = "PLAN-53 the interval and the options of each connection, and the interval of each variable, are read equal")]
+    public async Task KeepsReading()
+    {
+        var limited = Profile("Boiler") with
+        {
+            Reading = new(ReadInterval.Create(3_600_000).Value!, Grouping.Create(isOn: false, 0, 1, 2).Value!),
+            Variables = [Variable("Fast", interval: 100), Variable("Plain")],
+        };
+        await _file.WriteAsync(FilePath, [limited, Profile("Mill")], Token);
+
+        var read = Assert.IsType<ProfileFileOutcome.Read>(await _file.ReadAsync(FilePath, Token)).Profiles;
+
+        Assert.Equal([limited.Reading, ReadingOptions.Default], read.Select(profile => profile.Reading));
+        Assert.Equal([100, null], read[0].Variables.Select(variable => variable.Interval?.Value));
+    }
+
+    [Theory(DisplayName = "PLAN-54 a file of version 1 or 2 is read every 1000 ms and grouped, with blank intervals, whatever else it has")]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    public async Task ReadsOlderVersions(int version, int variables)
+    {
+        var profile = WithVariables(Level.Replace("}", ", \"intervalMs\": 5000 }")).Replace("\"tcp\",", "\"tcp\", \"intervalMs\": 5, \"maxRegisters\": 0,");
+
+        var read = Assert.Single(Assert.IsType<ProfileFileOutcome.Read>(await ReadAsync(OfVersion(version, profile))).Profiles);
+
+        Assert.Equal(ReadingOptions.Default, read.Reading);
+        Assert.Equal(variables, read.Variables.Count);
+        Assert.All(read.Variables, variable => Assert.Null(variable.Interval));
+    }
+
+    [Theory(DisplayName = "PLAN-55 an interval or an option out of the accepted values, or missing, makes its connection invalid")]
+    [InlineData("\"intervalMs\": 100", "\"intervalMs\": 99")]
+    [InlineData("\"intervalMs\": 100", "\"intervalMs\": 3600001")]
+    [InlineData("\"intervalMs\": 100", "\"intervalMs\": \"100\"")]
+    [InlineData("\"intervalMs\": 100,", "")]
+    [InlineData("\"grouped\": true", "\"grouped\": 1")]
+    [InlineData("\"grouped\": true,", "")]
+    [InlineData("\"largestGap\": 125", "\"largestGap\": 126")]
+    [InlineData("\"largestGap\": 125", "\"largestGap\": -1")]
+    [InlineData("\"largestGap\": 125,", "")]
+    [InlineData("\"maxRegisters\": 2", "\"maxRegisters\": 0")]
+    [InlineData("\"maxRegisters\": 2", "\"maxRegisters\": 126")]
+    [InlineData("\"maxRegisters\": 2,", "")]
+    [InlineData("\"maxBits\": 2000", "\"maxBits\": 2001")]
+    [InlineData("\"maxBits\": 2000", "\"maxBits\": 1.5")]
+    [InlineData("\"interval of variable\"", "\"intervalMs\": 99")]
+    [InlineData("\"interval of variable\"", "\"intervalMs\": \"100\"")]
+    [InlineData("\"interval of variable\"", "\"intervalMs\": null")]
+    [InlineData("uint16", "uint64")]
+    public async Task RefusesInvalidReading(string valid, string invalid)
+    {
+        const string Options = "\"intervalMs\": 100, \"grouped\": true, \"largestGap\": 125, \"maxRegisters\": 2, \"maxBits\": 2000,";
+        var good = WithVariables(Level.Replace("uint16", "int32"), Level.Replace("\"Level\"", "\"Other\"").Replace("}", ", \"interval of variable\": 1 }"))
+            .Replace("\"tcp\",", $"\"tcp\", {Options}");
+        Assert.Contains(valid, good);
+        Assert.IsType<ProfileFileOutcome.Read>(await ReadAsync(OfVersion(3, good)));
+
+        var outcome = await ReadAsync(OfVersion(3, good, good.Replace(valid == "\"interval of variable\"" ? "\"interval of variable\": 1" : valid, invalid)));
+
+        Assert.Equal(new ProfileFileOutcome.InvalidProfile(2, "Pump"), outcome);
+    }
+
     private static Variable WithoutId(Variable variable) => Domain.Variables.Variable.Create(
-        new(Guid.Empty), variable.Name, variable.Description, variable.Range.Area, variable.Range.Start, variable.Base, variable.Interpretation, variable.IsObserved).Value!;
+        new(Guid.Empty), variable.Name, variable.Description, variable.Range.Area, variable.Range.Start, variable.Base, variable.Interpretation, variable.Interval, variable.IsObserved).Value!;
 
     private static string WithVariables(params string[] variables) => Good.Replace("}", $", \"variables\": [{string.Join(",", variables)}] }}");
 
-    private static string SecondVersion(params string[] profiles) => FileWith(profiles).Replace("\"version\": 1", "\"version\": 2");
+    private static string SecondVersion(params string[] profiles) => OfVersion(2, profiles);
+
+    private static string OfVersion(int version, params string[] profiles) => FileWith(profiles).Replace("\"version\": 1", $"\"version\": {version}");
 
     private static string FileWith(params string[] profiles) =>
         $$"""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{{string.Join(",", profiles)}}] }""";

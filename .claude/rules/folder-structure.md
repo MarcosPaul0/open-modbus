@@ -15,13 +15,13 @@ src/
   OpenModbus.Domain/              business rules, no dependencies
     Connections/                  connection profiles and transport settings
     Variables/                    variable, address, interpretation of its registers, value, quality
-    Reading/                      range of a request; planned: read plan, grouping, estimated load
+    Reading/                      range of a request, read plan and its grouping; planned: estimated load
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
     Configuration/                profiles and preferences in memory as they are stored, and the ports to store them
     Connections/                  session with a device and its ports, one request at a time
-    Reading/                      observation: reads the variables in the background
+    Reading/                      observation: reads what is due in the background, a batch at a time
     Alerts/                       planned: same context as in Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer

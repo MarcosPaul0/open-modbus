@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using OpenModbus.Domain.Reading;
 
 namespace OpenModbus.Desktop.Screens.Tests.Connections;
 
@@ -118,6 +119,56 @@ public sealed class ExportAndImportScreenTests
         Assert.Equal(run.Stored, again.Stored);
     }
 
+    [AvaloniaFact(DisplayName = "PLAN-53 PLAN-56 a duplicated and an imported connection have the same interval, options and intervals of variables, also after reopening")]
+    public async Task TakesReadingAlong()
+    {
+        using var folder = new TemporaryFolder();
+        using var run = new ScreenRun(folder: folder);
+        var reading = new ReadingOptions(ReadInterval.Create(2500).Value!, Grouping.Create(isOn: false, 7, 20, 16).Value!);
+        await run.ConnectAsync(reading: reading);
+        await run.StoreTextAsync("Label", registers: 20, isObserved: true, interval: 5000);
+        await run.StoreVariablesAsync(["Level"]);
+        await run.LeaveAsync();
+        run.ViewModel.Refresh();
+        run.Files.Choice = Path.Combine(folder.Path, "boiler.json");
+
+        run.Pick("Export", "Boiler");
+        await run.SettleAsync();
+        run.Pick("Duplicate", "Boiler");
+        await run.SettleAsync();
+        run.Pick("Import");
+        await run.SettleAsync();
+
+        using var again = new ScreenRun(folder: folder);
+        Assert.Equal(["Boiler", "Boiler (2)", "Boiler (copy)"], again.Stored.Select(connection => connection.Name.Value));
+        Assert.All(again.Stored, connection =>
+        {
+            Assert.Equal(reading, connection.Reading);
+            Assert.Equal([5000, null], connection.Variables.Select(variable => variable.Interval?.Value));
+        });
+    }
+
+    [AvaloniaFact(DisplayName = "PLAN-55 a variable larger than the limit of its connection keeps every connection of the file out")]
+    public async Task RefusesLargerVariable()
+    {
+        using var run = new ScreenRun();
+        await run.StoreAsync(["Boiler"]);
+        await run.StoreTextAsync("Label", registers: 20, isObserved: true);
+        run.ViewModel.Refresh();
+        run.Files.Choice = Path.Combine(run.Folder.Path, "boiler.json");
+        run.Pick("ExportAll");
+        await run.SettleAsync();
+        var exported = await File.ReadAllTextAsync(run.Files.Choice, TestContext.Current.CancellationToken);
+        Assert.Contains("\"maxRegisters\": 125", exported);
+        await File.WriteAllTextAsync(run.Files.Choice, exported.Replace("\"maxRegisters\": 125", "\"maxRegisters\": 19"), TestContext.Current.CancellationToken);
+
+        run.Pick("Import");
+        await run.SettleAsync();
+
+        Assert.Equal(["Nothing was imported. Connection 1 of the file, \"Boiler\", is invalid."], run.TextsOf("Message"));
+        Assert.Single(run.Stored);
+    }
+
     [AvaloniaFact(DisplayName = "VAR-66 an invalid variable keeps every connection of the file out, and its connection is named")]
     public async Task RefusesInvalidVariable()
     {
@@ -136,7 +187,7 @@ public sealed class ExportAndImportScreenTests
     [AvaloniaTheory(DisplayName = "PROF-36 a file that cannot be used imports nothing and shows its own reason")]
     [InlineData(null, "The file could not be opened")]
     [InlineData("{}", "This is not a file of OpenModbus connections")]
-    [InlineData("""{ "format": "openmodbus-profiles", "version": 3 }""", "A newer version of the application exported this file")]
+    [InlineData("""{ "format": "openmodbus-profiles", "version": 4 }""", "A newer version of the application exported this file")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [] }""", "The file has no connection")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "name": "Pump", "type": "tcp" }] }""", "Connection 1 of the file, \"Pump\", is invalid")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "type": "tcp" }] }""", "Connection 1 of the file is invalid")]

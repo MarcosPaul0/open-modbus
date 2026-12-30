@@ -112,5 +112,6 @@ public sealed class InterpretationTests
         ModbusAddress.Create(address, AddressBase.Zero).Value!,
         AddressBase.Zero,
         interpretation,
+        interval: null,
         isObserved: true);
 }

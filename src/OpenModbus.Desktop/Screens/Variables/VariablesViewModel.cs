@@ -7,6 +7,7 @@ using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Screens.Variables;
@@ -36,6 +37,8 @@ internal sealed partial class VariablesViewModel : ObservableObject
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
+            OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(EmptyText));
             foreach (var row in Rows)
             {
                 row.Refresh();
@@ -46,9 +49,21 @@ internal sealed partial class VariablesViewModel : ObservableObject
     /// <summary>The user wants to look for addresses in a one-off reading.</summary>
     public event EventHandler? ReadingRequested;
 
+    /// <summary>The variables of the connection are others now.</summary>
+    public event EventHandler<ConnectionProfile>? Changed;
+
     public Texts Texts => _localizer.Texts;
 
     public OperationMessage Message { get; }
+
+    /// <summary>How many requests read what is observed, or null while nothing is.</summary>
+    public string? Summary => _observer.Summary is { } summary ? Texts.ReadSummary(summary.Variables, summary.Requests) : null;
+
+    /// <summary>The interval of every variable that has none of its own.</summary>
+    public ReadInterval Interval => (_connection?.Reading ?? ReadingOptions.Default).Interval;
+
+    /// <summary>What a variable is for, while there is none.</summary>
+    public string EmptyText => Texts.NoVariableText(Interval.Value);
 
     /// <summary>Every variable of the connection, by name.</summary>
     public ObservableCollection<VariableRow> Rows { get; } = [];
@@ -69,6 +84,16 @@ internal sealed partial class VariablesViewModel : ObservableObject
         Message.Clear();
         Rows.Clear();
         List(connection);
+        OnPropertyChanged(nameof(EmptyText));
+    }
+
+    /// <summary>Makes these variables, and no other, stand out from the rest.</summary>
+    public void Highlight(IReadOnlyList<Variable> variables)
+    {
+        foreach (var row in Rows)
+        {
+            row.IsHighlighted = variables.Any(variable => variable.Id == row.Variable.Id);
+        }
     }
 
     /// <summary>Whether nothing is being written and no modal is open.</summary>
@@ -198,7 +223,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
     /// <summary>Shows and observes what was just stored.</summary>
     private void Apply(ConnectionProfile connection)
     {
-        _observer.Update(connection.Variables);
+        _observer.Update(connection);
         List(connection);
     }
 
@@ -229,10 +254,12 @@ internal sealed partial class VariablesViewModel : ObservableObject
         }
 
         IsEmpty = Rows.Count == 0;
+        Changed?.Invoke(this, connection);
     }
 
     private void ShowReadings()
     {
+        OnPropertyChanged(nameof(Summary));
         foreach (var row in Rows)
         {
             row.Show(row.Variable, _observer.ReadingOf(row.Variable.Id));

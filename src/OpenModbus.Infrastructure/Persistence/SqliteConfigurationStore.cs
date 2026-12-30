@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Infrastructure.Persistence;
@@ -14,39 +15,61 @@ namespace OpenModbus.Infrastructure.Persistence;
 internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeProvider time) : IConfigurationStore
 {
     public const string FileName = "openmodbus.db";
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
-    /// <summary>The version before variables existed.</summary>
     private const int FirstVersion = 1;
+    private const int VariablesVersion = 2;
 
     private const string Tcp = "tcp";
     private const string Portuguese = "pt-BR";
     private const string English = "en-US";
 
-    // The first databases of this version also have preference.selected_profile, which nothing uses now.
-    private const string CreateFirstTables = """
-        CREATE TABLE profile (
-          id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
-          type TEXT NOT NULL, host TEXT NOT NULL, port INTEGER NOT NULL,
-          unit_id INTEGER NOT NULL, timeout_ms INTEGER NOT NULL) STRICT;
-        CREATE TABLE preference (
-          id INTEGER PRIMARY KEY CHECK (id = 1),
-          language TEXT) STRICT;
-        """;
+    // What each version added, in order. A new database goes through all of them, so that it is equal to an upgraded one.
+    // Each statement is alone: the library reports the error of the first one in a command, and may hide the ones after it.
+    private static readonly string[][] _versions =
+    [
+        [
+            // The first databases of this version also have preference.selected_profile, which nothing uses now.
+            """
+            CREATE TABLE profile (
+              id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
+              type TEXT NOT NULL, host TEXT NOT NULL, port INTEGER NOT NULL,
+              unit_id INTEGER NOT NULL, timeout_ms INTEGER NOT NULL) STRICT
+            """,
+            """
+            CREATE TABLE preference (
+              id INTEGER PRIMARY KEY CHECK (id = 1),
+              language TEXT) STRICT
+            """,
+        ],
+        [
+            // A column that does not apply to the interpretation is null. The address is the one sent.
+            """
+            CREATE TABLE variable (
+              id TEXT PRIMARY KEY,
+              profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE,
+              name TEXT NOT NULL, name_key TEXT NOT NULL, description TEXT NOT NULL,
+              area TEXT NOT NULL, address INTEGER NOT NULL, address_base INTEGER NOT NULL,
+              interpretation TEXT NOT NULL,
+              register_order TEXT, bit INTEGER, registers INTEGER, swaps_bytes INTEGER,
+              scale TEXT, value_offset TEXT, decimals INTEGER, unit TEXT,
+              is_observed INTEGER NOT NULL,
+              UNIQUE (profile_id, name_key)) STRICT
+            """,
+        ],
+        [
+            "ALTER TABLE profile ADD COLUMN interval_ms INTEGER NOT NULL DEFAULT 1000",
+            "ALTER TABLE profile ADD COLUMN is_grouped INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE profile ADD COLUMN largest_gap INTEGER NOT NULL DEFAULT 50",
+            "ALTER TABLE profile ADD COLUMN max_registers INTEGER NOT NULL DEFAULT 125",
+            "ALTER TABLE profile ADD COLUMN max_bits INTEGER NOT NULL DEFAULT 2000",
 
-    // A column that does not apply to the interpretation is null. The address is the one sent.
-    private const string CreateVariables = """
-        CREATE TABLE variable (
-          id TEXT PRIMARY KEY,
-          profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE,
-          name TEXT NOT NULL, name_key TEXT NOT NULL, description TEXT NOT NULL,
-          area TEXT NOT NULL, address INTEGER NOT NULL, address_base INTEGER NOT NULL,
-          interpretation TEXT NOT NULL,
-          register_order TEXT, bit INTEGER, registers INTEGER, swaps_bytes INTEGER,
-          scale TEXT, value_offset TEXT, decimals INTEGER, unit TEXT,
-          is_observed INTEGER NOT NULL,
-          UNIQUE (profile_id, name_key)) STRICT;
-        """;
+            // Null while the variable follows the interval of its profile.
+            "ALTER TABLE variable ADD COLUMN interval_ms INTEGER",
+        ],
+    ];
+
+    private const string ReadPlanColumns = "interval_ms, is_grouped, largest_gap, max_registers, max_bits";
 
     private readonly string _path = Path.Combine(folder.Path, FileName);
 
@@ -97,7 +120,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         {
             case > FormatVersion:
                 return new LoadOutcome.Blocked(StorageFailure.NewerVersion);
-            case FormatVersion or FirstVersion:
+            case >= FirstVersion:
                 break;
             case 0 when HasNoTable(connection):
                 return new LoadOutcome.Empty();
@@ -114,15 +137,15 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         }
 
         // Read before the upgrade, so that a damaged configuration is put aside and never upgraded.
-        var loaded = Read(connection, hasVariables: version == FormatVersion);
-        return version == FirstVersion && Upgrade(connection) is { } failure ? new LoadOutcome.Blocked(failure) : loaded;
+        var loaded = Read(connection, version);
+        return version < FormatVersion && Upgrade(connection, version) is { } failure ? new LoadOutcome.Blocked(failure) : loaded;
     }
 
-    /// <summary>Adds what the first version did not have. A complete copy of it stays in the folder.</summary>
+    /// <summary>Adds what an older version did not have. A complete copy of it stays in the folder.</summary>
     /// <returns>Why nothing was changed, or null when everything was.</returns>
-    private StorageFailure? Upgrade(SqliteConnection connection)
+    private StorageFailure? Upgrade(SqliteConnection connection, long version)
     {
-        var copy = FreeCopyPath("openmodbus.version1", [""]);
+        var copy = FreeCopyPath($"openmodbus.version{version}", [""]);
         var unfinished = $"{copy}.tmp";
         try
         {
@@ -136,9 +159,9 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             using var transaction = connection.BeginTransaction(deferred: false);
 
             // Another window may have upgraded it while this one made the copy.
-            if (Version(connection) == FirstVersion)
+            if (Version(connection) == version)
             {
-                Execute(connection, CreateVariables + $"PRAGMA user_version = {FormatVersion};");
+                ChangeFrom(connection, version);
             }
 
             transaction.Commit();
@@ -150,6 +173,16 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             Discard(copy);
             return StorageFailures.Of(error);
         }
+    }
+
+    private static void ChangeFrom(SqliteConnection connection, long version)
+    {
+        foreach (var statement in _versions.Skip((int)version).SelectMany(statements => statements))
+        {
+            Execute(connection, statement);
+        }
+
+        Execute(connection, $"PRAGMA user_version = {FormatVersion}");
     }
 
     private static void Discard(string path)
@@ -210,18 +243,12 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         return path;
     }
 
-    private static LoadOutcome.Loaded Read(SqliteConnection connection, bool hasVariables)
+    private static LoadOutcome.Loaded Read(SqliteConnection connection, long version)
     {
-        var variables = hasVariables ? ReadVariables(connection) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
-        List<ConnectionProfile> profiles = [];
-        using (var command = Command(connection, "SELECT id, name, type, host, port, unit_id, timeout_ms FROM profile"))
-        using (var row = command.ExecuteReader())
+        var profiles = ReadProfiles(connection, version);
+        if (profiles.Find(HasVariableTooLarge) is { } invalid)
         {
-            while (row.Read())
-            {
-                var id = new ProfileId(Guid.Parse(row.GetString(0)));
-                profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)) { Variables = [.. variables[id]] });
-            }
+            throw new FormatException($"A stored variable is larger than the limit of its connection: {invalid.Name.Value}");
         }
 
         using var preferences = Command(connection, "SELECT language FROM preference");
@@ -229,14 +256,35 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         return new(profiles, preference.Read() && !preference.IsDBNull(0) ? ReadLanguage(preference.GetString(0)) : null);
     }
 
-    private static ILookup<ProfileId, Variable> ReadVariables(SqliteConnection connection)
+    private static bool HasVariableTooLarge(ConnectionProfile profile) => profile.LargerThan(profile.Reading.Grouping) is not null;
+
+    /// <param name="only">The profile to read, or null for all of them.</param>
+    private static List<ConnectionProfile> ReadProfiles(SqliteConnection connection, long version, ProfileId? only = null)
+    {
+        var variables = version >= VariablesVersion ? ReadVariables(connection, version, only) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
+        List<ConnectionProfile> profiles = [];
+        using var command = Command(connection, $"""
+            SELECT id, name, type, host, port, unit_id, timeout_ms, {(version == FormatVersion ? ReadPlanColumns : "1000, 1, 50, 125, 2000")}
+            FROM profile {(only is null ? "" : "WHERE id = $only")}
+            """, ("$only", Text(only)));
+        using var row = command.ExecuteReader();
+        while (row.Read())
+        {
+            var id = new ProfileId(Guid.Parse(row.GetString(0)));
+            profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)) { Reading = ReadReading(row), Variables = [.. variables[id]] });
+        }
+
+        return profiles;
+    }
+
+    private static ILookup<ProfileId, Variable> ReadVariables(SqliteConnection connection, long version, ProfileId? only)
     {
         List<OwnedVariable> variables = [];
-        using var command = Command(connection, """
+        using var command = Command(connection, $"""
             SELECT id, profile_id, name, description, area, address, address_base, interpretation,
-              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed
-            FROM variable
-            """);
+              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed, {(version == FormatVersion ? "interval_ms" : "NULL")}
+            FROM variable {(only is null ? "" : "WHERE profile_id = $only")}
+            """, ("$only", Text(only)));
         using var row = command.ExecuteReader();
         while (row.Read())
         {
@@ -255,6 +303,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
                 Offset: Text(row, 13),
                 Decimals: Whole(row, 14),
                 Unit: Text(row, 15),
+                IntervalMs: Whole(row, 17),
                 IsObserved: row.GetInt32(16) != 0);
             variables.Add(new(
                 new(Guid.Parse(row.GetString(1))),
@@ -294,6 +343,10 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             : throw new FormatException($"Unknown connection type: {type}");
     }
 
+    private static ReadingOptions ReadReading(SqliteDataReader row) => new(
+        Valid(ReadInterval.Create(row.GetInt32(7))),
+        Valid(Grouping.Create(row.GetInt32(8) != 0, row.GetInt32(9), row.GetInt32(10), row.GetInt32(11))));
+
     private static T Valid<T>(Result<T> result)
         where T : class => result.Value ?? throw new FormatException($"Invalid stored value: {result.Error}");
 
@@ -306,6 +359,11 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         catch (Exception error) when (StorageFailures.IsExpected(error))
         {
             return StorageFailures.Of(error);
+        }
+        catch (FormatException)
+        {
+            // What another program left in the same connection makes no sense.
+            return StorageFailure.Damaged;
         }
     }
 
@@ -327,7 +385,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             case > FormatVersion:
                 return StorageFailure.NewerVersion;
             case 0 when HasNoTable(connection):
-                Execute(connection, CreateFirstTables + CreateVariables + $"PRAGMA user_version = {FormatVersion};");
+                ChangeFrom(connection, 0);
                 break;
             default:
                 return StorageFailure.Damaged;
@@ -361,6 +419,13 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
                 ("$language", Text(change.Language)));
         }
 
+        // Another window may have stored a larger variable, or a smaller limit, that this one does not know. Leaving undoes everything.
+        var touched = change.Put.Select(profile => profile.Id).Concat(change.PutVariables.Select(owned => owned.Owner)).Distinct();
+        if (touched.Any(id => ReadProfiles(connection, FormatVersion, id).Exists(HasVariableTooLarge)))
+        {
+            return StorageFailure.Conflict;
+        }
+
         transaction.Commit();
         _mayCreate = false;
         return null;
@@ -369,11 +434,13 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
     private static void Put(SqliteConnection connection, ConnectionProfile profile) => Execute(
         connection,
         """
-        INSERT INTO profile (id, name, name_key, type, host, port, unit_id, timeout_ms)
-        VALUES ($id, $name, $key, $type, $host, $port, $unit, $timeout)
+        INSERT INTO profile (id, name, name_key, type, host, port, unit_id, timeout_ms, interval_ms, is_grouped, largest_gap, max_registers, max_bits)
+        VALUES ($id, $name, $key, $type, $host, $port, $unit, $timeout, $interval, $grouped, $gap, $registers, $bits)
         ON CONFLICT (id) DO UPDATE SET
           name = excluded.name, name_key = excluded.name_key, type = excluded.type, host = excluded.host,
-          port = excluded.port, unit_id = excluded.unit_id, timeout_ms = excluded.timeout_ms
+          port = excluded.port, unit_id = excluded.unit_id, timeout_ms = excluded.timeout_ms,
+          interval_ms = excluded.interval_ms, is_grouped = excluded.is_grouped, largest_gap = excluded.largest_gap,
+          max_registers = excluded.max_registers, max_bits = excluded.max_bits
         """,
         ("$id", Text(profile.Id)),
         ("$name", profile.Name.Value),
@@ -382,7 +449,12 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
         ("$host", profile.Settings.Endpoint.Host.Value),
         ("$port", profile.Settings.Endpoint.Port.Value),
         ("$unit", profile.Settings.Unit.Value),
-        ("$timeout", profile.Settings.Timeout.Value));
+        ("$timeout", profile.Settings.Timeout.Value),
+        ("$interval", profile.Reading.Interval.Value),
+        ("$grouped", profile.Reading.Grouping.IsOn),
+        ("$gap", profile.Reading.Grouping.LargestGap),
+        ("$registers", profile.Reading.Grouping.MaxRegisters),
+        ("$bits", profile.Reading.Grouping.MaxBits));
 
     private static void Put(SqliteConnection connection, ProfileId owner, Variable variable)
     {
@@ -391,15 +463,15 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             connection,
             """
             INSERT INTO variable (id, profile_id, name, name_key, description, area, address, address_base, interpretation,
-              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed)
+              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, interval_ms, is_observed)
             VALUES ($id, $owner, $name, $key, $description, $area, $address, $base, $interpretation,
-              $order, $bit, $registers, $swaps, $scale, $offset, $decimals, $unit, $observed)
+              $order, $bit, $registers, $swaps, $scale, $offset, $decimals, $unit, $interval, $observed)
             ON CONFLICT (id) DO UPDATE SET
               name = excluded.name, name_key = excluded.name_key, description = excluded.description, area = excluded.area,
               address = excluded.address, address_base = excluded.address_base, interpretation = excluded.interpretation,
               register_order = excluded.register_order, bit = excluded.bit, registers = excluded.registers,
               swaps_bytes = excluded.swaps_bytes, scale = excluded.scale, value_offset = excluded.value_offset,
-              decimals = excluded.decimals, unit = excluded.unit, is_observed = excluded.is_observed
+              decimals = excluded.decimals, unit = excluded.unit, interval_ms = excluded.interval_ms, is_observed = excluded.is_observed
             """,
             ("$id", Text(variable.Id)),
             ("$owner", Text(owner)),
@@ -418,6 +490,7 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
             ("$offset", stored.Offset),
             ("$decimals", stored.Decimals),
             ("$unit", stored.Unit),
+            ("$interval", stored.IntervalMs),
             ("$observed", stored.IsObserved));
     }
 
@@ -461,19 +534,19 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
 
     private static void Execute(SqliteConnection connection, string sql, params ReadOnlySpan<(string Name, object? Value)> parameters)
     {
-        using var command = Command(connection, sql);
+        using var command = Command(connection, sql, parameters);
+        command.ExecuteNonQuery();
+    }
+
+    private static SqliteCommand Command(SqliteConnection connection, string sql, params ReadOnlySpan<(string Name, object? Value)> parameters)
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
         foreach (var (name, value) in parameters)
         {
             command.Parameters.AddWithValue(name, value ?? DBNull.Value);
         }
 
-        command.ExecuteNonQuery();
-    }
-
-    private static SqliteCommand Command(SqliteConnection connection, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.CommandText = sql;
         return command;
     }
 }

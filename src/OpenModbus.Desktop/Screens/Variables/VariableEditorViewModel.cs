@@ -31,7 +31,7 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
     public VariableEditorViewModel(ConnectionProfile owner, Variable? variable, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start, Workspace workspace, DeviceSession session, Questions questions, Localizer localizer)
     {
         (_owner, _variable, _workspace, _session, _questions, _localizer) = (owner, variable, workspace, session, questions, localizer);
-        Form = new(localizer, variable, start);
+        Form = new(localizer, owner.Reading, variable, start);
         Message = new(localizer);
         localizer.PropertyChanged += (_, _) =>
         {
@@ -104,6 +104,12 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
                     break;
                 case SaveVariableOutcome.NameInUse:
                     Form.Name.Refuse(texts => texts.VariableNameInUse);
+                    break;
+                case SaveVariableOutcome.AlreadyExists(var existing):
+                    Form.Address.Refuse(texts => texts.VariableExists(existing.Name.Value));
+                    break;
+                case SaveVariableOutcome.LargerThanLimit:
+                    Form.RefuseSize(variable.Range.Quantity);
                     break;
                 case SaveVariableOutcome.Failed(var failure):
                     // The reason takes the place of the result of the test.

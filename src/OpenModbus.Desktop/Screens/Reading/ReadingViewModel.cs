@@ -34,6 +34,10 @@ internal sealed partial class ReadingViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(SentAddress));
+            foreach (var row in Rows)
+            {
+                row.Refresh();
+            }
         };
         Address.PropertyChanged += (_, change) =>
         {
@@ -46,6 +50,9 @@ internal sealed partial class ReadingViewModel : ObservableObject
 
     /// <summary>The user wants a variable at the address of a row, in the base of that read.</summary>
     public event EventHandler<(ModbusArea Area, ModbusAddress Address, AddressBase Base)>? ObserveRequested;
+
+    /// <summary>The user wants to see the observed variables that take the address of a row.</summary>
+    public event EventHandler<IReadOnlyList<Variable>>? ObservedRequested;
 
     public Texts Texts => _localizer.Texts;
 
@@ -106,6 +113,13 @@ internal sealed partial class ReadingViewModel : ObservableObject
         IsStopped = false;
     }
 
+    /// <summary>Marks the rows whose address is observed, after the variables of the connection changed.</summary>
+    public void Update(ConnectionProfile connection)
+    {
+        _connection = connection;
+        ShowObserved();
+    }
+
     /// <summary>The connection is open, so whatever closes it from now on is something else.</summary>
     public void ForgetDrop() => HasDropped = false;
 
@@ -135,6 +149,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
                 case ReadOutcome.Values(var values):
                     _shownArea = range.Area;
                     Rows = CreateRows(values, range, addressBase);
+                    ShowObserved();
                     break;
                 case ReadOutcome.DeviceException(var code):
                     Message.ShowFailure(texts => texts.DeviceException(code));
@@ -147,9 +162,29 @@ internal sealed partial class ReadingViewModel : ObservableObject
         });
     }
 
+    /// <summary>Starts a variable at the address of a row, or shows the ones that already observe it.</summary>
     [RelayCommand]
-    private void Observe(ReadRow row) =>
-        ObserveRequested?.Invoke(this, (_shownArea, ModbusAddress.Create(row.SentAddress, AddressBase.Zero).Value!, (AddressBase)(row.Address - row.SentAddress)));
+    private void Observe(ReadRow row)
+    {
+        if (row.IsObserved)
+        {
+            ObservedRequested?.Invoke(this, row.ObservedBy);
+        }
+        else
+        {
+            ObserveRequested?.Invoke(this, (_shownArea, AddressOf(row), (AddressBase)(row.Address - row.SentAddress)));
+        }
+    }
+
+    private void ShowObserved()
+    {
+        foreach (var row in Rows)
+        {
+            row.Show(_connection!.ObservedAt(_shownArea, AddressOf(row)));
+        }
+    }
+
+    private static ModbusAddress AddressOf(ReadRow row) => ModbusAddress.Create(row.SentAddress, AddressBase.Zero).Value!;
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Cancel() => ReadCommand.Cancel();
@@ -168,13 +203,13 @@ internal sealed partial class ReadingViewModel : ObservableObject
         }
     }
 
-    private static IReadOnlyList<ReadRow> CreateRows(IReadOnlyList<ushort> values, ReadRange range, AddressBase addressBase)
+    private IReadOnlyList<ReadRow> CreateRows(IReadOnlyList<ushort> values, ReadRange range, AddressBase addressBase)
     {
         var entered = range.Start.ToEntered(addressBase);
         var sent = range.Start.Value;
         return range.Area.IsBits()
-            ? [.. values.Select((value, index) => new BitReadRow(entered + index, sent + index, value))]
-            : [.. values.Select((value, index) => new RegisterReadRow(entered + index, sent + index, new RegisterValue(value)))];
+            ? [.. values.Select((value, index) => new BitReadRow(entered + index, sent + index, value, this))]
+            : [.. values.Select((value, index) => new RegisterReadRow(entered + index, sent + index, new RegisterValue(value), this))];
     }
 
     partial void OnSelectedAreaChanged(LocalizedOption<ModbusArea> value) => AcceptRange();

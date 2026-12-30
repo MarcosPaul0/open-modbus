@@ -37,6 +37,13 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
         }
     }
 
+    /// <summary>Whether it is the one that the user came to see.</summary>
+    public bool IsHighlighted
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
     /// <summary>Names the checkbox for a screen reader, which does not see the row around it.</summary>
     public string ObservedLabel => $"{Texts.Observed}: {Name}";
 
@@ -48,6 +55,9 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     public string SentAddress => Texts.WillSendAddress(Variable.Range.Start.Value);
 
     public string? Interpretation => Texts.Interpretation(Variable.Interpretation);
+
+    /// <summary>How often it is read, and whether that comes from the connection.</summary>
+    public string Interval => Variable.Interval is { } own ? Texts.EveryInterval(own.Value) : Texts.EveryIntervalOfConnection(table.Interval.Value);
 
     public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
 

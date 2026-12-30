@@ -66,9 +66,9 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
     {
         Message.Clear();
 
-        // Both run, so that every wrong field is marked at once.
-        var (name, settings) = (Form.CreateName(), Form.CreateSettings());
-        if (name is null || settings is null)
+        // All of them run, so that every wrong field is marked at once.
+        var (name, settings, reading) = (Form.CreateName(), Form.CreateSettings(), Form.CreateReading());
+        if (name is null || settings is null || reading is null)
         {
             return;
         }
@@ -76,13 +76,16 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
         IsSaving = true;
         try
         {
-            switch (await _workspace.SaveAsync(_connection?.Id, name, settings))
+            switch (await _workspace.SaveAsync(_connection?.Id, name, settings, reading))
             {
                 case SaveOutcome.Saved(var stored):
                     _closed.TrySetResult(stored);
                     break;
                 case SaveOutcome.NameInUse:
                     Form.Name.Refuse(texts => texts.NameInUse);
+                    break;
+                case SaveOutcome.VariableTooLarge(var variable):
+                    Form.RefuseLimit(variable);
                     break;
                 case SaveOutcome.Failed(var failure):
                     Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));

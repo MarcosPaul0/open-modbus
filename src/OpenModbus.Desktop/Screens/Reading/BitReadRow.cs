@@ -1,3 +1,6 @@
 namespace OpenModbus.Desktop.Screens.Reading;
 
-internal sealed record BitReadRow(int Address, int SentAddress, ushort Value) : ReadRow(Address, SentAddress);
+internal sealed class BitReadRow(int address, int sentAddress, ushort value, ReadingViewModel table) : ReadRow(address, sentAddress, table)
+{
+    public ushort Value => value;
+}

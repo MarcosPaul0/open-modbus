@@ -10,6 +10,7 @@ public static class ProcessValues
     public const int LargestSigned = 320;
     public const int LargestUnsigned = 324;
     public const int Counter = 330;
+    public const int Total = 400;
 
     private const byte HoldingRegisters = 3;
 
@@ -22,6 +23,9 @@ public static class ProcessValues
         server.Set(HoldingRegisters, LargestSigned, 0x7FFF, 0xFFFF, 0xFFFF, 0xFFFF);
         server.Set(HoldingRegisters, LargestUnsigned, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF);
         server.Set(HoldingRegisters, Counter, 0);
+
+        // 70000 as an integer of 32 bits.
+        server.Set(HoldingRegisters, Total, 0x0001, 0x1170);
     }
 
     /// <summary>Adds 1 to the counter every second, until the program ends.</summary>

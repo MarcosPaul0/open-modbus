@@ -195,12 +195,14 @@ public sealed class ChangeVariablesScreenTests
         Assert.Empty(Assert.Single(run.Stored).Variables);
     }
 
-    [AvaloniaFact(DisplayName = "VAR-14 two variables may have the same address")]
+    [AvaloniaFact(DisplayName = "VAR-14 PLAN-61 two variables may have the same address when each one reads it in its own way")]
     public async Task AcceptsSameAddress()
     {
         using var run = await OpenAsync();
         await run.CreateVariableAsync("Level", "7");
-        await run.CreateVariableAsync("Height", "7");
+        run.OpenNewVariable("Height", "7");
+        run.ChooseInterpretation("Signed integer, 16 bits");
+        await run.SaveVariableAsync();
 
         await run.UntilValueAsync("Level", "7");
         await run.UntilAsync(() => run.StateOf("Height") is "Waiting for the first value…" or null);

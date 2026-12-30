@@ -2,6 +2,7 @@ using System.Globalization;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Localization;
@@ -64,6 +65,7 @@ internal abstract class Texts
     public abstract string CannotOpenFile { get; }
     public abstract string DiskFull { get; }
     public abstract string FileInUse { get; }
+    public abstract string ChangedElsewhere { get; }
     public abstract string FileDamaged { get; }
     public abstract string FileFailed { get; }
     public abstract string NotSaved(string reason);
@@ -91,7 +93,26 @@ internal abstract class Texts
     public abstract string ObserveAfterSaving { get; }
     public abstract string VariableSaved { get; }
     public abstract string NoVariableTitle { get; }
-    public abstract string NoVariableText { get; }
+    public abstract string NoVariableText(int milliseconds);
+    public abstract string Interval { get; }
+    public abstract string IntervalHint { get; }
+    public abstract string OptionalInterval { get; }
+    public abstract string BlankInterval(int milliseconds);
+    public abstract string BlankOrRange(int min, int max);
+    public abstract string EveryInterval(int milliseconds);
+    public abstract string EveryIntervalOfConnection(int milliseconds);
+    public abstract string Advanced { get; }
+    public abstract string GroupNeighbors { get; }
+    public abstract string LargestGap { get; }
+    public abstract string LargestGapHint { get; }
+    public abstract string MaxRegisters { get; }
+    public abstract string MaxBits { get; }
+
+    /// <summary>A variable that does not fit in the limit typed for its connection.</summary>
+    public abstract string VariableTooLarge(string variable, int registers);
+
+    /// <summary>A size that does not fit in the limit of the connection.</summary>
+    public abstract string LargerThanLimit(int registers, int limit);
     public abstract string PickFromReading { get; }
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }
@@ -99,9 +120,23 @@ internal abstract class Texts
     public abstract string NotReconnected(string reason);
     public abstract string Dropped(string reason);
     public abstract string DroppedBy(string variable, string reason);
+
+    /// <param name="addresses">The ones that one request read together.</param>
+    public abstract string DroppedByGroup(string addresses, string reason);
+
+    /// <summary>Consecutive addresses as they are sent to the device.</summary>
+    public string Addresses(ReadRange range) => AddressesOf(AreaPlural(range.Area), range.Start.Value, range.Start.Value + range.Quantity - 1);
+
+    /// <summary>How many requests read the observed variables.</summary>
+    public abstract string ReadSummary(int variables, int requests);
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
     public abstract string Observe { get; }
+
+    /// <summary>Which variables observe an address, on what leads to them.</summary>
+    public string ObservedAs(IEnumerable<string> variables) => ObservedAs(string.Join(", ", variables.Select(name => $"\"{name}\"")));
+    protected abstract string ObservedAs(string variables);
+    public abstract string VariableExists(string variable);
     public abstract string VariableNameInUse { get; }
     public abstract string TextLength(int max);
     public abstract string TestReading { get; }
@@ -158,6 +193,18 @@ internal abstract class Texts
     public static string OrderName(RegisterOrder order) => order.ToString().ToUpperInvariant();
 
     private static string CodeOf(NumberType type) => type.ToString().ToLowerInvariant();
+
+    protected abstract string AddressesOf(string area, int first, int last);
+
+    /// <summary>The specification gives these names only in English, and the interface keeps them.</summary>
+    private static string AreaPlural(ModbusArea area) => area switch
+    {
+        ModbusArea.Coils => "coils",
+        ModbusArea.DiscreteInputs => "discrete inputs",
+        ModbusArea.HoldingRegisters => "holding registers",
+        ModbusArea.InputRegisters => "input registers",
+        _ => throw new ArgumentOutOfRangeException(nameof(area)),
+    };
 
     public string AreaName(ModbusArea area) => area switch
     {
@@ -219,6 +266,7 @@ internal abstract class Texts
         Application.Configuration.StorageFailure.DiskFull => DiskFull,
         Application.Configuration.StorageFailure.InUse => FileInUse,
         Application.Configuration.StorageFailure.NameInUse => NameInUse,
+        Application.Configuration.StorageFailure.Conflict => ChangedElsewhere,
         Application.Configuration.StorageFailure.Damaged => FileDamaged,
         _ => FileFailed,
     };

@@ -1,4 +1,6 @@
+using OpenModbus.Domain;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Application.Configuration;
@@ -33,7 +35,7 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     }
 
     /// <param name="id">The profile to change, or null to create one.</param>
-    public Task<SaveOutcome> SaveAsync(ProfileId? id, ProfileName name, TcpSettings settings) =>
+    public Task<SaveOutcome> SaveAsync(ProfileId? id, ProfileName name, TcpSettings settings, ReadingOptions reading) =>
         RunAloneAsync<SaveOutcome>(async () =>
         {
             if (Profiles.Any(other => other.Id != id && other.Name.Key == name.Key))
@@ -42,7 +44,12 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
             }
 
             var stored = Profiles.FirstOrDefault(profile => profile.Id == id);
-            var profile = stored is null ? new(id ?? ProfileId.New(), name, settings) : stored with { Name = name, Settings = settings };
+            if (stored?.LargerThan(reading.Grouping) is { } variable)
+            {
+                return new SaveOutcome.VariableTooLarge(variable);
+            }
+
+            var profile = (stored ?? new(id ?? ProfileId.New(), name, settings)) with { Name = name, Settings = settings, Reading = reading };
             return await PutAsync(profile, new() { Put = [profile] }).ConfigureAwait(false);
         });
 
@@ -50,9 +57,16 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
     public Task<SaveVariableOutcome> SaveVariableAsync(ProfileId owner, Variable variable) =>
         RunAloneAsync<SaveVariableOutcome>(async () =>
         {
-            if (Profiles.Single(profile => profile.Id == owner).With(variable).Value is not { } changed)
+            var stored = Profiles.Single(profile => profile.Id == owner);
+            var result = stored.With(variable);
+            if (result.Value is not { } changed)
             {
-                return new SaveVariableOutcome.NameInUse();
+                return result.Error switch
+                {
+                    InputError.LargerThanLimit => new SaveVariableOutcome.LargerThanLimit(),
+                    InputError.SameVariable => new SaveVariableOutcome.AlreadyExists(stored.TwinOf(variable)!),
+                    _ => new SaveVariableOutcome.NameInUse(),
+                };
             }
 
             if (await WriteAsync(new() { PutVariables = [new(owner, variable)] }).ConfigureAwait(false) is { } failure)
@@ -114,11 +128,11 @@ public sealed class Workspace(IConfigurationStore store, IProfileFile file) : ID
         {
             var taken = TakenKeys();
             List<ConnectionProfile> added = [];
-            foreach (var (name, settings, variables) in imported)
+            foreach (var (name, settings, reading, variables) in imported)
             {
                 var free = name.FirstFree("", taken);
                 taken.Add(free.Key);
-                added.Add(new(ProfileId.New(), free, settings) { Variables = variables });
+                added.Add(new(ProfileId.New(), free, settings) { Reading = reading, Variables = variables });
             }
 
             if (await WriteAsync(Adding(added)).ConfigureAwait(false) is { } failure)
