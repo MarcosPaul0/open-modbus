@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Localization;
@@ -105,6 +106,20 @@ internal sealed class EnglishTexts : Texts
     public override string Resume => "Resume";
     public override string PauseAll => "Pause all";
     public override string ResumeAll => "Resume all";
+    public override string SearchVariables => "Search by name, description or address";
+    public override string ShowVariables => "Variables to show";
+    public override string StateFilter(VariableState state) => state switch
+    {
+        VariableState.Observed => "Observed",
+        VariableState.WithProblem => "With a problem",
+        VariableState.Paused => "Paused",
+        _ => "All",
+    };
+    public override string ShownOf(int shown, int all) => $"{shown} of {all}";
+    public override string NoMatchTitle => "No variable to show";
+    public override string NoMatchText => "No variable matches the search and the selected state.";
+    public override string ClearFilter => "Clear filter";
+    public override string SortedHeader(string header, bool isDescending) => $"{header}, {(isDescending ? "descending order" : "ascending order")}";
     protected override string DateFormat => "MM/dd/yyyy";
     public override string Reconnect => "Reconnect";
     public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";

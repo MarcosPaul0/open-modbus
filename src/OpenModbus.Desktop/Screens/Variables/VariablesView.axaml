@@ -6,7 +6,7 @@
              x:Class="OpenModbus.Desktop.Screens.Variables.VariablesView"
              x:ClassModifier="internal"
              x:DataType="screen:VariablesViewModel">
-  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="36">
       <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
       <StackPanel Spacing="4" VerticalAlignment="Center">
@@ -16,8 +16,14 @@
       <ui:Button Grid.Column="1" Name="PauseAll" Variant="Outline" VerticalAlignment="Top" Content="{Binding PauseAllText}" Command="{Binding TogglePauseAllCommand}" />
       <ui:Button Grid.Column="2" Name="NewVariable" VerticalAlignment="Top" Content="{Binding Texts.NewVariable}" Command="{Binding NewCommand}" />
     </Grid>
-    <parts:VariableTable Grid.Row="1" IsVisible="{Binding HasVariables}" />
-    <StackPanel Grid.Row="1" Name="NoVariable" IsVisible="{Binding IsEmpty}" MaxWidth="440" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <parts:VariableToolbar Name="Toolbar" Grid.Row="1" IsVisible="{Binding HasVariables}" />
+    <parts:VariableTable Grid.Row="2" IsVisible="{Binding HasRows}" />
+    <StackPanel Grid.Row="2" Name="NoMatch" IsVisible="{Binding HasNoMatch}" MaxWidth="440" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Name="NoMatchTitle" Classes="title" Text="{Binding Texts.NoMatchTitle}" TextTrimming="None" TextWrapping="Wrap" />
+      <TextBlock Classes="lead" Text="{Binding Texts.NoMatchText}" />
+      <ui:Button Name="ClearFilter" Variant="Outline" Margin="0,8,0,0" Content="{Binding Texts.ClearFilter}" Command="{Binding ClearFilterCommand}" />
+    </StackPanel>
+    <StackPanel Grid.Row="2" Name="NoVariable" IsVisible="{Binding IsEmpty}" MaxWidth="440" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock Classes="title" Text="{Binding Texts.NoVariableTitle}" TextTrimming="None" TextWrapping="Wrap" />
       <TextBlock Classes="lead" Text="{Binding EmptyText}" />
       <ui:Button Name="PickFromReading" Variant="Outline" Margin="0,8,0,0" Content="{Binding Texts.PickFromReading}" Command="{Binding GoToReadingCommand}" />

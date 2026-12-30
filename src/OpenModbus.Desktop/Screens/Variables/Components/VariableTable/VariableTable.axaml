@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:reading="using:OpenModbus.Application.Reading"
              xmlns:screen="using:OpenModbus.Desktop.Screens.Variables"
              x:Class="OpenModbus.Desktop.Screens.Variables.Components.VariableTable"
              x:ClassModifier="internal"
@@ -22,8 +23,20 @@
       <Border Classes="row" Padding="16,12,16,8">
         <Grid ColumnDefinitions="72,*,176,176,80" ColumnSpacing="16">
           <TextBlock Classes="columnHeader" Text="{Binding Texts.Observed}" />
-          <TextBlock Grid.Column="1" Classes="columnHeader" Text="{Binding Texts.ConnectionName}" />
-          <TextBlock Grid.Column="2" Classes="columnHeader" Text="{Binding Texts.Address}" />
+          <ui:Button Grid.Column="1"
+                     Name="SortByName"
+                     Variant="Header"
+                     Content="{Binding Filter.NameHeader}"
+                     Command="{Binding Filter.SortCommand}"
+                     CommandParameter="{x:Static reading:VariableOrder.Name}"
+                     AutomationProperties.Name="{Binding Filter.NameHeaderLabel}" />
+          <ui:Button Grid.Column="2"
+                     Name="SortByAddress"
+                     Variant="Header"
+                     Content="{Binding Filter.AddressHeader}"
+                     Command="{Binding Filter.SortCommand}"
+                     CommandParameter="{x:Static reading:VariableOrder.Address}"
+                     AutomationProperties.Name="{Binding Filter.AddressHeaderLabel}" />
           <TextBlock Grid.Column="3" Classes="columnHeader" Margin="0" HorizontalAlignment="Right" Text="{Binding Texts.Value}" />
         </Grid>
       </Border>

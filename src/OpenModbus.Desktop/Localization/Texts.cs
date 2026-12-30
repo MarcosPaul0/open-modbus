@@ -1,6 +1,7 @@
 using System.Globalization;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -123,6 +124,18 @@ internal abstract class Texts
     public abstract string Resume { get; }
     public abstract string PauseAll { get; }
     public abstract string ResumeAll { get; }
+    public abstract string SearchVariables { get; }
+
+    /// <summary>What the selector of states is for.</summary>
+    public abstract string ShowVariables { get; }
+    public abstract string StateFilter(VariableState state);
+    public abstract string ShownOf(int shown, int all);
+    public abstract string NoMatchTitle { get; }
+    public abstract string NoMatchText { get; }
+    public abstract string ClearFilter { get; }
+
+    /// <summary>The header of the column that the table is sorted by.</summary>
+    public abstract string SortedHeader(string header, bool isDescending);
 
     /// <summary>A moment in the zone of the user, with its date when that is not today.</summary>
     public string Moment(DateTimeOffset local, bool isToday) => local.ToString(isToday ? "HH:mm:ss" : $"{DateFormat} HH:mm:ss", CultureInfo.InvariantCulture);

@@ -161,6 +161,33 @@
     <Setter Property="Opacity" Value="0.5" />
   </Style>
 
+  <!-- It looks like the other headers of the table. The padding makes it easier to hit, and the margin gives that space back. -->
+  <Style Selector="Button.header">
+    <Setter Property="Margin" Value="-8,-4" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderBrush="{DynamicResource InkBrush}" BorderThickness="2" CornerRadius="8" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.header /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
+  </Style>
+  <Style Selector="Button.header:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.header:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+  </Style>
+
   <!-- Inputs. The border inside the template grows on focus, and the space reserved for it stays the same. -->
   <Style Selector="TextBox, ComboBox">
     <Setter Property="Height" Value="36" />
@@ -174,6 +201,7 @@
   <Style Selector="TextBox">
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Padding" Value="12,0" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource BodyBrush}" />
     <Setter Property="CaretBrush" Value="{DynamicResource InkBrush}" />
     <Setter Property="SelectionBrush" Value="{DynamicResource PrimaryBrush}" />
     <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnPrimaryBrush}" />
@@ -210,7 +238,7 @@
     <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
   </Style>
   <!-- The template halves the opacity, and only a style with a state goes over what a template sets. -->
-  <Style Selector="ComboBox:not(:disabled) /template/ TextBlock#PlaceholderTextBlock">
+  <Style Selector="ComboBox:not(:disabled) /template/ TextBlock#PlaceholderTextBlock, TextBox:not(:disabled) /template/ TextBlock#PART_Placeholder">
     <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="ComboBoxItem">

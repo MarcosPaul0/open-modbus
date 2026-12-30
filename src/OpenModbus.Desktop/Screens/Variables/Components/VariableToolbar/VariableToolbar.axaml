@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:localization="using:OpenModbus.Desktop.Localization"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Variables"
+             x:Class="OpenModbus.Desktop.Screens.Variables.Components.VariableToolbar"
+             x:ClassModifier="internal"
+             x:DataType="screen:VariablesViewModel">
+  <Grid ColumnDefinitions="*,200,Auto">
+    <TextBox Name="VariableSearch"
+             Text="{Binding Filter.Search, Mode=TwoWay}"
+             PlaceholderText="{Binding Texts.SearchVariables}"
+             AutomationProperties.Name="{Binding Texts.SearchVariables}" />
+    <ComboBox Grid.Column="1"
+              Name="VariableStateFilter"
+              Margin="8,0,0,0"
+              HorizontalAlignment="Stretch"
+              ItemsSource="{Binding Filter.States}"
+              SelectedItem="{Binding Filter.SelectedState, Mode=TwoWay}"
+              AutomationProperties.Name="{Binding Texts.ShowVariables}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="localization:LocalizedOption">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <TextBlock Grid.Column="2"
+               Name="VariablesShown"
+               Classes="caption"
+               Margin="8,0,0,0"
+               VerticalAlignment="Center"
+               Text="{Binding ShownText}"
+               IsVisible="{Binding ShownText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </Grid>
+</UserControl>

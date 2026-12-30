@@ -11,12 +11,14 @@ namespace OpenModbus.Desktop.Screens.Variables;
 /// </summary>
 internal sealed class VariableRow(Variable variable, VariablesViewModel table) : ObservableObject
 {
-    private VariableStatus _status = VariableStatus.Unknown;
     private bool? _asked;
 
     public VariablesViewModel Table => table;
 
     public Variable Variable { get; private set; } = variable;
+
+    /// <summary>What the row shows, all of the same moment.</summary>
+    public VariableStatus Status { get; private set; } = VariableStatus.Unknown;
 
     public string Name => Variable.Name.Value;
 
@@ -59,7 +61,7 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     /// <summary>How often it is read, and whether that comes from the connection.</summary>
     public string Interval => Variable.Interval is { } own ? Texts.EveryInterval(own.Value) : Texts.EveryIntervalOfConnection(table.Interval.Value);
 
-    private VariableReading? Reading => _status.Reading;
+    private VariableReading? Reading => Status.Reading;
 
     public string? Value => Reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
 
@@ -83,7 +85,7 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
 
     public bool IsRefused => Reading is VariableReading.Refused;
 
-    public bool IsPaused => _status.IsPaused;
+    public bool IsPaused => Status.IsPaused;
 
     public bool CanPause => Variable.IsObserved;
 
@@ -98,7 +100,7 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     public string PauseLabel => $"{PauseText}: {Name}";
 
     /// <summary>When the value was read or, while the device refuses the variable, when the last one was.</summary>
-    public string? Time => _status.ReadAt is not { } at ? null : IsRefused ? Texts.LastValueAt(table.Moment(at)) : table.Moment(at);
+    public string? Time => Status.ReadAt is not { } at ? null : IsRefused ? Texts.LastValueAt(table.Moment(at)) : table.Moment(at);
 
     private NumberDisplay? Display => (Variable.Interpretation as Domain.Variables.Interpretation.Number)?.Display;
 
@@ -106,12 +108,12 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
 
     public void Show(Variable variable, VariableStatus status)
     {
-        if (variable == Variable && status == _status)
+        if (variable == Variable && status == Status)
         {
             return;
         }
 
-        (Variable, _status) = (variable, status);
+        (Variable, Status) = (variable, status);
         Refresh();
     }
 

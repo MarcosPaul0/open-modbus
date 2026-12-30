@@ -42,9 +42,10 @@ src/
       Outcomes/
       Models/
       Enums/
-    Reading/                      observation: reads what is due in the background, a batch at a time
+    Reading/                      observation: reads what is due in the background, a batch at a time; which variables the list shows
       Services/
       Models/
+      Enums/
     Alerts/                       planned: same context as in Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
