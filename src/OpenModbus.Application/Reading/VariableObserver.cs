@@ -13,6 +13,9 @@ public sealed class VariableObserver : IDisposable
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
+    // Illegal data address, illegal data value and device failure. Only these may be about one of the addresses.
+    private static readonly byte[] _refusals = [2, 3, 4];
+
     private readonly DeviceSession _session;
     private readonly TimeProvider _time;
 
@@ -22,6 +25,7 @@ public sealed class VariableObserver : IDisposable
     // Another object after each change of what is observed, so that a batch notices it.
     private Dictionary<VariableId, Question> _questions = [];
     private Grouping _grouping = Grouping.Default;
+    private Divisions _divisions = Divisions.None;
     private Opening _opening = new(0);
     private object? _counting;
     private TaskCompletionSource _woken = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -77,7 +81,7 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            var previous = _questions;
+            var (previous, isSame) = (_questions, true);
             _questions = [];
             foreach (var variable in connection.Variables.Where(variable => variable.IsObserved))
             {
@@ -88,6 +92,7 @@ public sealed class VariableObserver : IDisposable
                 }
                 else
                 {
+                    isSame = false;
                     _questions.Add(variable.Id, new(variable));
                     _readings.Remove(variable.Id);
                 }
@@ -99,6 +104,7 @@ public sealed class VariableObserver : IDisposable
             }
 
             _grouping = connection.Reading.Grouping;
+            _divisions = isSame && _questions.Count == previous.Count ? _divisions : Divisions.None;
         }
 
         Count();
@@ -144,10 +150,10 @@ public sealed class VariableObserver : IDisposable
             }
 
             var counting = _counting = new();
-            var (variables, grouping) = (_questions.Values.Select(question => question.Variable).ToList(), _grouping);
+            var (variables, grouping, divisions) = (_questions.Values.Select(question => question.Variable).ToList(), _grouping, _divisions);
             _ = Task.Run(() =>
             {
-                var summary = new ReadSummary(variables.Count, ReadPlan.Build(variables, grouping).Count);
+                var summary = new ReadSummary(variables.Count, ReadPlan.Build(variables, grouping, divisions).Count);
                 lock (_gate)
                 {
                     if (_counting != counting)
@@ -238,7 +244,7 @@ public sealed class VariableObserver : IDisposable
                 {
                     // The user may have changed or removed some of it since it was planned.
                     var variables = unread.Where(id => IsCurrent(id, batch)).Select(id => batch.Asked[id].Variable).ToList();
-                    requests = new(ReadPlan.Build(variables, _grouping).Reverse());
+                    requests = new(ReadPlan.Build(variables, _grouping, _divisions).Reverse());
                     plannedFor = _questions;
                 }
 
@@ -257,6 +263,20 @@ public sealed class VariableObserver : IDisposable
             {
                 case ReadOutcome.Values(var items):
                     Keep(batch, request, variable => new VariableReading.Value(variable.Interpretation.Decode(request.ItemsOf(variable, items)), IsStale: !_session.IsConnected));
+                    break;
+                case ReadOutcome.DeviceException(var code) when _refusals.Contains(code) && request.Halves() is var (left, right):
+                    lock (_gate)
+                    {
+                        // Both may be other ones since the request was sent, and then they start without divisions.
+                        if (_opening == batch.Opening && _questions == plannedFor)
+                        {
+                            _divisions = _divisions.With(right.Variables[0].Range);
+                        }
+                    }
+
+                    requests.Push(right);
+                    requests.Push(left);
+                    Count();
                     break;
                 case ReadOutcome.DeviceException(var code):
                     Keep(batch, request, _ => new VariableReading.Refused(code));
@@ -314,6 +334,7 @@ public sealed class VariableObserver : IDisposable
             {
                 DroppedBy = null;
                 _opening = new(_time.GetTimestamp());
+                _divisions = Divisions.None;
                 foreach (var question in _questions.Values)
                 {
                     question.Due = TimeSpan.Zero;
@@ -328,6 +349,7 @@ public sealed class VariableObserver : IDisposable
             }
         }
 
+        Count();
         Wake();
         Changed?.Invoke(this, EventArgs.Empty);
     }

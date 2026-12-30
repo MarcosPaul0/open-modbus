@@ -76,6 +76,16 @@ public abstract class ObserverTestBase : IAsyncLifetime
         }
     }
 
+    /// <summary>Answers the next request, which must be that one.</summary>
+    protected Task ReplyAsync((ModbusArea Area, int First, int Quantity) expected, params ushort[] values) => ReplyAsync(expected, new ReadOutcome.Values(values));
+
+    protected async Task ReplyAsync((ModbusArea Area, int First, int Quantity) expected, ReadOutcome outcome)
+    {
+        var request = await Device.NextAsync();
+        Assert.Equal(expected, (request.Range.Area, request.Range.Start.Value, request.Range.Quantity));
+        request.Reply(outcome);
+    }
+
     /// <summary>Waits until something that the observation tells is true.</summary>
     protected async Task UntilAsync(Func<bool> isTrue)
     {

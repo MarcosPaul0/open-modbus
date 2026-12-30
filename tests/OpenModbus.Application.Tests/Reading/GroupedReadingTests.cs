@@ -118,12 +118,4 @@ public sealed class GroupedReadingTests : ObserverTestBase
         Assert.Contains(7, addresses);
         await ShowsAsync(level, Value(addresses.IndexOf(7) + 1));
     }
-
-    /// <summary>Answers the next request, which must be that one.</summary>
-    private async Task ReplyAsync((ModbusArea Area, int First, int Quantity) expected, params ushort[] values)
-    {
-        var request = await Device.NextAsync();
-        Assert.Equal(expected, (request.Range.Area, request.Range.Start.Value, request.Range.Quantity));
-        request.Reply(new ReadOutcome.Values(values));
-    }
 }

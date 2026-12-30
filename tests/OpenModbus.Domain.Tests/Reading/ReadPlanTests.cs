@@ -12,7 +12,7 @@ public sealed class ReadPlanTests
     [Fact(DisplayName = "PLAN-01 PLAN-06 neighbors of one type of data go in one request, whatever their order, and another type goes in another")]
     public void JoinsNeighbors()
     {
-        var plan = ReadPlan.Build([Holding(106), Coil(20), Holding(101, NumberType.Float32), Coil(5), Holding(100), Holding(400, NumberType.Int32)], Grouping.Default);
+        var plan = ReadPlan.Build([Holding(106), Coil(20), Holding(101, NumberType.Float32), Coil(5), Holding(100), Holding(400, NumberType.Int32)], Grouping.Default, Divisions.None);
 
         Assert.Equal([(ModbusArea.Coils, 5, 20), (Registers, 100, 106), (Registers, 400, 401)], plan.Ranges());
     }
@@ -24,13 +24,13 @@ public sealed class ReadPlanTests
     [InlineData(0, 102, 2)]
     [InlineData(125, 224, 1)]
     public void RespectsGap(int gap, int second, int requests) =>
-        Assert.Equal(requests, ReadPlan.Build([Holding(100), Holding(second)], Within(gap)).Count);
+        Assert.Equal(requests, ReadPlan.Build([Holding(100), Holding(second)], Within(gap), Divisions.None).Count);
 
     [Theory(DisplayName = "PLAN-03 the gap of coils is counted in addresses too")]
     [InlineData(56, 1)]
     [InlineData(57, 2)]
     public void RespectsGapOfBits(int second, int requests) =>
-        Assert.Equal(requests, ReadPlan.Build([Coil(5), Coil(second)], Grouping.Default).Count);
+        Assert.Equal(requests, ReadPlan.Build([Coil(5), Coil(second)], Grouping.Default, Divisions.None).Count);
 
     [Theory(DisplayName = "PLAN-04 a request takes as many addresses as the limit of its type of data and never more")]
     [InlineData(ModbusArea.HoldingRegisters, 125)]
@@ -44,7 +44,7 @@ public sealed class ReadPlanTests
         Interpretation interpretation = area.IsBits() ? new Interpretation.State() : new Interpretation.Number(NumberType.UInt16);
         var grouping = area.IsBits() ? Within(bits: limit) : Within(registers: limit);
 
-        var plan = ReadPlan.Build([.. Enumerable.Range(0, limit + 1).Select(address => Of(area, address, interpretation))], grouping);
+        var plan = ReadPlan.Build([.. Enumerable.Range(0, limit + 1).Select(address => Of(area, address, interpretation))], grouping, Divisions.None);
 
         Assert.Equal([(area, 0, limit - 1), (area, limit, limit)], plan.Ranges());
     }
@@ -52,7 +52,7 @@ public sealed class ReadPlanTests
     [Fact(DisplayName = "PLAN-05 a value that does not fit in the rest of a request goes whole to the next one")]
     public void KeepsValueWhole()
     {
-        var plan = ReadPlan.Build([Text(0, 9), Holding(9, NumberType.Float32)], Within(registers: 10));
+        var plan = ReadPlan.Build([Text(0, 9), Holding(9, NumberType.Float32)], Within(registers: 10), Divisions.None);
 
         Assert.Equal([(Registers, 0, 8), (Registers, 9, 10)], plan.Ranges());
     }
@@ -62,7 +62,7 @@ public sealed class ReadPlanTests
     {
         var (text, word, same, pair) = (Text(10, 4), Holding(11), Holding(11), Holding(13, NumberType.Int32));
 
-        var request = Assert.Single(ReadPlan.Build([word, pair, text, same], Grouping.Default));
+        var request = Assert.Single(ReadPlan.Build([word, pair, text, same], Grouping.Default, Divisions.None));
 
         Assert.Equal((Registers, 10, 14), Shape(request.Range));
         ushort[] answer = [100, 110, 120, 130, 140];
@@ -81,7 +81,7 @@ public sealed class ReadPlanTests
             var grouping = Within(random.Next(126), random.Next(1, 126), random.Next(1, 2001));
             var variables = PlanSamples.Random(random, grouping.MaxRegisters);
 
-            var plan = ReadPlan.Build(variables, grouping);
+            var plan = ReadPlan.Build(variables, grouping, Divisions.None);
 
             Assert.Equal(variables.Select(variable => variable.Id.Value).Order(), plan.SelectMany(request => request.Variables).Select(variable => variable.Id.Value).Order());
             foreach (var request in plan)
@@ -122,7 +122,7 @@ public sealed class ReadPlanTests
         var best = Enumerable.Range(0, 10).Min(_ =>
         {
             var watch = Stopwatch.StartNew();
-            Assert.NotEmpty(ReadPlan.Build(variables, Grouping.Default));
+            Assert.NotEmpty(ReadPlan.Build(variables, Grouping.Default, Divisions.None));
             return watch.Elapsed;
         });
 

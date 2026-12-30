@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using OpenModbus.Simulator;
 
 namespace OpenModbus.Desktop.Screens.Tests.Variables;
 
@@ -32,6 +33,27 @@ public sealed class GroupedReadingScreenTests
 
     [AvaloniaFact(DisplayName = "PLAN-36 a drop during the request of a single variable tells its name")]
     public Task TellsName() => DropAsync("en-US", "The connection dropped while \"Level\" was being read. The device did not answer within 60000 ms.", "Level");
+
+    [AvaloniaFact(DisplayName = "PLAN-30 an invalid address between two valid ones shows the error on its own variable and the values of the others")]
+    public async Task ShowsOneError()
+    {
+        using var run = new ScreenRun();
+        ProcessValues.Serve(run.Server);
+        await run.ConnectAsync(timeout: "60000");
+        run.ShowVariables();
+        foreach (var (name, address) in new[] { ("Left", "307"), ("Bad", "308"), ("Right", "310") })
+        {
+            await run.CreateVariableAsync(name, address);
+        }
+
+        await run.Time.NextCycleAsync(Token);
+
+        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is ["3 variables in 3 requests"]);
+        Assert.Contains(run.Server.Requests, request => (request.Address, request.Quantity) == (307, 4));
+        await run.UntilAsync(() => run.StateOf("Bad") == "Exception 02: Illegal data address");
+        await run.UntilAsync(() => run.ValueOf("Left") is not null && run.ValueOf("Right") is not null);
+        Assert.Equal((null, null, null), (run.StateOf("Left"), run.StateOf("Right"), run.ValueOf("Bad")));
+    }
 
     private static async Task DropAsync(string language, string reason, params string[] variables)
     {
