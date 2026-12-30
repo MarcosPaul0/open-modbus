@@ -2,28 +2,85 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace OpenModbus.Desktop.Screens.Tests;
 
-/// <summary>A clock that a test moves, and that tells when the observation started to wait for its next cycle.</summary>
+/// <summary>A clock that a test moves, and that knows whether the observation waits for its next cycle.</summary>
 internal sealed class ObservedTime : FakeTimeProvider
 {
-    private readonly SemaphoreSlim _cycles = new(0);
+    // Entered again by the same thread, because moving the clock may start the next wait at once.
+    private readonly Lock _gate = new();
+    private readonly HashSet<Wait> _waits = [];
+    private TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
-        var timer = base.CreateTimer(callback, state, dueTime, period);
-
-        // The clock stands still during a cycle, so the wait is a whole second. Tests that use it have another timeout.
-        if (dueTime == TimeSpan.FromSeconds(1))
+        lock (_gate)
         {
-            _cycles.Release();
+            var wait = new Wait(this, callback, dueTime);
+            wait.Timer = base.CreateTimer(wait.End, state, dueTime, period);
+            _waits.Add(wait);
+            _started.TrySetResult();
+            _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return wait;
         }
-
-        return timer;
     }
 
     /// <summary>Lets the next cycle start, after the current one ended.</summary>
-    public async Task NextCycleAsync(CancellationToken cancellationToken)
+    // The clock stands still during a cycle, so the wait is a whole second. Tests that use it have another timeout.
+    public Task NextCycleAsync(CancellationToken cancellationToken) =>
+        PassAsync(TimeSpan.FromSeconds(1), wait => wait.Time == TimeSpan.FromSeconds(1), cancellationToken);
+
+    // Nobody may start or give up a wait while the clock moves: a wait that was worked out before would start after.
+    private async Task PassAsync(TimeSpan time, Func<Wait, bool> isAwaited, CancellationToken cancellationToken)
     {
-        await _cycles.WaitAsync(cancellationToken);
-        Advance(TimeSpan.FromSeconds(1));
+        while (true)
+        {
+            Task started;
+            lock (_gate)
+            {
+                if (_waits.Any(isAwaited))
+                {
+                    Advance(time);
+                    return;
+                }
+
+                started = _started.Task;
+            }
+
+            await started.WaitAsync(cancellationToken);
+        }
+    }
+
+    private sealed class Wait(ObservedTime clock, TimerCallback callback, TimeSpan time) : ITimer
+    {
+        public ITimer? Timer { get; set; }
+
+        public TimeSpan Time => time;
+
+        public void End(object? state)
+        {
+            Forget();
+            callback(state);
+        }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period) => Timer!.Change(dueTime, period);
+
+        public void Dispose()
+        {
+            Forget();
+            Timer?.Dispose();
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+
+        private void Forget()
+        {
+            lock (clock._gate)
+            {
+                clock._waits.Remove(this);
+            }
+        }
     }
 }

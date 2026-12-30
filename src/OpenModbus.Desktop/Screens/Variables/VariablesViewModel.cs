@@ -36,6 +36,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
+            OnPropertyChanged(nameof(Summary));
             foreach (var row in Rows)
             {
                 row.Refresh();
@@ -49,6 +50,9 @@ internal sealed partial class VariablesViewModel : ObservableObject
     public Texts Texts => _localizer.Texts;
 
     public OperationMessage Message { get; }
+
+    /// <summary>How many requests read what is observed, or null while nothing is.</summary>
+    public string? Summary => _observer.Summary is { } summary ? Texts.ReadSummary(summary.Variables, summary.Requests) : null;
 
     /// <summary>Every variable of the connection, by name.</summary>
     public ObservableCollection<VariableRow> Rows { get; } = [];
@@ -198,7 +202,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
     /// <summary>Shows and observes what was just stored.</summary>
     private void Apply(ConnectionProfile connection)
     {
-        _observer.Update(connection.Variables);
+        _observer.Update(connection);
         List(connection);
     }
 
@@ -233,6 +237,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
 
     private void ShowReadings()
     {
+        OnPropertyChanged(nameof(Summary));
         foreach (var row in Rows)
         {
             row.Show(row.Variable, _observer.ReadingOf(row.Variable.Id));

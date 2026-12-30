@@ -7,6 +7,7 @@ using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 
 namespace OpenModbus.Desktop.Shell;
 
@@ -83,7 +84,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         (true, _, _, _) => null,
         (_, true, _, _) => Texts.Running,
         (_, _, { } failure, _) => Texts.NotReconnected(Reason(failure)),
-        (_, _, _, { } failure) when _observer.DroppedBy is { } variable => Texts.DroppedBy(variable.Name.Value, Reason(failure)),
+        (_, _, _, { } failure) when _observer.DroppedBy is { } request => DroppedBy(request, Reason(failure)),
         (_, _, _, { } failure) when !(ShowsReading && Reading.HasDropped) => Texts.Dropped(Reason(failure)),
         _ => null,
     };
@@ -124,7 +125,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         _connection = connection;
         Reading.Open(connection);
         Variables.Open(connection);
-        _observer.Start(connection.Variables);
+        _observer.Start(connection);
         Screen = Variables;
         _notReconnected = null;
         Refresh();
@@ -194,6 +195,11 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
         OnPropertyChanged(nameof(Notice));
     }
+
+    /// <summary>Only one of the variables of a request may be the cause, and nobody knows which.</summary>
+    private string DroppedBy(PlannedRequest request, string reason) => request.Variables is [var variable]
+        ? Texts.DroppedBy(variable.Name.Value, reason)
+        : Texts.DroppedByGroup(Texts.Addresses(request.Range), reason);
 
     private string Reason(ConnectionFailure failure) => Texts.Failure(failure, _connection!.Settings.Timeout.Value);
 

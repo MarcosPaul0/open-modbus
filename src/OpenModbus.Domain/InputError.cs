@@ -19,6 +19,9 @@ public enum InputError
     OffsetInvalid,
     DecimalsOutOfRange,
     UnitTooLong,
+    LargestGapOutOfRange,
+    MaxRegistersOutOfRange,
+    MaxBitsOutOfRange,
 
     /// <summary>A bit area has nothing to interpret, and a register always has.</summary>
     InterpretationMismatch,

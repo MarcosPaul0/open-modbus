@@ -2,6 +2,7 @@ using System.Globalization;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Localization;
@@ -99,6 +100,15 @@ internal abstract class Texts
     public abstract string NotReconnected(string reason);
     public abstract string Dropped(string reason);
     public abstract string DroppedBy(string variable, string reason);
+
+    /// <param name="addresses">The ones that one request read together.</param>
+    public abstract string DroppedByGroup(string addresses, string reason);
+
+    /// <summary>Consecutive addresses as they are sent to the device.</summary>
+    public string Addresses(ReadRange range) => AddressesOf(AreaPlural(range.Area), range.Start.Value, range.Start.Value + range.Quantity - 1);
+
+    /// <summary>How many requests read the observed variables.</summary>
+    public abstract string ReadSummary(int variables, int requests);
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
     public abstract string Observe { get; }
@@ -158,6 +168,18 @@ internal abstract class Texts
     public static string OrderName(RegisterOrder order) => order.ToString().ToUpperInvariant();
 
     private static string CodeOf(NumberType type) => type.ToString().ToLowerInvariant();
+
+    protected abstract string AddressesOf(string area, int first, int last);
+
+    /// <summary>The specification gives these names only in English, and the interface keeps them.</summary>
+    private static string AreaPlural(ModbusArea area) => area switch
+    {
+        ModbusArea.Coils => "coils",
+        ModbusArea.DiscreteInputs => "discrete inputs",
+        ModbusArea.HoldingRegisters => "holding registers",
+        ModbusArea.InputRegisters => "input registers",
+        _ => throw new ArgumentOutOfRangeException(nameof(area)),
+    };
 
     public string AreaName(ModbusArea area) => area switch
     {

@@ -1,3 +1,4 @@
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Domain.Connections;
@@ -10,6 +11,9 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettin
 {
     /// <summary>By name. No two of them have the same one.</summary>
     public IReadOnlyList<Variable> Variables { get; init => field = [.. value.OrderBy(variable => variable.Name.Key, StringComparer.Ordinal)]; } = [];
+
+    /// <summary>How its variables are read.</summary>
+    public ReadingOptions Reading { get; init; } = ReadingOptions.Default;
 
     /// <summary>The profile with a new variable, or with another version of one that it has.</summary>
     public Result<ConnectionProfile> With(Variable variable)
@@ -24,11 +28,11 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettin
 
     /// <summary>A new profile with the same settings and equal variables, independent of this one.</summary>
     public ConnectionProfile Copy(ProfileName name) =>
-        new(ProfileId.New(), name, Settings) { Variables = [.. Variables.Select(variable => variable.Copy())] };
+        new(ProfileId.New(), name, Settings) { Reading = Reading, Variables = [.. Variables.Select(variable => variable.Copy())] };
 
     // A list is equal only to itself, and two profiles are the same when their variables are.
     public bool Equals(ConnectionProfile? other) =>
-        other is not null && Id == other.Id && Name == other.Name && Settings == other.Settings && Variables.SequenceEqual(other.Variables);
+        other is not null && Id == other.Id && Name == other.Name && Settings == other.Settings && Reading == other.Reading && Variables.SequenceEqual(other.Variables);
 
-    public override int GetHashCode() => HashCode.Combine(Id, Name, Settings, Variables.Count);
+    public override int GetHashCode() => HashCode.Combine(Id, Name, Settings, Reading, Variables.Count);
 }
