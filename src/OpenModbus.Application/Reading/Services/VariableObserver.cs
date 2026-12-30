@@ -15,24 +15,17 @@ public sealed class VariableObserver : IDisposable
     private static readonly byte[] _refusals = [2, 3, 4];
 
     private readonly DeviceSession _session;
-    private readonly TimeProvider _time;
+    private readonly WakeSignal _signal;
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<VariableId, VariableReading> _readings = [];
-
-    // Another object after each change of what is observed, so that a batch notices it.
-    private Dictionary<VariableId, Question> _questions = [];
-    private Grouping _grouping = Grouping.Default;
-    private Divisions _divisions = Divisions.None;
-    private Opening _opening = new(0);
+    private readonly ObservedVariables _observed;
     private object? _counting;
-    private TaskCompletionSource _woken = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _stop;
     private Task _loop = Task.CompletedTask;
 
     public VariableObserver(DeviceSession session, TimeProvider time)
     {
-        (_session, _time) = (session, time);
+        (_session, _signal, _observed) = (session, new(time), new(time));
         session.ConnectionChanged += OnConnectionChanged;
     }
 
@@ -50,7 +43,7 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            return _readings.GetValueOrDefault(id);
+            return _observed.ReadingOf(id);
         }
     }
 
@@ -65,7 +58,7 @@ public sealed class VariableObserver : IDisposable
         Clear();
         lock (_gate)
         {
-            _opening = new(_time.GetTimestamp());
+            _observed.StartClock();
         }
 
         Update(connection);
@@ -79,37 +72,11 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            var (previous, isSame) = (_questions, true);
-            var now = _time.GetElapsedTime(_opening.Start);
-            _questions = [];
-            foreach (var variable in connection.Variables.Where(variable => variable.IsObserved))
-            {
-                var interval = variable.Interval ?? connection.Reading.Interval;
-                if (previous.GetValueOrDefault(variable.Id) is { } asked && asked.Variable.ReadsTheSameAs(variable))
-                {
-                    asked.Variable = variable;
-                    asked.Follow(interval, now);
-                    _questions.Add(variable.Id, asked);
-                }
-                else
-                {
-                    isSame = false;
-                    _questions.Add(variable.Id, new(variable, interval));
-                    _readings.Remove(variable.Id);
-                }
-            }
-
-            foreach (var id in _readings.Keys.Where(id => !_questions.ContainsKey(id)).ToList())
-            {
-                _readings.Remove(id);
-            }
-
-            _grouping = connection.Reading.Grouping;
-            _divisions = isSame && _questions.Count == previous.Count ? _divisions : Divisions.None;
+            _observed.Update(connection);
         }
 
         Count();
-        Wake();
+        _signal.Wake();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -133,8 +100,7 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            _questions = [];
-            _readings.Clear();
+            _observed.Clear();
             (DroppedBy, Summary, _counting) = (null, null, null);
         }
     }
@@ -144,17 +110,17 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            if (_questions.Count == 0)
+            if (_observed.IsEmpty)
             {
                 (Summary, _counting) = (null, null);
                 return;
             }
 
             var counting = _counting = new();
-            var (variables, grouping, divisions) = (_questions.Values.Select(question => question.Variable).ToList(), _grouping, _divisions);
+            var count = _observed.Counting();
             _ = Task.Run(() =>
             {
-                var summary = new ReadSummary(variables.Count, ReadPlan.Build(variables, grouping, divisions).Count);
+                var summary = count();
                 lock (_gate)
                 {
                     if (_counting != counting)
@@ -177,7 +143,7 @@ public sealed class VariableObserver : IDisposable
             while (true)
             {
                 // Taken before the look, so that what happens between the two still wakes the wait.
-                var woken = Woken();
+                var woken = _signal.Next();
                 var (batch, wait) = Look();
                 if (batch is not null)
                 {
@@ -185,7 +151,7 @@ public sealed class VariableObserver : IDisposable
                 }
                 else if (wait is { } time)
                 {
-                    await WaitAsync(woken, time, cancellationToken).ConfigureAwait(false);
+                    await _signal.WaitAsync(woken, time, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
@@ -204,54 +170,35 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            if (!_session.IsConnected || _questions.Count == 0)
-            {
-                return (null, null);
-            }
-
-            var now = _time.GetElapsedTime(_opening.Start);
-            var due = _questions.Where(asked => asked.Value.Due <= now).ToDictionary();
-            return due.Count > 0 ? (new(_opening, due), null) : (null, _questions.Values.Min(question => question.Due) - now);
+            return _session.IsConnected ? _observed.Look() : (null, null);
         }
-    }
-
-    private async Task WaitAsync(Task woken, TimeSpan time, CancellationToken cancellationToken)
-    {
-        using var over = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
-        // The timer of the system drops the fraction of a millisecond, and would end too early.
-        await Task.WhenAny(woken, Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(time.TotalMilliseconds)), _time, over.Token)).ConfigureAwait(false);
-        await over.CancelAsync().ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>Reads everything of a batch once, unless the connection drops or is another one.</summary>
     private async Task ReadAllAsync(Batch batch, CancellationToken cancellationToken)
     {
-        Dictionary<VariableId, Question>? plannedFor = null;
+        object? plannedFor = null;
         Stack<PlannedRequest> requests = new();
         IEnumerable<VariableId> unread = batch.Asked.Keys;
         while (true)
         {
             lock (_gate)
             {
-                if (_opening != batch.Opening)
+                if (!_observed.IsOpenFor(batch))
                 {
                     // Everything is due again on the new connection.
                     return;
                 }
 
-                if (_questions != plannedFor)
+                if (_observed.Revision != plannedFor)
                 {
-                    // The user may have changed or removed some of it since it was planned.
-                    var variables = unread.Where(id => IsCurrent(id, batch)).Select(id => batch.Asked[id].Variable).ToList();
-                    requests = new(ReadPlan.Build(variables, _grouping, _divisions).Reverse());
-                    plannedFor = _questions;
+                    requests = new(_observed.Plan(batch, unread).Reverse());
+                    plannedFor = _observed.Revision;
                 }
 
                 if (requests.Count == 0)
                 {
-                    Schedule(batch);
+                    _observed.Schedule(batch);
                     return;
                 }
             }
@@ -269,9 +216,9 @@ public sealed class VariableObserver : IDisposable
                     lock (_gate)
                     {
                         // Both may be other ones since the request was sent, and then they start without divisions.
-                        if (_opening == batch.Opening && _questions == plannedFor)
+                        if (_observed.IsOpenFor(batch) && _observed.Revision == plannedFor)
                         {
-                            _divisions = _divisions.With(right.Variables[0].Range);
+                            _observed.Divide(right.Variables[0].Range);
                         }
                     }
 
@@ -297,35 +244,16 @@ public sealed class VariableObserver : IDisposable
         }
     }
 
-    /// <summary>Keeps an answer for each variable only if its question is still the one that the user wants answered.</summary>
     // The readings are made under the lock, so that a connection that drops meanwhile cannot leave them looking fresh.
     private void Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading)
     {
         lock (_gate)
         {
-            foreach (var variable in request.Variables.Where(variable => IsCurrent(variable.Id, batch)))
-            {
-                _readings[variable.Id] = reading(variable);
-            }
+            _observed.Keep(batch, request, reading);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
-
-    /// <summary>Says when what was just read is due again. The cycles that a slow device made impossible are skipped, and not made up for.</summary>
-    private void Schedule(Batch batch)
-    {
-        var now = _time.GetElapsedTime(batch.Opening.Start);
-        foreach (var (id, question) in batch.Asked)
-        {
-            if (IsCurrent(id, batch))
-            {
-                question.Due = question.Interval.NextAfter(now);
-            }
-        }
-    }
-
-    private bool IsCurrent(VariableId id, Batch batch) => _questions.GetValueOrDefault(id) == batch.Asked[id];
 
     private void OnConnectionChanged(object? sender, EventArgs e)
     {
@@ -334,75 +262,16 @@ public sealed class VariableObserver : IDisposable
             if (_session.IsConnected)
             {
                 DroppedBy = null;
-                _opening = new(_time.GetTimestamp());
-                _divisions = Divisions.None;
-                foreach (var question in _questions.Values)
-                {
-                    question.Due = TimeSpan.Zero;
-                }
+                _observed.Reopen();
             }
             else
             {
-                foreach (var (id, reading) in _readings.ToList())
-                {
-                    _readings[id] = reading is VariableReading.Value value ? value with { IsStale = true } : reading;
-                }
+                _observed.MarkStale();
             }
         }
 
         Count();
-        Wake();
+        _signal.Wake();
         Changed?.Invoke(this, EventArgs.Empty);
     }
-
-    private Task Woken()
-    {
-        lock (_gate)
-        {
-            return _woken.Task;
-        }
-    }
-
-    private void Wake()
-    {
-        lock (_gate)
-        {
-            _woken.TrySetResult();
-            _woken = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        }
-    }
-
-    /// <summary>
-    /// A variable that the user wants to follow. There is another object after each change of what is read. The definition
-    /// is not enough: a change that was undone while a request ran would accept its answer, which is older than the change.
-    /// </summary>
-    private sealed class Question(Variable variable, ReadInterval interval)
-    {
-        public ReadInterval Interval { get; private set; } = interval;
-
-        /// <summary>The current definition, which may have another name than the one that was asked.</summary>
-        public Variable Variable { get; set; } = variable;
-
-        /// <summary>When to read it, counted from the opening of the connection.</summary>
-        public TimeSpan Due { get; set; }
-
-        /// <summary>Goes on at another interval. What is due already stays due.</summary>
-        public void Follow(ReadInterval interval, TimeSpan now)
-        {
-            if (interval != Interval)
-            {
-                Interval = interval;
-                Due = Due <= now ? Due : interval.NextAfter(now);
-            }
-        }
-    }
-
-    /// <summary>One opening of the connection. The schedule of every variable counts from its start.</summary>
-    private sealed class Opening(long start)
-    {
-        public long Start => start;
-    }
-
-    /// <summary>What was due at one moment. It is read completely before anything is read again.</summary>
-    private sealed record Batch(Opening Opening, IReadOnlyDictionary<VariableId, Question> Asked);
 }
