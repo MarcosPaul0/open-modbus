@@ -13,7 +13,7 @@ internal static class Program
         using var services = CreateServices();
 
         // No window exists yet, so nothing freezes while the configuration is read.
-        services.GetRequiredService<Workspace>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         return CreateAppBuilder(services).UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
 

@@ -13,20 +13,46 @@ docs/                             product requirements
 .claude/rules/                    these rules
 src/
   OpenModbus.Domain/              business rules, no dependencies
+    *.cs                          what every context uses: results, input errors, rules of names
     Connections/                  connection profiles and transport settings
+      Entities/
+      ValueObjects/
     Variables/                    variable, address, interpretation of its registers, value, quality
+      Entities/
+      ValueObjects/
+      Enums/
+      Services/
     Reading/                      range of a request, read plan and its grouping; planned: estimated load
+      ValueObjects/
+      Services/
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
     Configuration/                profiles and preferences in memory as they are stored, and the ports to store them
+      UseCases/                   one operation per class: load, save, duplicate, remove, import, export
+      Services/
+      Ports/
+      Outcomes/
+      Models/
+      Enums/
     Connections/                  session with a device and its ports, one request at a time
+      Services/
+      Ports/
+      Outcomes/
+      Enums/
     Reading/                      observation: reads what is due in the background, a batch at a time
+      Services/
+      Models/
     Alerts/                       planned: same context as in Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       FluentModbus client for TCP; planned: RTU
-    Persistence/                  versioned SQLite database of the configuration
+      Adapters/                   what implements the ports
+      Protocol/                   frames, deadlines and the meaning of each failure
+      Exceptions/
+    Persistence/                  configuration on the disk; beside the folders, what both formats share
+      Sqlite/                     versioned database of the configuration
+      Json/                       file of exported profiles
     Notifications/                planned: operating system notifications
     Logging/                      planned: rotating error log
   OpenModbus.Desktop/             Avalonia interface
@@ -44,8 +70,10 @@ src/
       Shared/                     planned: domain parts used by two or more screens
     Screens/
       <Screen>/                   Connections, Variables, Reading, Settings; planned: Alerts
-        <Screen>View.axaml
-        <Screen>ViewModel.cs
+        <Screen>View.axaml        the only file beside the folders, with its code-behind
+        ViewModels/               state and commands of the screen and of its modals
+        Models/                   what the ViewModels show: rows, options and forms
+        Enums/
         Components/               parts of this screen only
 tests/
   OpenModbus.Architecture.Tests/  layers, folder rules, read-only rule and these documents
@@ -58,19 +86,42 @@ tests/
   OpenModbus.Simulator/           simulated Modbus server, a program that the tests also use
 ```
 
+## Kind folders
+
+The context comes first and the kind of file second, so that everything about variables stays together and the folder says what each file is.
+
+| Folder | Layer | Contains |
+| --- | --- | --- |
+| `Entities/` | Domain | What has an identity and changes over time |
+| `ValueObjects/` | Domain | Immutable values that validate themselves |
+| `Services/` | Domain | Rules that belong to no single object |
+| `Services/` | Application | What stays alive between operations: the configuration in memory, the session, the observation |
+| `UseCases/` | Application | One operation of the user per class, with `ExecuteAsync` |
+| `Ports/` | Application | Interfaces that Infrastructure implements, and nothing else |
+| `Outcomes/` | Application | How an operation may end |
+| `Models/` | Application, Desktop | Data that an operation or a screen carries |
+| `Enums/` | Domain, Application, Desktop | Enums and their extension methods, and nothing else |
+
+- **The namespace stops at the context.** `Variables/Enums/Quality.cs` is in `OpenModbus.Domain.Variables`. The same applies to a technology of Infrastructure and to a screen.
+- **No file is loose in a context.** It goes in a kind folder, except what the tree above shows beside them.
+- **No kind folder inside another.** When one grows too large, the context has probably become two.
+- **Tests follow the context, not the kind:** `Domain.Tests/Variables/`.
+
+`StructureRules`, in the architecture tests, checks the folders, the enums, the ports, the namespaces and the tree above.
+
 ## Where does it go?
 
 | You are adding | Place |
 | --- | --- |
-| A rule that is true without a screen, file or device | `Domain/<Context>/` |
-| A use case, or an interface for something external | `Application/<Context>/` |
-| Code that uses a library, the disk, the network or a serial port | `Infrastructure/<Technology>/` |
+| A rule that is true without a screen, file or device | `Domain/<Context>/<Kind>/` |
+| A use case, or an interface for something external | `Application/<Context>/UseCases/` or `Ports/` |
+| Code that uses a library, the disk, the network or a serial port | `Infrastructure/<Technology>/<Folder>/` |
 | A screen | `Desktop/Screens/<Screen>/` |
 | A visual part | Start in the screen's `Components/`, then see [UI components](ui-components.md) |
 | A text of the interface | `Desktop/Localization/`, in both languages |
 | A color | `Desktop/Components/Ui/Tokens.axaml`, in both themes |
-| A test | `tests/OpenModbus.<Layer>.Tests/`, in the same folders as the code it tests |
+| A test | `tests/OpenModbus.<Layer>.Tests/`, in the folder of the context it tests |
 
-For example, an alert rule with hysteresis goes in `Domain/Alerts/`. The use case that silences it goes in `Application/Alerts/`, and its form goes in `Desktop/Screens/Alerts/Components/`.
+For example, an alert rule with hysteresis goes in `Domain/Alerts/ValueObjects/`. The use case that silences it goes in `Application/Alerts/UseCases/`, and its form goes in `Desktop/Screens/Alerts/Components/`.
 
 A new project must be added to `OpenModbus.slnx` and to the tree above. Tests check the four `src` projects and this document.

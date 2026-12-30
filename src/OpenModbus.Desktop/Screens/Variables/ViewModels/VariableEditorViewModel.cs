@@ -15,7 +15,7 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
 {
     private readonly ConnectionProfile _owner;
     private readonly Variable? _variable;
-    private readonly Workspace _workspace;
+    private readonly SaveVariable _saveVariable;
     private readonly DeviceSession _session;
     private readonly Questions _questions;
     private readonly Localizer _localizer;
@@ -28,9 +28,9 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
     /// <param name="owner">The connection that the variable belongs to.</param>
     /// <param name="variable">The variable to change, or null to create one.</param>
     /// <param name="start">Where a new variable starts, or null for the first address.</param>
-    public VariableEditorViewModel(ConnectionProfile owner, Variable? variable, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start, Workspace workspace, DeviceSession session, Questions questions, Localizer localizer)
+    public VariableEditorViewModel(ConnectionProfile owner, Variable? variable, (ModbusArea Area, ModbusAddress Address, AddressBase Base)? start, SaveVariable saveVariable, DeviceSession session, Questions questions, Localizer localizer)
     {
-        (_owner, _variable, _workspace, _session, _questions, _localizer) = (owner, variable, workspace, session, questions, localizer);
+        (_owner, _variable, _saveVariable, _session, _questions, _localizer) = (owner, variable, saveVariable, session, questions, localizer);
         Form = new(localizer, owner.Reading, variable, start);
         Message = new(localizer);
         localizer.PropertyChanged += (_, _) =>
@@ -97,7 +97,7 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
         IsSaving = true;
         try
         {
-            switch (await _workspace.SaveVariableAsync(_owner.Id, variable))
+            switch (await _saveVariable.ExecuteAsync(_owner.Id, variable))
             {
                 case SaveVariableOutcome.Saved(var stored):
                     _closed.TrySetResult(stored);

@@ -1,0 +1,101 @@
+using Microsoft.Data.Sqlite;
+using OpenModbus.Application.Configuration;
+using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Variables;
+
+namespace OpenModbus.Infrastructure.Persistence;
+
+/// <summary>Writes a change in the rows of the current version, inside the transaction of the caller.</summary>
+internal static class SqliteWriter
+{
+    public static void Write(SqliteConnection connection, ConfigurationChange change)
+    {
+        if (change.Removed is not null)
+        {
+            connection.Execute("DELETE FROM profile WHERE id = $id", ("$id", StoredTexts.Of(change.Removed)));
+        }
+
+        if (change.RemovedVariable is { } removed)
+        {
+            connection.Execute("DELETE FROM variable WHERE id = $id", ("$id", StoredTexts.Of(removed)));
+        }
+
+        foreach (var profile in change.Put)
+        {
+            Put(connection, profile);
+        }
+
+        foreach (var (owner, variable) in change.PutVariables)
+        {
+            Put(connection, owner, variable);
+        }
+
+        if (change.Language is not null)
+        {
+            connection.Execute(
+                "INSERT INTO preference (id, language) VALUES (1, $language) ON CONFLICT (id) DO UPDATE SET language = excluded.language",
+                ("$language", StoredTexts.Of(change.Language)));
+        }
+    }
+
+    private static void Put(SqliteConnection connection, ConnectionProfile profile) => connection.Execute(
+        """
+        INSERT INTO profile (id, name, name_key, type, host, port, unit_id, timeout_ms, interval_ms, is_grouped, largest_gap, max_registers, max_bits)
+        VALUES ($id, $name, $key, $type, $host, $port, $unit, $timeout, $interval, $grouped, $gap, $registers, $bits)
+        ON CONFLICT (id) DO UPDATE SET
+          name = excluded.name, name_key = excluded.name_key, type = excluded.type, host = excluded.host,
+          port = excluded.port, unit_id = excluded.unit_id, timeout_ms = excluded.timeout_ms,
+          interval_ms = excluded.interval_ms, is_grouped = excluded.is_grouped, largest_gap = excluded.largest_gap,
+          max_registers = excluded.max_registers, max_bits = excluded.max_bits
+        """,
+        ("$id", StoredTexts.Of(profile.Id)),
+        ("$name", profile.Name.Value),
+        ("$key", profile.Name.Key),
+        ("$type", StoredTexts.Tcp),
+        ("$host", profile.Settings.Endpoint.Host.Value),
+        ("$port", profile.Settings.Endpoint.Port.Value),
+        ("$unit", profile.Settings.Unit.Value),
+        ("$timeout", profile.Settings.Timeout.Value),
+        ("$interval", profile.Reading.Interval.Value),
+        ("$grouped", profile.Reading.Grouping.IsOn),
+        ("$gap", profile.Reading.Grouping.LargestGap),
+        ("$registers", profile.Reading.Grouping.MaxRegisters),
+        ("$bits", profile.Reading.Grouping.MaxBits));
+
+    private static void Put(SqliteConnection connection, ProfileId owner, Variable variable)
+    {
+        var stored = StoredVariable.Of(variable);
+        connection.Execute(
+            """
+            INSERT INTO variable (id, profile_id, name, name_key, description, area, address, address_base, interpretation,
+              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, interval_ms, is_observed)
+            VALUES ($id, $owner, $name, $key, $description, $area, $address, $base, $interpretation,
+              $order, $bit, $registers, $swaps, $scale, $offset, $decimals, $unit, $interval, $observed)
+            ON CONFLICT (id) DO UPDATE SET
+              name = excluded.name, name_key = excluded.name_key, description = excluded.description, area = excluded.area,
+              address = excluded.address, address_base = excluded.address_base, interpretation = excluded.interpretation,
+              register_order = excluded.register_order, bit = excluded.bit, registers = excluded.registers,
+              swaps_bytes = excluded.swaps_bytes, scale = excluded.scale, value_offset = excluded.value_offset,
+              decimals = excluded.decimals, unit = excluded.unit, interval_ms = excluded.interval_ms, is_observed = excluded.is_observed
+            """,
+            ("$id", StoredTexts.Of(variable.Id)),
+            ("$owner", StoredTexts.Of(owner)),
+            ("$name", stored.Name),
+            ("$key", variable.Name.Key),
+            ("$description", stored.Description),
+            ("$area", stored.Area),
+            ("$address", stored.Address),
+            ("$base", stored.AddressBase),
+            ("$interpretation", stored.Interpretation),
+            ("$order", stored.Order),
+            ("$bit", stored.Bit),
+            ("$registers", stored.Registers),
+            ("$swaps", stored.SwapsBytes),
+            ("$scale", stored.Scale),
+            ("$offset", stored.Offset),
+            ("$decimals", stored.Decimals),
+            ("$unit", stored.Unit),
+            ("$interval", stored.IntervalMs),
+            ("$observed", stored.IsObserved));
+    }
+}

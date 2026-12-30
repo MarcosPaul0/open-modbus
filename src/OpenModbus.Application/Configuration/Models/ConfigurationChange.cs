@@ -21,4 +21,11 @@ public sealed record ConfigurationChange
     public VariableId? RemovedVariable { get; init; }
 
     public Language? Language { get; init; }
+
+    /// <summary>What stores new profiles together with their variables, all of them or none.</summary>
+    internal static ConfigurationChange Adding(IReadOnlyList<ConnectionProfile> profiles) => new()
+    {
+        Put = profiles,
+        PutVariables = [.. profiles.SelectMany(profile => profile.Variables, (profile, variable) => new OwnedVariable(profile.Id, variable))],
+    };
 }

@@ -9,15 +9,15 @@ namespace OpenModbus.Desktop.Screens.Settings;
 /// <summary>What the user chose about the application itself.</summary>
 internal sealed partial class SettingsViewModel : ObservableObject
 {
-    private readonly Workspace _workspace;
+    private readonly SetLanguage _setLanguage;
     private readonly Localizer _localizer;
 
     // Whether the last choice was stored, once it ends.
     private Task<bool> _remembering = Task.FromResult(true);
 
-    public SettingsViewModel(Workspace workspace, OperationMessage message, Localizer localizer)
+    public SettingsViewModel(SetLanguage setLanguage, OperationMessage message, Localizer localizer)
     {
-        (_workspace, Message, _localizer) = (workspace, message, localizer);
+        (_setLanguage, Message, _localizer) = (setLanguage, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -71,7 +71,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private async Task<bool> RememberAsync(Language language)
     {
         Message.Clear();
-        if (await _workspace.SetLanguageAsync(language) is not { } failure)
+        if (await _setLanguage.ExecuteAsync(language) is not { } failure)
         {
             return true;
         }

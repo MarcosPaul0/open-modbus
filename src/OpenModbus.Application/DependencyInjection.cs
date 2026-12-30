@@ -12,5 +12,14 @@ public static class DependencyInjection
         services
             .AddSingleton<DeviceSession>()
             .AddSingleton<VariableObserver>()
-            .AddSingleton<Workspace>();
+            .AddSingleton<Workspace>()
+            .AddSingleton<LoadConfiguration>()
+            .AddSingleton<SetLanguage>()
+            .AddSingleton<SaveProfile>()
+            .AddSingleton<DuplicateProfile>()
+            .AddSingleton<RemoveProfile>()
+            .AddSingleton<ImportProfiles>()
+            .AddSingleton<ExportProfiles>()
+            .AddSingleton<SaveVariable>()
+            .AddSingleton<RemoveVariable>();
 }

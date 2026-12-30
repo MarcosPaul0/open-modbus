@@ -15,6 +15,7 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
 {
     private readonly ConnectionProfile? _connection;
     private readonly Workspace _workspace;
+    private readonly SaveProfile _saveProfile;
     private readonly DeviceSession _session;
     private readonly Questions _questions;
     private readonly Localizer _localizer;
@@ -22,9 +23,9 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
     private Task<bool> _leaving = Task.FromResult(false);
 
     /// <param name="connection">The connection to change, or null to create one.</param>
-    public ConnectionEditorViewModel(ConnectionProfile? connection, Workspace workspace, DeviceSession session, Questions questions, Localizer localizer)
+    public ConnectionEditorViewModel(ConnectionProfile? connection, Workspace workspace, SaveProfile saveProfile, DeviceSession session, Questions questions, Localizer localizer)
     {
-        (_connection, _workspace, _session, _questions, _localizer) = (connection, workspace, session, questions, localizer);
+        (_connection, _workspace, _saveProfile, _session, _questions, _localizer) = (connection, workspace, saveProfile, session, questions, localizer);
         Form = new(localizer, connection);
         Message = new(localizer);
         localizer.PropertyChanged += (_, _) =>
@@ -76,7 +77,7 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
         IsSaving = true;
         try
         {
-            switch (await _workspace.SaveAsync(_connection?.Id, name, settings, reading))
+            switch (await _saveProfile.ExecuteAsync(_connection?.Id, name, settings, reading))
             {
                 case SaveOutcome.Saved(var stored):
                     _closed.TrySetResult(stored);
