@@ -18,6 +18,12 @@ public abstract record SimulatedReply
     /// <summary>Closes the connection instead of answering.</summary>
     public sealed record Close : SimulatedReply;
 
+    /// <summary>Answers normally, but damaged on the way. Only a serial line does that.</summary>
+    public sealed record Damaged : SimulatedReply;
+
+    /// <summary>Puts these bytes on a serial line, and nothing else.</summary>
+    public sealed record Noise(params byte[] Bytes) : SimulatedReply;
+
     /// <summary>Answers with these bytes after the header: function code and data.</summary>
     public sealed record Raw(params byte[] Answer) : SimulatedReply;
 }

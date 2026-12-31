@@ -7,16 +7,32 @@ using OpenModbus.Domain.Variables;
 namespace OpenModbus.Infrastructure.Modbus;
 
 /// <summary>An open connection of any kind: the time of each request, its values and the meaning of its failure.</summary>
-internal sealed class ModbusConnection(IChannel channel, ConnectionSettings settings, ITransportFactory transport, TimeProvider timeProvider) : IModbusConnection
+internal sealed class ModbusConnection : IModbusConnection
 {
-    private readonly CheckedModbusClient _modbus = new(transport.CreateExchange(channel, settings));
+    private readonly IFrameExchange _exchange;
+    private readonly CheckedModbusClient _modbus;
+    private readonly IChannel _channel;
+    private readonly ITransportFactory _transport;
+    private readonly TimeProvider _time;
 
-    public bool HasUnexpectedData => channel.HasUnexpectedData;
+    public ModbusConnection(IChannel channel, ConnectionSettings settings, ITransportFactory transport, TimeProvider timeProvider)
+    {
+        (_channel, _transport, _time) = (channel, transport, timeProvider);
+        _exchange = transport.CreateExchange(channel, settings);
+        _modbus = new(_exchange);
+    }
+
+    public bool HasUnexpectedData => _channel.HasUnexpectedData;
 
     public async Task<TimedOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
-        using var deadline = new Deadline(timeout, timeProvider, cancellationToken);
-        var sent = timeProvider.GetTimestamp();
+        if (await SettleAsync(timeout, cancellationToken).ConfigureAwait(false) is { } unsettled)
+        {
+            return new(unsettled, TimeSpan.Zero);
+        }
+
+        using var deadline = new Deadline(TimeSpan.FromMilliseconds(timeout.Value) + _exchange.TimeOnLine(range), _time, cancellationToken);
+        var sent = _time.GetTimestamp();
         ReadOutcome outcome;
         try
         {
@@ -25,15 +41,31 @@ internal sealed class ModbusConnection(IChannel channel, ConnectionSettings sett
                 ? new ReadOutcome.Values(Decode(data.Span, range))
                 : new ReadOutcome.Failed(ConnectionFailure.MalformedResponse);
         }
-        catch (Exception error) when (FailureMapper.FromRead(error, deadline, transport) is { } failure)
+        catch (Exception error) when (FailureMapper.FromRead(error, deadline, _transport) is { } failure)
         {
             outcome = failure;
         }
 
-        return new(outcome, timeProvider.GetElapsedTime(sent));
+        return new(outcome, _time.GetElapsedTime(sent));
     }
 
-    public void Dispose() => channel.Dispose();
+    public void Dispose() => _channel.Dispose();
+
+    /// <returns>Why nothing can be sent, or null when the line is ready.</returns>
+    private async Task<ReadOutcome?> SettleAsync(ResponseTimeout timeout, CancellationToken cancellationToken)
+    {
+        // The exchange limits this wait by itself, so only the user ends it from outside.
+        using var unlimited = new Deadline(Timeout.InfiniteTimeSpan, _time, cancellationToken);
+        try
+        {
+            await _exchange.SettleAsync(timeout, unlimited.Token).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception error) when (FailureMapper.FromRead(error, unlimited, _transport) is { } failure)
+        {
+            return failure;
+        }
+    }
 
     private Task<Memory<byte>> RequestAsync(byte unit, ReadRange range, CancellationToken cancellationToken)
     {

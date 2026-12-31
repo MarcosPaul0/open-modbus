@@ -18,5 +18,6 @@ public static class DependencyInjection
             .AddSingleton<IConfigurationStore, SqliteConfigurationStore>()
             .AddSingleton<IProfileFile, JsonProfileFile>()
             .AddSingleton<ITransportFactory, TcpTransportFactory>()
+            .AddSingleton<ITransportFactory, SerialTransportFactory>()
             .AddSingleton<IModbusConnector, ModbusConnector>();
 }

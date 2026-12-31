@@ -17,6 +17,7 @@ src/
     Connections/                  connection profiles and transport settings
       Entities/
       ValueObjects/
+      Enums/
       Services/
     Variables/                    variable, address, interpretation of its registers, value, quality
       Entities/
@@ -93,7 +94,7 @@ tests/
   OpenModbus.Desktop.Tests/       composition root and the life of the application
   OpenModbus.Desktop.Screens.Tests/ screens, used through mouse and keyboard, without a display
   OpenModbus.QualityGates/        limits of coverage, a program that the pull requests run
-  OpenModbus.Simulator/           simulated Modbus server, a program that the tests also use
+  OpenModbus.Simulator/           simulated Modbus device, over TCP or a serial port, a program that the tests also use
 ```
 
 ## Kind folders

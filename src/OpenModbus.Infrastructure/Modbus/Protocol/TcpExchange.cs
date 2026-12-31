@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 
 namespace OpenModbus.Infrastructure.Modbus;
 
@@ -15,6 +17,11 @@ internal sealed class TcpExchange(Stream stream) : IFrameExchange
     private const int MaxLength = 254;
 
     private ushort _transaction;
+
+    /// <summary>The network has no turns.</summary>
+    public Task SettleAsync(ResponseTimeout timeout, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public TimeSpan TimeOnLine(ReadRange range) => TimeSpan.Zero;
 
     public async Task<byte[]> ExchangeAsync(byte unit, ReadOnlyMemory<byte> request, CancellationToken cancellationToken)
     {
