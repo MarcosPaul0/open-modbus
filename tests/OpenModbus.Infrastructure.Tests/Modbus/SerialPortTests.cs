@@ -44,7 +44,8 @@ public sealed class SerialPortTests
         using var device = SimulatedSerialDevice.Start(port);
         for (var time = 0; time < 3; time++)
         {
-            using var connection = await OpenAsync(port.PortName);
+            // A virtual port ignores the parity. Debian and Ubuntu refuse that when nothing else changes, as in the second time.
+            using var connection = await OpenAsync(port.PortName, SerialParity.None);
             Assert.IsType<ReadOutcome.Values>(await ReadAsync(connection, ModbusArea.Coils));
         }
     }
@@ -85,9 +86,9 @@ public sealed class SerialPortTests
         return new PseudoTerminal();
     }
 
-    private async Task<IModbusConnection> OpenAsync(string port)
+    private async Task<IModbusConnection> OpenAsync(string port, SerialParity parity = SerialParity.Even)
     {
-        var outcome = await _connector.ConnectAsync(SerialSamples.Settings(port), Token);
+        var outcome = await _connector.ConnectAsync(SerialSamples.Settings(port, parity: parity), Token);
         Assert.True(outcome is ConnectOutcome.Opened, $"{port}: {outcome} {_refusal}");
         return ((ConnectOutcome.Opened)outcome).Connection;
     }
