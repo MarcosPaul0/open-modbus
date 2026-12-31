@@ -191,7 +191,7 @@ public sealed class AlertEngine : IDisposable
 
     private CurrentValue? CurrentOf(VariableId id, VariableStatus status) =>
         status is { IsPaused: false, Reading: VariableReading.Value { IsStale: false } value }
-            ? new(value.Read, (_variables[id].Interpretation as Interpretation.Number)?.Display)
+            ? new(value.Read, DisplayOf(_variables[id]))
             : null;
 
     // What an alert remembers does not know its silence, which may change without it.
@@ -235,6 +235,11 @@ public sealed class AlertEngine : IDisposable
         return new(at!.Value, watch.Rule.Name.Value, _connection!.Name.Value, delivery, new AlertCause.Conditions(watch.Rule.Joined, [.. groups]));
     }
 
-    private ConditionSnapshot SnapshotOf(ConditionResult found) =>
-        new(_variables[found.Condition.Variable].Name.Value, found.Condition.Comparison, found.Value?.Value, found.Value?.Display, found.IsTrue);
+    private ConditionSnapshot SnapshotOf(ConditionResult found)
+    {
+        var variable = _variables[found.Condition.Variable];
+        return new(variable.Name.Value, found.Condition.Comparison, found.Value?.Value, DisplayOf(variable), found.IsTrue);
+    }
+
+    private static NumberDisplay? DisplayOf(Variable variable) => (variable.Interpretation as Interpretation.Number)?.Display;
 }

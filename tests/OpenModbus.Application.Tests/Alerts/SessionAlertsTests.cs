@@ -73,6 +73,20 @@ public sealed class SessionAlertsTests : AlertTestBase
             conditions.Select(condition => (condition.Variable, (VariableValue.Flag?)condition.Value, condition.IsTrue)));
     }
 
+    [Fact(DisplayName = "ALERT-60 a condition without a current value keeps the unit of its limit")]
+    public async Task KeepsUnit()
+    {
+        var display = NumberDisplay.Create(1, "°C").Value!;
+        var (pump, level) = (Coil("Pump"), Variable("Level", 20, isObserved: false, interpretation: new Interpretation.Number(NumberType.UInt16, Display: display)));
+        var hot = new AlertCondition(level.Id, Comparison.Create(ComparisonKind.Greater, 80, null, 0).Value!);
+        var alert = AlertRule.Create(AlertId.New(), AlertName.Create("Any").Value!, Joining.All, [new(Joining.Any, [ToTrue(pump), hot])], AlertTiming.None, isEnabled: true).Value!;
+        Open(Of(Ungrouped, pump, level) with { Alerts = [alert] });
+        await GiveAsync(pump, true);
+
+        var conditions = Assert.Single(((AlertCause.Conditions)Assert.Single(Alerts.Events).Cause).Groups).Conditions;
+        Assert.Equal(new ConditionSnapshot("Level", hot.Comparison, null, display, null), conditions[1]);
+    }
+
     private static AlertEvent Event(int number, Delivery delivery = Delivery.Notified) =>
         new(DateTimeOffset.UnixEpoch, $"{number}", "Boiler", delivery, new AlertCause.Conditions(Joining.All, []));
 }
