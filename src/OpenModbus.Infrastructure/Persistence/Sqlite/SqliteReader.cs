@@ -87,15 +87,10 @@ internal static class SqliteReader
 
     private static int? Whole(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetInt32(column);
 
-    private static TcpSettings ReadSettings(SqliteDataReader row)
+    private static ConnectionSettings ReadSettings(SqliteDataReader row)
     {
-        var type = row.GetString(2);
-        return type == StoredTexts.Tcp
-            ? new(
-                new(Valid(ServerHost.Create(row.GetString(3))), Valid(TcpPort.Create(row.GetInt32(4)))),
-                Valid(UnitId.Create(row.GetInt32(5))),
-                Valid(ResponseTimeout.Create(row.GetInt32(6))))
-            : throw new FormatException($"Unknown connection type: {type}");
+        var stored = new StoredConnection(row.GetString(2), row.GetString(3), row.GetInt32(4), row.GetInt32(5), row.GetInt32(6));
+        return stored.ToSettings() ?? throw new FormatException($"Invalid stored connection of type {stored.Type}");
     }
 
     private static ReadingOptions ReadReading(SqliteDataReader row) => new(

@@ -13,7 +13,7 @@ public sealed class LogEntryTests
     {
         Type[] allowed =
         [
-            typeof(ProfileName), typeof(TcpEndpoint), typeof(ConnectionFailure), typeof(VariableName), typeof(ModbusArea), typeof(ModbusAddress),
+            typeof(ProfileName), typeof(ConnectionSettings), typeof(ConnectionFailure), typeof(VariableName), typeof(ModbusArea), typeof(ModbusAddress),
             typeof(StorageFailure), typeof(int), typeof(bool), typeof(byte), typeof(Exception),
         ];
         var entries = typeof(LogEntry).GetNestedTypes();

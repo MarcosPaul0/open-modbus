@@ -19,7 +19,7 @@ internal static partial class StructureRules
     // A technology is divided by what it needs, so each one has its own folders.
     private static readonly Dictionary<string, string[]> _technologies = new()
     {
-        ["Modbus"] = ["Adapters", "Protocol", "Exceptions"],
+        ["Modbus"] = ["Adapters", "Protocol", "Transports", "Exceptions"],
         ["Persistence"] = ["Sqlite", "Json"],
         ["Logging"] = ["Adapters", "Format"],
     };

@@ -42,17 +42,20 @@ internal static class JsonProfileReader
     }
 
     private static ImportedProfile? ReadProfile(JsonElement element, int version) =>
-        Text(element, "type") == JsonProfileFormat.Tcp
-        && ProfileName.Create(Text(element, "name")).Value is { } name
-        && ServerHost.Create(Text(element, "host")).Value is { } host
-        && Valid(element, "port", TcpPort.Create) is { } port
-        && Valid(element, "unitId", UnitId.Create) is { } unit
-        && Valid(element, "timeoutMs", ResponseTimeout.Create) is { } timeout
+        ProfileName.Create(Text(element, "name")).Value is { } name
+        && ReadSettings(element) is { } settings
         && (version > JsonProfileFormat.SecondVersion ? ReadReading(element) : ReadingOptions.Default) is { } reading
         && (version > JsonProfileFormat.FirstVersion ? ReadVariables(element, version) : []) is { } variables
         && variables.All(variable => reading.Grouping.Allows(variable.Range))
-            ? new(name, new(new(host, port), unit, timeout), reading, variables)
+            ? new(name, settings, reading, variables)
             : null;
+
+    private static ConnectionSettings? ReadSettings(JsonElement profile) => new StoredConnection(
+        Text(profile, "type"),
+        Text(profile, "host"),
+        Number(profile, "port"),
+        Number(profile, "unitId"),
+        Number(profile, "timeoutMs")).ToSettings();
 
     private static ReadingOptions? ReadReading(JsonElement profile) =>
         Valid(profile, "intervalMs", ReadInterval.Create) is { } interval

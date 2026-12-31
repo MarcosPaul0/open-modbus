@@ -14,14 +14,14 @@ internal static class JsonProfileWriter
         writer.WriteStartArray("profiles");
         foreach (var profile in profiles)
         {
-            var settings = profile.Settings;
+            var settings = StoredConnection.Of(profile.Settings);
             writer.WriteStartObject();
             writer.WriteString("name", profile.Name.Value);
-            writer.WriteString("type", JsonProfileFormat.Tcp);
-            writer.WriteString("host", settings.Endpoint.Host.Value);
-            writer.WriteNumber("port", settings.Endpoint.Port.Value);
-            writer.WriteNumber("unitId", settings.Unit.Value);
-            writer.WriteNumber("timeoutMs", settings.Timeout.Value);
+            Write(writer, "type", settings.Type);
+            Write(writer, "host", settings.Host);
+            Write(writer, "port", settings.Port);
+            Write(writer, "unitId", settings.Unit);
+            Write(writer, "timeoutMs", settings.TimeoutMs);
             writer.WriteNumber("intervalMs", profile.Reading.Interval.Value);
             writer.WriteBoolean("grouped", profile.Reading.Grouping.IsOn);
             writer.WriteNumber("largestGap", profile.Reading.Grouping.LargestGap);

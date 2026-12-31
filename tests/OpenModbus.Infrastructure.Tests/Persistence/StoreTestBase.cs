@@ -36,7 +36,7 @@ public abstract class StoreTestBase : IDisposable
     protected static ConnectionProfile Profile(string name, string host = "10.0.0.5", int port = 502, int unit = 1, int timeout = 1000) => new(
         ProfileId.New(),
         ProfileName.Create(name).Value!,
-        new(new(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!), UnitId.Create(unit).Value!, ResponseTimeout.Create(timeout).Value!));
+        new TcpSettings(new(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!), UnitId.Create(unit).Value!, ResponseTimeout.Create(timeout).Value!));
 
     protected static Variable Variable(string name, int address = 0, string description = "", ModbusArea area = ModbusArea.HoldingRegisters, AddressBase addressBase = AddressBase.Zero, bool isObserved = true, Interpretation? interpretation = null, int? interval = null) => Domain.Variables.Variable.Create(
         VariableId.New(),

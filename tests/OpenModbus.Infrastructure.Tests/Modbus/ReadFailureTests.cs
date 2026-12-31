@@ -94,8 +94,8 @@ public sealed class ReadFailureTests : ModbusTestBase
         using var deadline = new Deadline(Timeout, Time, Token);
         var socket = new SocketException((int)error);
 
-        Assert.Equal(Failed(failure), FailureMapper.FromRead(socket, deadline));
-        Assert.Equal(Failed(failure), FailureMapper.FromRead(new IOException("stream", socket), deadline));
+        Assert.Equal(Failed(failure), FailureMapper.FromRead(socket, deadline, new TcpTransportFactory()));
+        Assert.Equal(Failed(failure), FailureMapper.FromRead(new IOException("stream", socket), deadline, new TcpTransportFactory()));
     }
 
     private static ReadOutcome Failed(ConnectionFailure failure) => new ReadOutcome.Failed(failure);

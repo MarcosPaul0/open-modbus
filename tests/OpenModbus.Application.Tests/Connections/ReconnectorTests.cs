@@ -26,7 +26,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
     public ReconnectorTests()
     {
-        _session = new(_connector, _time);
+        _session = new DeviceSession(_connector);
         _reconnector = new(_session, _time, _log);
         _log.Written += (_, _) => _changed.Release();
         _reconnector.Changed += (_, _) => _changed.Release();
@@ -264,10 +264,10 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await UntilAsync(() => _log.Entries.Count == 4);
         Assert.Equal(
             [
-                new LogEntry.Dropped(_name, _settings.Endpoint, ConnectionFailure.ClosedByServer),
-                new LogEntry.AttemptFailed(_name, _settings.Endpoint, ConnectionFailure.Refused),
-                new LogEntry.AttemptFailed(_name, _settings.Endpoint, ConnectionFailure.ConnectTimeout),
-                new LogEntry.Reopened(_name, _settings.Endpoint, Attempts: 6),
+                new LogEntry.Dropped(_name, _settings, ConnectionFailure.ClosedByServer),
+                new LogEntry.AttemptFailed(_name, _settings, ConnectionFailure.Refused),
+                new LogEntry.AttemptFailed(_name, _settings, ConnectionFailure.ConnectTimeout),
+                new LogEntry.Reopened(_name, _settings, Attempts: 6),
             ],
             _log.Entries);
     }
@@ -281,7 +281,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await UntilAsync(() => _log.Entries.Count == 3);
         await _reconnector.StopAsync();
 
-        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings.Endpoint, 20, IsByUser: false), _log.Entries[^1]);
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, 20, IsByUser: false), _log.Entries[^1]);
         Assert.Equal(3, _log.Entries.Count);
     }
 
@@ -296,7 +296,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
         await _reconnector.StopAsync();
 
-        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings.Endpoint, attempts, IsByUser: true), _log.Entries[^1]);
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, attempts, IsByUser: true), _log.Entries[^1]);
     }
 
     [Fact(DisplayName = "LIVE-60 leaving an open connection writes nothing")]
@@ -356,7 +356,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
         public Connection? Last { get; private set; }
 
-        public async Task<ConnectOutcome> ConnectAsync(TcpEndpoint endpoint, ResponseTimeout timeout, CancellationToken cancellationToken)
+        public async Task<ConnectOutcome> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
         {
             Attempts++;
             try
@@ -378,7 +378,8 @@ public sealed class ReconnectorTests : IAsyncLifetime
     {
         public bool HasUnexpectedData { get; set; }
 
-        public Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken) => Task.FromResult(connector.Answer);
+        public Task<TimedOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken) =>
+            Task.FromResult(new TimedOutcome(connector.Answer, TimeSpan.Zero));
 
         public void Dispose()
         {

@@ -38,29 +38,33 @@ internal static class SqliteWriter
         }
     }
 
-    private static void Put(SqliteConnection connection, ConnectionProfile profile) => connection.Execute(
-        """
-        INSERT INTO profile (id, name, name_key, type, host, port, unit_id, timeout_ms, interval_ms, is_grouped, largest_gap, max_registers, max_bits)
-        VALUES ($id, $name, $key, $type, $host, $port, $unit, $timeout, $interval, $grouped, $gap, $registers, $bits)
-        ON CONFLICT (id) DO UPDATE SET
-          name = excluded.name, name_key = excluded.name_key, type = excluded.type, host = excluded.host,
-          port = excluded.port, unit_id = excluded.unit_id, timeout_ms = excluded.timeout_ms,
-          interval_ms = excluded.interval_ms, is_grouped = excluded.is_grouped, largest_gap = excluded.largest_gap,
-          max_registers = excluded.max_registers, max_bits = excluded.max_bits
-        """,
-        ("$id", StoredTexts.Of(profile.Id)),
-        ("$name", profile.Name.Value),
-        ("$key", profile.Name.Key),
-        ("$type", StoredTexts.Tcp),
-        ("$host", profile.Settings.Endpoint.Host.Value),
-        ("$port", profile.Settings.Endpoint.Port.Value),
-        ("$unit", profile.Settings.Unit.Value),
-        ("$timeout", profile.Settings.Timeout.Value),
-        ("$interval", profile.Reading.Interval.Value),
-        ("$grouped", profile.Reading.Grouping.IsOn),
-        ("$gap", profile.Reading.Grouping.LargestGap),
-        ("$registers", profile.Reading.Grouping.MaxRegisters),
-        ("$bits", profile.Reading.Grouping.MaxBits));
+    private static void Put(SqliteConnection connection, ConnectionProfile profile)
+    {
+        var settings = StoredConnection.Of(profile.Settings);
+        connection.Execute(
+            """
+            INSERT INTO profile (id, name, name_key, type, host, port, unit_id, timeout_ms, interval_ms, is_grouped, largest_gap, max_registers, max_bits)
+            VALUES ($id, $name, $key, $type, $host, $port, $unit, $timeout, $interval, $grouped, $gap, $registers, $bits)
+            ON CONFLICT (id) DO UPDATE SET
+              name = excluded.name, name_key = excluded.name_key, type = excluded.type, host = excluded.host,
+              port = excluded.port, unit_id = excluded.unit_id, timeout_ms = excluded.timeout_ms,
+              interval_ms = excluded.interval_ms, is_grouped = excluded.is_grouped, largest_gap = excluded.largest_gap,
+              max_registers = excluded.max_registers, max_bits = excluded.max_bits
+            """,
+            ("$id", StoredTexts.Of(profile.Id)),
+            ("$name", profile.Name.Value),
+            ("$key", profile.Name.Key),
+            ("$type", settings.Type),
+            ("$host", settings.Host),
+            ("$port", settings.Port),
+            ("$unit", settings.Unit),
+            ("$timeout", settings.TimeoutMs),
+            ("$interval", profile.Reading.Interval.Value),
+            ("$grouped", profile.Reading.Grouping.IsOn),
+            ("$gap", profile.Reading.Grouping.LargestGap),
+            ("$registers", profile.Reading.Grouping.MaxRegisters),
+            ("$bits", profile.Reading.Grouping.MaxBits));
+    }
 
     private static void Put(SqliteConnection connection, ProfileId owner, Variable variable)
     {

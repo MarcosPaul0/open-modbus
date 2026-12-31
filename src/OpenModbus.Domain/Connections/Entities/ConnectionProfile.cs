@@ -7,7 +7,7 @@ namespace OpenModbus.Domain.Connections;
 /// The settings of a server under a name, with the variables that the user defined in it. A change makes
 /// a new one with the same ID, so a change that could not be stored leaves the old one as it was.
 /// </summary>
-public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, TcpSettings Settings)
+public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, ConnectionSettings Settings)
 {
     /// <summary>By name. No two of them have the same one.</summary>
     public IReadOnlyList<Variable> Variables { get; init => field = [.. value.OrderBy(variable => variable.Name.Key, StringComparer.Ordinal)]; } = [];

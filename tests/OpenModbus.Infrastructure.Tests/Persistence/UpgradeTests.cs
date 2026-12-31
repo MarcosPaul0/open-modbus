@@ -212,7 +212,7 @@ public sealed class UpgradeTests : StoreTestBase
         Assert.All(loaded.Profiles, AssertDefaults);
         Assert.Equal(
             ["Bomba plc.local 502 1 1000 0", "Caldeira 10.0.0.5 1502 7 2500 0"],
-            loaded.Profiles.Select(profile => $"{profile.Name.Value} {profile.Settings.Endpoint.Host.Value} {profile.Settings.Endpoint.Port.Value} {profile.Settings.Unit.Value} {profile.Settings.Timeout.Value} {profile.Variables.Count}").Order());
+            loaded.Profiles.Select(profile => $"{profile.Name.Value} {((TcpSettings)profile.Settings).Endpoint.Host.Value} {((TcpSettings)profile.Settings).Endpoint.Port.Value} {profile.Settings.Unit.Value} {profile.Settings.Timeout.Value} {profile.Variables.Count}").Order());
     }
 
     private static object? In(string path, string sql)

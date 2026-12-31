@@ -11,6 +11,4 @@ internal static class JsonProfileFormat
 
     /// <summary>The version before intervals and grouping existed.</summary>
     public const int SecondVersion = 2;
-
-    public const string Tcp = "tcp";
 }

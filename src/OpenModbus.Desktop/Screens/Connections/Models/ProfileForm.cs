@@ -18,7 +18,7 @@ internal sealed partial class ProfileForm : ObservableObject
     public ProfileForm(Localizer localizer, ConnectionProfile? connection)
     {
         _localizer = localizer;
-        var settings = connection?.Settings;
+        var settings = connection?.Settings as TcpSettings;
         var (interval, grouping) = connection?.Reading ?? ReadingOptions.Default;
         Name = new(localizer, connection?.Name.Value ?? "");
         Host = new(localizer, settings?.Endpoint.Host.Value ?? "");
@@ -94,7 +94,7 @@ internal sealed partial class ProfileForm : ObservableObject
         ShowsAdvanced = true;
     }
 
-    public TcpSettings? CreateSettings()
+    public ConnectionSettings? CreateSettings()
     {
         var host = Host.Check(ServerHost.Create(Host.Text), texts => texts.HostRequired);
         var port = Port.Check(TcpPort.Create(Port.Number), texts => texts.AcceptedRange(TcpPort.Min, TcpPort.Max));

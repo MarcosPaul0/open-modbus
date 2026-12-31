@@ -32,11 +32,14 @@ internal abstract class Texts
     public abstract string NotConnected(string connection, string reason);
 
     /// <summary>Host, port and Unit ID. The brackets tell an IPv6 address from its port.</summary>
-    public string Server(TcpSettings settings)
+    public string Server(ConnectionSettings settings) => $"{AddressOf(settings)} · {UnitId} {settings.Unit.Value}";
+
+    private static string AddressOf(ConnectionSettings settings) => settings switch
     {
-        var host = settings.Endpoint.Host.Value;
-        return $"{(host.Contains(':') ? $"[{host}]" : host)}:{settings.Endpoint.Port.Value} · {UnitId} {settings.Unit.Value}";
-    }
+        TcpSettings { Endpoint: var (host, port) } => $"{(host.Value.Contains(':') ? $"[{host.Value}]" : host.Value)}:{port.Value}",
+        _ => throw new ArgumentOutOfRangeException(nameof(settings)),
+    };
+
     public abstract string Test { get; }
     public abstract string TestSucceeded { get; }
     public abstract string TestFailed(string cause);

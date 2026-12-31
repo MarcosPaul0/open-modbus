@@ -17,7 +17,10 @@ public sealed partial class FileErrorLogTests : IDisposable
     private const string At = "2026-12-30T14:32:05.120-03:00";
 
     private static readonly ProfileName _boiler = ProfileName.Create("Boiler").Value!;
-    private static readonly TcpEndpoint _server = new(ServerHost.Create("10.0.0.5").Value!, TcpPort.Create(502).Value!);
+    private static readonly TcpSettings _server = new(
+        new(ServerHost.Create("10.0.0.5").Value!, TcpPort.Create(502).Value!),
+        UnitId.Create(1).Value!,
+        ResponseTimeout.Create(1000).Value!);
 
     private readonly TemporaryFolder _folder = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 30, 17, 32, 5, 120, TimeSpan.Zero));
@@ -139,7 +142,7 @@ public sealed partial class FileErrorLogTests : IDisposable
             error = new InvalidOperationException(null, error);
         }
 
-        _log.Write(new LogEntry.Dropped(_boiler, new(host, _server.Port), ConnectionFailure.HostNotFound));
+        _log.Write(new LogEntry.Dropped(_boiler, _server with { Endpoint = new(host, _server.Endpoint.Port) }, ConnectionFailure.HostNotFound));
         _log.Write(new LogEntry.Crashed(error));
 
         Assert.Equal(2, EntryStart().Matches(File.ReadAllText(Current)).Count);

@@ -1,6 +1,4 @@
 using System.Buffers.Binary;
-using System.Net.Sockets;
-using FluentModbus;
 using OpenModbus.Application.Connections;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
@@ -8,55 +6,34 @@ using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Infrastructure.Modbus;
 
-internal sealed class FluentModbusConnection : IModbusConnection
+/// <summary>An open connection of any kind: the time of each request, its values and the meaning of its failure.</summary>
+internal sealed class ModbusConnection(IChannel channel, ConnectionSettings settings, ITransportFactory transport, TimeProvider timeProvider) : IModbusConnection
 {
-    private readonly TcpClient _tcp;
-    private readonly TimeProvider _timeProvider;
-    private readonly CheckedModbusClient _modbus;
+    private readonly CheckedModbusClient _modbus = new(transport.CreateExchange(channel, settings));
 
-    public FluentModbusConnection(TcpClient tcp, TimeProvider timeProvider)
-    {
-        (_tcp, _timeProvider) = (tcp, timeProvider);
-        _modbus = new CheckedModbusClient(tcp.GetStream());
-    }
+    public bool HasUnexpectedData => channel.HasUnexpectedData;
 
-    public bool HasUnexpectedData
+    public async Task<TimedOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
-        get
-        {
-            try
-            {
-                return _tcp.Available > 0;
-            }
-            catch (Exception error) when (error is SocketException or ObjectDisposedException)
-            {
-                // The connection broke while idle, or is being closed now, so it must not be used either.
-                return true;
-            }
-        }
-    }
-
-    public async Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
-    {
-        using var deadline = new Deadline(timeout, _timeProvider, cancellationToken);
+        using var deadline = new Deadline(timeout, timeProvider, cancellationToken);
+        var sent = timeProvider.GetTimestamp();
+        ReadOutcome outcome;
         try
         {
             var data = await RequestAsync((byte)unit.Value, range, deadline.Token).ConfigureAwait(false);
-            return data.Length == ExpectedLength(range)
+            outcome = data.Length == ExpectedLength(range)
                 ? new ReadOutcome.Values(Decode(data.Span, range))
                 : new ReadOutcome.Failed(ConnectionFailure.MalformedResponse);
         }
-        catch (Exception error) when (error is ModbusException or MalformedResponseException or DeviceRefusedException or IOException or SocketException or InvalidOperationException or OperationCanceledException)
+        catch (Exception error) when (FailureMapper.FromRead(error, deadline, transport) is { } failure)
         {
-            return FailureMapper.FromRead(error, deadline);
+            outcome = failure;
         }
+
+        return new(outcome, timeProvider.GetElapsedTime(sent));
     }
 
-    public void Dispose()
-    {
-        _modbus.Dispose();
-        _tcp.Dispose();
-    }
+    public void Dispose() => channel.Dispose();
 
     private Task<Memory<byte>> RequestAsync(byte unit, ReadRange range, CancellationToken cancellationToken)
     {

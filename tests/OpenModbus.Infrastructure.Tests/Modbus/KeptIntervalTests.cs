@@ -74,7 +74,7 @@ public sealed class KeptIntervalTests
             new(ServerHost.Create(SimulatedServer.Host).Value!, TcpPort.Create(server.Port).Value!),
             UnitId.Create(1).Value!,
             ResponseTimeout.Create(1000).Value!);
-        using var session = new DeviceSession(new FluentModbusConnector(TimeProvider.System), TimeProvider.System);
+        using var session = new DeviceSession(new ModbusConnector([new TcpTransportFactory()], TimeProvider.System));
         Assert.Null(await session.ConnectAsync(settings, Token));
         using var log = new FileErrorLog(new ConfigurationFolder(folder.Path), TimeProvider.System);
         using var observer = new VariableObserver(session, TimeProvider.System, log);

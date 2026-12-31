@@ -8,7 +8,6 @@ namespace OpenModbus.Infrastructure.Persistence;
 /// <summary>How the database writes what is neither a number nor a text of the user.</summary>
 internal static class StoredTexts
 {
-    public const string Tcp = "tcp";
 
     private const string Portuguese = "pt-BR";
     private const string English = "en-US";

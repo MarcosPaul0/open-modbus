@@ -15,7 +15,7 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
 
     private ProfileName Name => connection.Name;
 
-    private TcpEndpoint Server => connection.Settings.Endpoint;
+    private ConnectionSettings Server => connection.Settings;
 
     // An attempt that waits for its time was not made yet.
     private int AttemptsMade => _status switch

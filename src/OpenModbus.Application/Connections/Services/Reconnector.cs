@@ -84,7 +84,7 @@ public sealed class Reconnector : IDisposable
         _stop?.Cancel();
     }
 
-    private async Task RunAsync(TcpSettings settings, CancellationToken cancellationToken)
+    private async Task RunAsync(ConnectionSettings settings, CancellationToken cancellationToken)
     {
         try
         {
@@ -125,7 +125,7 @@ public sealed class Reconnector : IDisposable
         }
     }
 
-    private async Task TryAsync(TcpSettings settings, CancellationToken cancellationToken)
+    private async Task TryAsync(ConnectionSettings settings, CancellationToken cancellationToken)
     {
         bool isUser;
         lock (_gate)

@@ -30,27 +30,27 @@ public sealed class ConnectFailureTests : ModbusTestBase
     [InlineData(SocketError.AccessDenied, ConnectionFailure.Other)]
     public async Task KeepsCause(SocketError error, ConnectionFailure failure)
     {
-        var connector = new FluentModbusConnector(Time)
+        var connector = Connector(new TcpTransportFactory
         {
             OpenSocketAsync = (_, _, _) => Task.FromException(new SocketException((int)error)),
-        };
+        });
 
-        Assert.Equal(Failed(failure), await connector.ConnectAsync(Endpoint, Timeout, Token));
+        Assert.Equal(Failed(failure), await connector.ConnectAsync(Plc, Token));
     }
 
     [Fact(DisplayName = "TCP-24 a connection that does not open ends exactly at the timeout, even if the system ignores the token")]
     public async Task TimesOut()
     {
         TcpClient? socket = null;
-        var connector = new FluentModbusConnector(Time)
+        var connector = Connector(new TcpTransportFactory
         {
             OpenSocketAsync = (client, _, _) =>
             {
                 socket = client;
                 return new TaskCompletionSource().Task;
             },
-        };
-        var connect = connector.ConnectAsync(Endpoint, Timeout, Token);
+        });
+        var connect = connector.ConnectAsync(Plc, Token);
 
         Time.Advance(TimeSpan.FromMilliseconds(999));
         Assert.False(connect.IsCompleted);
@@ -63,16 +63,18 @@ public sealed class ConnectFailureTests : ModbusTestBase
     [Fact(DisplayName = "TCP-23 a connection cancelled by the user ends as cancelled")]
     public async Task IsCancelled()
     {
-        var connector = new FluentModbusConnector(Time) { OpenSocketAsync = (_, _, token) => Task.Delay(System.Threading.Timeout.Infinite, token) };
+        var connector = Connector(new TcpTransportFactory { OpenSocketAsync = (_, _, token) => Task.Delay(System.Threading.Timeout.Infinite, token) });
         using var user = new CancellationTokenSource();
-        var connect = connector.ConnectAsync(Endpoint, Timeout, user.Token);
+        var connect = connector.ConnectAsync(Plc, user.Token);
 
         await user.CancelAsync();
 
         Assert.Equal(Failed(ConnectionFailure.Cancelled), await connect);
     }
 
-    private static TcpEndpoint Endpoint { get; } = new(ServerHost.Create("plc").Value!, TcpPort.Create(502).Value!);
+    private static TcpSettings Plc { get; } = Settings("plc", 502);
+
+    private ModbusConnector Connector(TcpTransportFactory transport) => new([transport], Time);
 
     private static ConnectOutcome Failed(ConnectionFailure failure) => new ConnectOutcome.Failed(failure);
 }
