@@ -5,11 +5,12 @@ namespace OpenModbus.Infrastructure.Persistence;
 /// <summary>The tables of the database, as each version of the format left them.</summary>
 internal static class SqliteSchema
 {
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
     public const int FirstVersion = 1;
     public const int VariablesVersion = 2;
     public const int ReadPlanVersion = 3;
     public const int SerialVersion = 4;
+    public const int AlertsVersion = 5;
 
     // What each version added, in order. A new database goes through all of them, so that it is equal to an upgraded one.
     // Each statement is alone: the library reports the error of the first one in a command, and may hide the ones after it.
@@ -70,6 +71,43 @@ internal static class SqliteSchema
             "INSERT INTO tcp_server SELECT id, host, port FROM profile",
             "ALTER TABLE profile DROP COLUMN host",
             "ALTER TABLE profile DROP COLUMN port",
+        ],
+        [
+            // Limits are text, so that no digit is lost. A moment is in UTC, as ISO 8601.
+            """
+            CREATE TABLE alert (
+              id TEXT PRIMARY KEY,
+              profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE,
+              name TEXT NOT NULL, name_key TEXT NOT NULL, joined_by TEXT NOT NULL,
+              seconds_in_condition INTEGER NOT NULL, seconds_between INTEGER NOT NULL,
+              is_enabled INTEGER NOT NULL, silenced_until TEXT,
+              UNIQUE (profile_id, name_key)) STRICT
+            """,
+            """
+            CREATE TABLE alert_group (
+              alert_id TEXT NOT NULL REFERENCES alert (id) ON DELETE CASCADE,
+              position INTEGER NOT NULL, joined_by TEXT NOT NULL,
+              PRIMARY KEY (alert_id, position)) STRICT
+            """,
+
+            // The variable has no cascade, so that it never disappears from under an alert.
+            """
+            CREATE TABLE alert_condition (
+              alert_id TEXT NOT NULL, group_position INTEGER NOT NULL, position INTEGER NOT NULL,
+              variable_id TEXT NOT NULL REFERENCES variable (id),
+              comparison TEXT NOT NULL, low TEXT, high TEXT, hysteresis TEXT,
+              PRIMARY KEY (alert_id, group_position, position),
+              FOREIGN KEY (alert_id, group_position) REFERENCES alert_group (alert_id, position) ON DELETE CASCADE) STRICT
+            """,
+
+            // A profile without a row has the initial alert.
+            """
+            CREATE TABLE communication_alert (
+              profile_id TEXT PRIMARY KEY REFERENCES profile (id) ON DELETE CASCADE,
+              news TEXT NOT NULL,
+              seconds_in_condition INTEGER NOT NULL, seconds_between INTEGER NOT NULL,
+              is_enabled INTEGER NOT NULL, silenced_until TEXT) STRICT
+            """,
         ],
     ];
 

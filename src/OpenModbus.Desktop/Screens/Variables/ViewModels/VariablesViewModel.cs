@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Components.Ui;
@@ -18,28 +19,32 @@ internal sealed partial class VariablesViewModel : ObservableObject
     private readonly SaveVariable _saveVariable;
     private readonly RemoveVariable _removeVariable;
     private readonly VariableObserver _observer;
+    private readonly AlertEngine _alerts;
+    private readonly Workspace _workspace;
     private readonly Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> _createEditor;
     private readonly Questions _questions;
     private readonly TimeProvider _time;
     private readonly Localizer _localizer;
     private readonly PostedRefresh _dayRefresh;
     private readonly Dictionary<VariableId, VariableRow> _all = [];
+    private readonly ChangeQueue _changes = new();
     private ITimer? _dayWatch;
     private DateOnly _today;
-    private Task _action = Task.CompletedTask;
     private ConnectionProfile? _connection;
 
     public VariablesViewModel(
         SaveVariable saveVariable,
         RemoveVariable removeVariable,
         VariableObserver observer,
+        AlertEngine alerts,
+        Workspace workspace,
         Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> createEditor,
         Questions questions,
         OperationMessage message,
         TimeProvider time,
         Localizer localizer)
     {
-        (_saveVariable, _removeVariable, _observer, _createEditor, _questions, Message, _time, _localizer) = (saveVariable, removeVariable, observer, createEditor, questions, message, time, localizer);
+        (_saveVariable, _removeVariable, _observer, _alerts, _workspace, _createEditor, _questions, Message, _time, _localizer) = (saveVariable, removeVariable, observer, alerts, workspace, createEditor, questions, message, time, localizer);
         _dayRefresh = new(FollowDay);
         Filter = new(localizer);
         Filter.Changed += (_, _) => Refill();
@@ -151,16 +156,12 @@ internal sealed partial class VariablesViewModel : ObservableObject
     }
 
     /// <summary>Whether nothing is being written and no modal is open.</summary>
-    public bool IsIdle => _action.IsCompleted && Editor is null;
+    public bool IsIdle => _changes.IsIdle && Editor is null;
 
     /// <summary>Ends when nothing is being written.</summary>
     public async Task WhenIdleAsync()
     {
-        while (!_action.IsCompleted)
-        {
-            await _action;
-        }
-
+        await _changes.WhenIdleAsync();
         await (Editor?.SaveCommand.ExecutionTask ?? Task.CompletedTask);
     }
 
@@ -184,10 +185,11 @@ internal sealed partial class VariablesViewModel : ObservableObject
         }
 
         Message.Clear();
+        var alerts = _workspace.Profiles.Single(profile => profile.Id == _connection!.Id).AlertsOn(row.Variable.Id).Count;
         var answer = await _questions.AskAsync(new(
             _localizer,
             texts => texts.RemoveTitle(row.Name),
-            texts => texts.RemoveWarning,
+            texts => texts.RemoveVariableWarning(alerts),
             texts => texts.Remove,
             texts => texts.Cancel,
             ButtonVariant.Destructive));
@@ -281,7 +283,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         // The table changes first, so that the modal knows whether what opened it is still there.
         if (stored is not null)
         {
-            Apply(stored);
+            Apply();
         }
 
         Editor = null;
@@ -289,39 +291,33 @@ internal sealed partial class VariablesViewModel : ObservableObject
     }
 
     /// <summary>Makes one change after the other, so that each one starts from what the previous one stored.</summary>
-    private Task ChangeAsync(VariableRow row, Func<Task<SaveVariableOutcome>> change)
+    private Task ChangeAsync(VariableRow row, Func<Task<SaveVariableOutcome>> change) => _changes.RunAsync(async () =>
     {
-        return _action = RunAsync(_action);
-
-        async Task RunAsync(Task previous)
+        // The previous change may have removed it, and storing it again would bring it back.
+        if (!Exists(row))
         {
-            await previous;
-
-            // The previous change may have removed it, and storing it again would bring it back.
-            if (!Exists(row))
-            {
-                return;
-            }
-
-            switch (await change())
-            {
-                case SaveVariableOutcome.Saved(var stored):
-                    Apply(stored);
-                    break;
-                case SaveVariableOutcome.Failed(var failure):
-                    Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
-                    break;
-            }
-
-            row.Settle();
+            return;
         }
-    }
 
-    /// <summary>Shows and observes what was just stored.</summary>
-    private void Apply(ConnectionProfile connection)
+        switch (await change())
+        {
+            case SaveVariableOutcome.Saved:
+                Apply();
+                break;
+            case SaveVariableOutcome.Failed(var failure):
+                Message.ShowFailure(texts => texts.NotSaved(texts.StorageFailure(failure)));
+                break;
+        }
+
+        row.Settle();
+    });
+
+    /// <summary>Shows and observes what is stored now, which may be more than the last change.</summary>
+    private void Apply()
     {
-        _observer.Update(connection);
-        List(connection);
+        var stored = _workspace.Profiles.Single(profile => profile.Id == _connection!.Id);
+        _alerts.Update(stored);
+        List(stored);
     }
 
     /// <summary>Takes the variables of the connection. The row of a variable that is already there stays.</summary>

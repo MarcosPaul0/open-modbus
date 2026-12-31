@@ -113,7 +113,7 @@ public sealed class ScaleAndFormatScreenTests
         string[] same = ["Boiler", run.TextsOf("Server")[0]!, "Pressure", "300", "float32 · ABCD", "Holding registers (FC03)", run.TextOf("Pressure", "VariableTime")!];
         Assert.Equal(same.Order(), english.Intersect(TextsNow(run)).Order());
         run.PickVariable("Edit", "Pressure");
-        var modal = run.TextsIn("VariableModal");
+        var modal = run.TextsIn("Modal");
         Assert.All(["Editar variável", "Nome", "Descrição (opcional)", "Interpretação", "Ponto flutuante, 32 bits", "Ordem dos bytes e das palavras", "Escala", "Casas decimais (opcional)", "Observar esta variável", "Salvar"], text => Assert.Contains(text, modal));
     }
 

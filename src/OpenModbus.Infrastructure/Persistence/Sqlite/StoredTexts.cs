@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -30,4 +31,6 @@ internal static class StoredTexts
     public static string? Of(ProfileId? id) => id?.Value.ToString("D", CultureInfo.InvariantCulture);
 
     public static string Of(VariableId id) => id.Value.ToString("D", CultureInfo.InvariantCulture);
+
+    public static string Of(AlertId id) => id.Value.ToString("D", CultureInfo.InvariantCulture);
 }

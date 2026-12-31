@@ -1,3 +1,4 @@
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -18,7 +19,13 @@ public sealed record ConfigurationChange
     /// <summary>Variables to add, or to replace where the ID is already stored.</summary>
     public IReadOnlyList<OwnedVariable> PutVariables { get; init; } = [];
 
+    /// <summary>The variable to remove. Its alerts go with it only when they are in <see cref="RemovedAlerts"/>.</summary>
     public VariableId? RemovedVariable { get; init; }
+
+    /// <summary>Alerts to add, or to replace where the ID is already stored.</summary>
+    public IReadOnlyList<OwnedAlert> PutAlerts { get; init; } = [];
+
+    public IReadOnlyList<AlertId> RemovedAlerts { get; init; } = [];
 
     public Language? Language { get; init; }
 

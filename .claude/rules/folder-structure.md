@@ -28,7 +28,10 @@ src/
       ValueObjects/
       Enums/
       Services/
-    Alerts/                       planned: rules, conditions, alert events
+    Alerts/                       alert, its groups of conditions, what each comparison means and when it triggers
+      Entities/
+      ValueObjects/
+      Enums/
   OpenModbus.Application/         use cases and the ports they need
     DependencyInjection.cs        registers this layer
     Configuration/                profiles and preferences in memory as they are stored, and the ports to store them
@@ -51,7 +54,11 @@ src/
     Diagnostics/                  what goes to the error log, and the port to write it
       Ports/
       Models/
-    Alerts/                       planned: same context as in Domain
+    Alerts/                       evaluation of the alerts at each answer, and the list of what triggered in the session
+      UseCases/
+      Services/
+      Outcomes/
+      Models/
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       connections over FluentModbus
@@ -80,7 +87,7 @@ src/
         Fonts/                    fonts shipped with the app, with their license
       Shared/                     planned: domain parts used by two or more screens
     Screens/
-      <Screen>/                   Connections, Variables, Reading, Settings; planned: Alerts
+      <Screen>/                   Connections, Variables, Reading, Alerts, Settings
         <Screen>View.axaml        the only file beside the folders, with its code-behind
         ViewModels/               state and commands of the screen and of its modals
         Models/                   what the ViewModels show: rows, options and forms

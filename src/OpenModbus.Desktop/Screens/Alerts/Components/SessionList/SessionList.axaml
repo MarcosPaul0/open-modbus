@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Alerts"
+             x:Class="OpenModbus.Desktop.Screens.Alerts.Components.SessionList"
+             x:ClassModifier="internal"
+             x:DataType="screen:SessionViewModel">
+  <ui:Card Padding="0">
+    <Grid RowDefinitions="Auto,*">
+      <Border Classes="row" Padding="16,12,16,8">
+        <TextBlock Classes="columnHeader" Text="{Binding Texts.SessionTitle}" />
+      </Border>
+      <ScrollViewer Grid.Row="1" Name="SessionScroll" IsVisible="{Binding HasRows}">
+        <ItemsControl Name="SessionRows" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="screen:EventRow">
+              <Border Classes="row" Padding="16,8">
+                <StackPanel Spacing="4">
+                  <TextBlock Name="EventName" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <WrapPanel ItemSpacing="8">
+                    <TextBlock Name="EventTime" Classes="caption" Text="{Binding Time}" />
+                    <TextBlock Name="EventConnection" Classes="caption" Text="{Binding Connection}" TextWrapping="Wrap" />
+                  </WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Details}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Name="EventDetail" Classes="caption result" Text="{Binding}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <TextBlock Grid.Row="1" Name="NoEvent" Classes="lead" IsVisible="{Binding IsEmpty}" Margin="16" MaxWidth="320" VerticalAlignment="Center" Text="{Binding Texts.NoEventText}" />
+    </Grid>
+  </ui:Card>
+</UserControl>

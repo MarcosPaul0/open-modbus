@@ -1,7 +1,9 @@
 using System.Globalization;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -184,6 +186,47 @@ internal abstract class Texts
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
     public abstract string Observe { get; }
+
+    public abstract string Alerts { get; }
+    public abstract string NewAlert { get; }
+    public abstract string EditAlert { get; }
+    public abstract string AlertSaved { get; }
+    public abstract string AlertNameInUse { get; }
+    public abstract string NoAlertTitle { get; }
+    public abstract string NoAlertText { get; }
+    public abstract string NoComparableVariable { get; }
+
+    /// <summary>The heading of what triggered since the application was opened.</summary>
+    public abstract string SessionTitle { get; }
+    public abstract string NoEventText { get; }
+    public abstract string VariableLabel { get; }
+    public abstract string VariableRequired { get; }
+    public abstract string ComparisonLabel { get; }
+    public abstract string NoCurrentValue { get; }
+    public abstract string ComparisonName(ComparisonKind kind);
+    protected abstract string AlertsRemoved(int count);
+    protected abstract string And { get; }
+    protected abstract string Or { get; }
+
+    /// <summary>The warning before removing a variable, with how many alerts go with it.</summary>
+    public string RemoveVariableWarning(int alerts) => alerts == 0 ? RemoveWarning : $"{AlertsRemoved(alerts)} {RemoveWarning}";
+
+    /// <summary>A condition as the user would read it out, such as "Pump: changes to true".</summary>
+    public string Condition(string variable, Comparison comparison) => $"{variable}: {ComparisonName(comparison.Kind).ToLowerInvariant()}";
+
+    /// <summary>Conditions in one text, with a group in parentheses where that matters.</summary>
+    public string Joined(Joining joined, IReadOnlyList<(Joining Joined, IReadOnlyList<string> Conditions)> groups) => string.Join(
+        $" {NameOf(joined)} ",
+        groups.Select(group => (string.Join($" {NameOf(group.Joined)} ", group.Conditions), group.Conditions.Count > 1 && groups.Count > 1) is (var text, var isGroup) && isGroup ? $"({text})" : text));
+
+    /// <summary>What a condition found when its alert triggered.</summary>
+    public string ConditionFound(ConditionSnapshot condition) => $"{Condition(condition.Variable, condition.Comparison)} · {ValueFound(condition)}";
+
+    private string ValueFound(ConditionSnapshot condition) => condition.Value is not { } value ? NoCurrentValue
+        : condition.Display is { Unit.Length: > 0 } display ? $"{ValueFormat.Show(value, display, Numbers)} {display.Unit}"
+        : ValueFormat.Show(value, condition.Display, Numbers);
+
+    private string NameOf(Joining joined) => joined == Joining.All ? And : Or;
 
     /// <summary>Which variables observe an address, on what leads to them.</summary>
     public string ObservedAs(IEnumerable<string> variables) => ObservedAs(string.Join(", ", variables.Select(name => $"\"{name}\"")));

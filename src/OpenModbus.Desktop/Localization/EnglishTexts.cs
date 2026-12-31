@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -165,6 +166,32 @@ internal sealed class EnglishTexts : Texts
     public override string NotObserved => "Not observed";
     public override string Observed => "Observed";
     public override string Observe => "Observe";
+
+    public override string Alerts => "Alerts";
+    public override string NewAlert => "New alert";
+    public override string EditAlert => "Edit alert";
+    public override string AlertSaved => "Alert saved";
+    public override string AlertNameInUse => "Another alert of this connection has this name";
+    public override string NoAlertTitle => "No alert yet";
+    public override string NoAlertText => "An alert watches the observed variables and tells you when what you described happens.";
+    public override string NoComparableVariable => "This connection has no variable that can be compared yet. Create one in Variables.";
+    public override string SessionTitle => "Triggered in this session";
+    public override string NoEventText => "The alerts that trigger while the application is open appear here. The list starts empty each time it opens.";
+    public override string VariableLabel => "Variable";
+    public override string VariableRequired => "Choose a variable";
+    public override string ComparisonLabel => "Condition";
+    public override string NoCurrentValue => "no current value";
+    public override string ComparisonName(ComparisonKind kind) => kind switch
+    {
+        ComparisonKind.ChangesToTrue => "Changes to true",
+        ComparisonKind.ChangesToFalse => "Changes to false",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    protected override string AlertsRemoved(int count) => count == 1 ? "1 alert that uses it will be removed too." : $"{count} alerts that use it will be removed too.";
+    protected override string And => "AND";
+    protected override string Or => "OR";
+
     protected override string ObservedAs(string variables) => $"Already observed: {variables}. Click to see it";
     public override string VariableExists(string variable) => $"\"{variable}\" already reads this address in the same way";
     public override string VariableNameInUse => "Another variable of this connection has this name";

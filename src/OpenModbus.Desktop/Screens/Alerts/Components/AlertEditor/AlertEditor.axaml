@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:localization="using:OpenModbus.Desktop.Localization"
+             xmlns:domain="using:OpenModbus.Domain.Variables"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Alerts"
+             x:Class="OpenModbus.Desktop.Screens.Alerts.Components.AlertEditor"
+             x:ClassModifier="internal"
+             x:DataType="screen:AlertEditorViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="localization:LocalizedOption">
+      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+    <DataTemplate x:DataType="domain:Variable">
+      <TextBlock Text="{Binding Name.Value}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <ui:Dialog Title="{Binding Title}" CardWidth="722" HorizontalContentAlignment="Stretch">
+    <Grid RowDefinitions="*,Auto,Auto">
+      <!-- The scroll bar stands outside the fields. -->
+      <ScrollViewer Name="AlertEditScroll" Margin="0,0,-16,0" IsEnabled="{Binding CanType}">
+        <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+        <StackPanel Spacing="12" Margin="0,0,16,0" DataContext="{Binding Form}">
+          <ui:Field Label="{Binding Texts.ConnectionName}" Error="{Binding Name.Error}">
+            <TextBox Name="AlertEditName" Text="{Binding Name.Text}" />
+          </ui:Field>
+          <TextBlock Name="NoComparableVariable" Classes="caption warning" Text="{Binding Texts.NoComparableVariable}" TextWrapping="Wrap" IsVisible="{Binding HasNoVariable}" />
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="screen:GroupForm">
+                <ItemsControl ItemsSource="{Binding Conditions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="screen:ConditionForm">
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <ui:Field Label="{Binding Texts.VariableLabel}" Error="{Binding VariableError}">
+                          <ComboBox Name="ConditionVariable" HorizontalAlignment="Stretch" ItemsSource="{Binding Variables}" SelectedItem="{Binding SelectedVariable}" />
+                        </ui:Field>
+                        <ui:Field Grid.Column="1" Label="{Binding Texts.ComparisonLabel}">
+                          <ComboBox Name="ConditionComparison" HorizontalAlignment="Stretch" ItemsSource="{Binding Comparisons}" SelectedItem="{Binding SelectedComparison}" />
+                        </ui:Field>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      <Panel Grid.Row="1" MinHeight="36" Margin="0,12,0,0">
+        <TextBlock Name="AlertEditMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+      </Panel>
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+        <ui:Button Name="CancelAlert" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+        <ui:Button Name="SaveAlert" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </Grid>
+  </ui:Dialog>
+</UserControl>

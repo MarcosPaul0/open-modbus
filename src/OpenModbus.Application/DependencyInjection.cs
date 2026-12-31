@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Reading;
@@ -13,6 +14,8 @@ public static class DependencyInjection
             .AddSingleton<DeviceSession>()
             .AddSingleton<Reconnector>()
             .AddSingleton<VariableObserver>()
+            .AddSingleton<SessionAlerts>()
+            .AddSingleton<AlertEngine>()
             .AddSingleton<Workspace>()
             .AddSingleton<LoadConfiguration>()
             .AddSingleton<SetLanguage>()
@@ -22,5 +25,7 @@ public static class DependencyInjection
             .AddSingleton<ImportProfiles>()
             .AddSingleton<ExportProfiles>()
             .AddSingleton<SaveVariable>()
-            .AddSingleton<RemoveVariable>();
+            .AddSingleton<RemoveVariable>()
+            .AddSingleton<SaveAlert>()
+            .AddSingleton<RemoveAlert>();
 }

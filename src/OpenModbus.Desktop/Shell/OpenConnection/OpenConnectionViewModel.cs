@@ -1,10 +1,13 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
+using OpenModbus.Desktop.Screens.Alerts;
 using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Domain.Connections;
@@ -18,6 +21,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     private readonly DeviceSession _session;
     private readonly Reconnector _reconnector;
     private readonly VariableObserver _observer;
+    private readonly AlertEngine _engine;
     private readonly Questions _questions;
     private readonly Localizer _localizer;
     private ConnectionProfile? _connection;
@@ -26,12 +30,14 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         DeviceSession session,
         Reconnector reconnector,
         VariableObserver observer,
+        AlertEngine engine,
         VariablesViewModel variables,
         ReadingViewModel reading,
+        AlertsViewModel alerts,
         Questions questions,
         Localizer localizer)
     {
-        (_session, _reconnector, _observer, Variables, Reading, _questions, _localizer) = (session, reconnector, observer, variables, reading, questions, localizer);
+        (_session, _reconnector, _observer, _engine, Variables, Reading, Alerts, _questions, _localizer) = (session, reconnector, observer, engine, variables, reading, alerts, questions, localizer);
         Screen = variables;
         localizer.PropertyChanged += (_, _) =>
         {
@@ -45,7 +51,13 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         // Which variable made the connection drop is known only after it is closed.
         observer.Changed += (_, _) => refresh.Request();
         variables.ReadingRequested += (_, _) => ShowsReading = true;
-        variables.Changed += (_, connection) => reading.Update(connection);
+        variables.Changed += (_, connection) =>
+        {
+            reading.Update(connection);
+            alerts.Show(connection);
+        };
+        variables.PropertyChanged += OnModalChanged;
+        alerts.PropertyChanged += OnModalChanged;
         reading.ObservedRequested += (_, observed) =>
         {
             variables.Message.Clear();
@@ -70,6 +82,11 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     public VariablesViewModel Variables { get; }
 
     public ReadingViewModel Reading { get; }
+
+    public AlertsViewModel Alerts { get; }
+
+    /// <summary>The open modal of any of the screens, or null.</summary>
+    public object? Modal => (object?)Variables.Editor ?? Alerts.Editor;
 
     public string? Name => _connection?.Name.Value;
 
@@ -123,21 +140,27 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
     private bool CanReconnect => !IsLeaving && Status is ConnectionStatus.Disconnected or ConnectionStatus.Reconnecting { SecondsLeft: not null };
 
-    /// <summary>One of the two screens below.</summary>
+    /// <summary>One of the three screens below.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsVariables), nameof(ShowsReading), nameof(Notice))]
+    [NotifyPropertyChangedFor(nameof(ShowsVariables), nameof(ShowsReading), nameof(ShowsAlerts), nameof(Notice))]
     public partial object Screen { get; private set; }
 
     public bool ShowsVariables
     {
         get => Screen == Variables;
-        set => Show(value ? Variables : Reading);
+        set => Show(value, Variables);
     }
 
     public bool ShowsReading
     {
         get => Screen == Reading;
-        set => Show(value ? Reading : Variables);
+        set => Show(value, Reading);
+    }
+
+    public bool ShowsAlerts
+    {
+        get => Screen == Alerts;
+        set => Show(value, Alerts);
     }
 
     [ObservableProperty]
@@ -152,6 +175,8 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         _connection = connection;
         Reading.Open(connection);
         Variables.Open(connection);
+        Alerts.Open(connection);
+        _engine.Start(connection);
         _observer.Start(connection);
         _reconnector.Start(connection);
         Screen = Variables;
@@ -170,16 +195,19 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             return;
         }
 
+        // First, because nothing that ends from now on is news.
+        _engine.Stop();
         IsLeaving = true;
         try
         {
-            // First, because cancelling a read closes the connection, and leaving it is not a drop.
+            // Before the rest, because cancelling a read closes the connection, and leaving it is not a drop.
             await _reconnector.StopAsync();
             await Reading.StopAsync();
             await _observer.StopAsync();
 
             // Nothing may come between the last change and the list, which would miss it.
             await Variables.WhenIdleAsync();
+            await Alerts.WhenIdleAsync();
             _session.Disconnect();
             Variables.Close();
         }
@@ -245,7 +273,16 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             texts => texts.Cancel)) == Answer.Confirm;
     }
 
-    private void Show(object screen) => Screen = screen;
+    // Each button also tells when it is not the chosen one any more, and the one that is tells it by itself.
+    private void Show(bool isChosen, object screen) => Screen = isChosen ? screen : Screen;
+
+    private void OnModalChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(VariablesViewModel.Editor))
+        {
+            OnPropertyChanged(nameof(Modal));
+        }
+    }
 
     // What stands out answers one click, and means nothing when the user comes back later.
     partial void OnScreenChanged(object value)

@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Reading;
@@ -14,6 +15,8 @@ using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
+using OpenModbus.Desktop.Screens.Alerts;
+using OpenModbus.Desktop.Screens.Alerts.Components;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Connections.Components;
 using OpenModbus.Desktop.Screens.Reading;
@@ -49,6 +52,7 @@ internal sealed class ScreenRun : IDisposable
         _services = CompositionRoot.Build(services);
         _services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         _services.GetRequiredService<VariableObserver>().Changed += (_, _) => _observed.Release();
+        _services.GetRequiredService<SessionAlerts>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
@@ -78,6 +82,8 @@ internal sealed class ScreenRun : IDisposable
     public OpenConnectionViewModel OpenConnection => _services.GetRequiredService<OpenConnectionViewModel>();
 
     public VariablesViewModel Variables => _services.GetRequiredService<VariablesViewModel>();
+
+    public AlertsViewModel Alerts => _services.GetRequiredService<AlertsViewModel>();
 
     public SettingsViewModel Settings => _services.GetRequiredService<SettingsViewModel>();
 
@@ -259,6 +265,8 @@ internal sealed class ScreenRun : IDisposable
 
     public void ShowReading() => Pick("ShowReading");
 
+    public void ShowAlerts() => Pick("ShowAlerts");
+
     public void ShowVariables() => Pick("ShowVariables");
 
     /// <summary>Clicks the button that connects and waits for the result.</summary>
@@ -371,12 +379,16 @@ internal sealed class ScreenRun : IDisposable
     public Task StoreTextAsync(string name, int registers, bool isObserved, int? interval = null) =>
         StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved, interval);
 
-    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved, int? interval = null, int address = 1) =>
+    /// <summary>Stores a coil in the only connection without typing it.</summary>
+    public Task StoreCoilAsync(string name, int address) =>
+        StoreVariableAsync(name, new Interpretation.State(), isObserved: true, address: address, area: ModbusArea.Coils);
+
+    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved, int? interval = null, int address = 1, ModbusArea area = ModbusArea.HoldingRegisters) =>
         Assert.IsType<SaveVariableOutcome.Saved>(await _services.GetRequiredService<SaveVariable>().ExecuteAsync(Stored[0].Id, Variable.Create(
             VariableId.New(),
             VariableName.Create(name).Value!,
             VariableDescription.Create("").Value!,
-            ModbusArea.HoldingRegisters,
+            area,
             ModbusAddress.Create(address, AddressBase.Zero).Value!,
             AddressBase.Zero,
             interpretation,
@@ -617,11 +629,45 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    public bool ShowsAlerts => Window.GetVisualDescendants().OfType<AlertsView>().Any();
+
+    public bool IsEditingAlert => Window.GetVisualDescendants().OfType<AlertEditor>().Any();
+
+    /// <summary>What triggered, from top to bottom.</summary>
+    public IReadOnlyList<string?> Events => TextsOf("EventName");
+
+    /// <summary>Clicks an action in the menu of an alert, without waiting for its end.</summary>
+    public void PickAlert(string action, string alert)
+    {
+        PickItem(InRow<Avalonia.Controls.Button>("AlertActions", row => (row as AlertRow)?.Name == alert), action);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Opens the modal of a new alert, types its name and chooses the first condition by the position of each option.</summary>
+    public void OpenNewAlert(string name, int variable, int comparison = 0)
+    {
+        Pick("NewAlert");
+        Type("AlertEditName", name);
+        Choose("ConditionVariable", variable);
+        Dispatcher.UIThread.RunJobs();
+        Choose("ConditionComparison", comparison);
+    }
+
+    /// <summary>Clicks Save in the modal of an alert and waits for what follows it.</summary>
+    public async Task SaveAlertAsync()
+    {
+        var editor = Alerts.Editor ?? throw new InvalidOperationException("The modal is not open.");
+        Click("SaveAlert");
+        await (editor.SaveCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a save."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>Waits until every write that the screen started is stored.</summary>
     public async Task SettleAsync()
     {
         await ViewModel.WhenIdleAsync();
         await Variables.WhenIdleAsync();
+        await Alerts.WhenIdleAsync();
         Dispatcher.UIThread.RunJobs();
     }
 

@@ -102,7 +102,7 @@ internal sealed record StoredVariable(
     public Variable? ToVariable(VariableId id) =>
         VariableName.Create(Name).Value is { } name
         && VariableDescription.Create(Description).Value is { } description
-        && KeyOf(_areas, Area) is { } area
+        && _areas.KeyOf(Area) is { } area
         && ModbusAddress.Create(Address ?? -1, Domain.Variables.AddressBase.Zero).Value is { } address
         && AddressBase is 0 or 1
         && ToInterpretation() is { } interpretation
@@ -116,8 +116,8 @@ internal sealed record StoredVariable(
         State => new Kind.State(),
         SingleBit when BitNumber.Create(Bit ?? -1).Value is { } number => new Kind.Bit(number),
         Characters when TextLength.Create(Registers ?? -1).Value is { } length && SwapsBytes is { } swaps => new Kind.Text(length, swaps),
-        _ when KeyOf(_types, Interpretation) is { } type
-            && KeyOf(_orders, Order) is { } order
+        _ when _types.KeyOf(Interpretation) is { } type
+            && _orders.KeyOf(Order) is { } order
             && Conversion.Create(DecimalInput.Parse(Scale), DecimalInput.Parse(Offset)).Value is { } conversion
             && Unit is not null
             && NumberDisplay.Create(Decimals, Unit).Value is { } display => new Kind.Number(type, order, conversion, display),
@@ -126,7 +126,4 @@ internal sealed record StoredVariable(
 
     // As text, no digit is lost on the way to the disk and back.
     private static string Text(decimal number) => number.ToString(CultureInfo.InvariantCulture);
-
-    private static T? KeyOf<T>(IReadOnlyDictionary<T, string> names, string? name)
-        where T : struct => names.Where(known => known.Value == name).Select(known => (T?)known.Key).SingleOrDefault();
 }

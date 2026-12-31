@@ -3,4 +3,7 @@
     <ProjectReference Include="../OpenModbus.Domain/OpenModbus.Domain.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenModbus.Application.Tests" />
+  </ItemGroup>
 </Project>

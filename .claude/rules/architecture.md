@@ -24,7 +24,7 @@ Clean Architecture in four layers. Dependencies point inward, to Domain.
 
 1. The reader of the active connection builds the read plan and requests what is due, one request at a time.
 2. The response is decoded into the current state of each variable.
-3. The alert engine evaluates the rules and emits domain events.
+3. The alert engine hears of the answer, evaluates the alerts that use those variables and adds an `AlertEvent` to the list of the session.
 4. Channels deliver the events. The operating system notification is the first channel; webhook or MQTT come later as new channels, with no change to reading or rules.
 
 Keep each connection in its own reader with no static state. The MVP has one active connection, but several are planned.

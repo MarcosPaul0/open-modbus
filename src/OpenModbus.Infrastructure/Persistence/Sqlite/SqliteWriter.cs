@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -15,6 +16,12 @@ internal static class SqliteWriter
             connection.Execute("DELETE FROM profile WHERE id = $id", ("$id", StoredTexts.Of(change.Removed)));
         }
 
+        // Before the variable, which cannot go while a condition uses it.
+        foreach (var alert in change.RemovedAlerts)
+        {
+            connection.Execute("DELETE FROM alert WHERE id = $id", ("$id", StoredTexts.Of(alert)));
+        }
+
         if (change.RemovedVariable is { } removed)
         {
             connection.Execute("DELETE FROM variable WHERE id = $id", ("$id", StoredTexts.Of(removed)));
@@ -28,6 +35,11 @@ internal static class SqliteWriter
         foreach (var (owner, variable) in change.PutVariables)
         {
             Put(connection, owner, variable);
+        }
+
+        foreach (var (owner, alert) in change.PutAlerts)
+        {
+            Put(connection, owner, alert);
         }
 
         if (change.Language is not null)
@@ -84,6 +96,43 @@ internal static class SqliteWriter
                 ("$speed", settings.BaudRate),
                 ("$parity", settings.Parity),
                 ("$stop", settings.StopBits));
+        }
+    }
+
+    /// <summary>Stores an alert, whose groups take the place of the ones that it had.</summary>
+    private static void Put(SqliteConnection connection, ProfileId owner, AlertRule alert)
+    {
+        var (id, stored) = (StoredTexts.Of(alert.Id), StoredAlert.Of(alert, StoredTexts.Of));
+        connection.Execute(
+            """
+            INSERT INTO alert (id, profile_id, name, name_key, joined_by, seconds_in_condition, seconds_between, is_enabled)
+            VALUES ($id, $owner, $name, $key, $joined, $lasting, $between, $enabled)
+            ON CONFLICT (id) DO UPDATE SET
+              name = excluded.name, name_key = excluded.name_key, joined_by = excluded.joined_by,
+              seconds_in_condition = excluded.seconds_in_condition, seconds_between = excluded.seconds_between, is_enabled = excluded.is_enabled
+            """,
+            ("$id", id),
+            ("$owner", StoredTexts.Of(owner)),
+            ("$name", stored.Name),
+            ("$key", alert.Name.Key),
+            ("$joined", stored.JoinedBy),
+            ("$lasting", stored.SecondsInCondition),
+            ("$between", stored.SecondsBetween),
+            ("$enabled", stored.IsEnabled));
+        connection.Execute("DELETE FROM alert_group WHERE alert_id = $id", ("$id", id));
+        foreach (var (group, (joinedBy, conditions)) in stored.Groups.Index())
+        {
+            connection.Execute("INSERT INTO alert_group (alert_id, position, joined_by) VALUES ($id, $group, $joined)", ("$id", id), ("$group", group), ("$joined", joinedBy));
+            foreach (var (position, condition) in conditions.Index())
+            {
+                connection.Execute(
+                    "INSERT INTO alert_condition (alert_id, group_position, position, variable_id, comparison) VALUES ($id, $group, $position, $variable, $comparison)",
+                    ("$id", id),
+                    ("$group", group),
+                    ("$position", position),
+                    ("$variable", condition.Variable),
+                    ("$comparison", condition.Comparison));
+            }
         }
     }
 
