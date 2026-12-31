@@ -16,6 +16,11 @@ internal static class AlertSamples
 
     public static AlertCondition ToFalse(Variable variable) => new(variable.Id, new Comparison.OfState(ComparisonKind.ChangesToFalse));
 
+    public static AlertCondition Than(Variable variable, ComparisonKind kind, decimal low, decimal? high = null, decimal hysteresis = 0) =>
+        new(variable.Id, Comparison.Create(kind, low, high, hysteresis).Value!);
+
+    public static CurrentValue Number(decimal number, int? decimals = null) => new(new VariableValue.Exact(number), NumberDisplay.Create(decimals, "").Value);
+
     public static ConditionGroup All(params AlertCondition[] conditions) => new(Joining.All, conditions);
 
     public static ConditionGroup Any(params AlertCondition[] conditions) => new(Joining.Any, conditions);

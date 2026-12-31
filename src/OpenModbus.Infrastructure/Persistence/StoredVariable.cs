@@ -1,4 +1,3 @@
-using System.Globalization;
 using OpenModbus.Domain;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -89,8 +88,8 @@ internal sealed record StoredVariable(
             {
                 Interpretation = _types[number.Type],
                 Order = _orders[number.Order],
-                Scale = Text(number.Conversion.Scale),
-                Offset = Text(number.Conversion.Offset),
+                Scale = StoredNames.Text(number.Conversion.Scale),
+                Offset = StoredNames.Text(number.Conversion.Offset),
                 Decimals = number.Display.Decimals,
                 Unit = number.Display.Unit,
             },
@@ -123,7 +122,4 @@ internal sealed record StoredVariable(
             && NumberDisplay.Create(Decimals, Unit).Value is { } display => new Kind.Number(type, order, conversion, display),
         _ => null,
     };
-
-    // As text, no digit is lost on the way to the disk and back.
-    private static string Text(decimal number) => number.ToString(CultureInfo.InvariantCulture);
 }

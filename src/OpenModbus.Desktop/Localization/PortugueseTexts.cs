@@ -185,9 +185,25 @@ internal sealed class PortugueseTexts : Texts
     {
         ComparisonKind.ChangesToTrue => "Muda para verdadeiro",
         ComparisonKind.ChangesToFalse => "Muda para falso",
+        ComparisonKind.Greater => "Maior que",
+        ComparisonKind.Less => "Menor que",
+        ComparisonKind.Equal => "Igual a",
+        ComparisonKind.Inside => "Dentro da faixa",
+        ComparisonKind.Outside => "Fora da faixa",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    public override string UpperLimit => "Até";
+    public override string Hysteresis => "Histerese";
+    public override string HysteresisHint => "Quanto o valor precisa voltar para a condição terminar";
+    public override string LimitAccepted => "Um número de até 1E+27, com até 10 casas decimais";
+    public override string LimitsReversed => "Precisa ser maior que o limite inferior";
+    public override string HysteresisAccepted => "0 ou um número positivo, com até 10 casas decimais";
+    public override string HysteresisOutside => "No máximo metade da distância entre os limites, senão a condição nunca terminaria";
+    public override string ComparedAsShown(int decimals) => decimals == 1 ? "Comparado com 1 casa decimal, como é mostrado" : $"Comparado com {decimals} casas decimais, como é mostrado";
+    protected override string LimitLabel(bool isRange) => isRange ? "De" : "Valor";
+    protected override string Range(string low, string high) => $"{low} a {high}";
+    protected override string UsedByAlerts(string alerts) => $"Comparada por {alerts}. Altere ou remova o alerta antes";
     protected override string AlertsRemoved(int count) => count == 1 ? "1 alerta que a usa também será removido." : $"{count} alertas que a usam também serão removidos.";
     protected override string And => "E";
     protected override string Or => "OU";

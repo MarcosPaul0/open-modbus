@@ -19,7 +19,7 @@ internal sealed class AlertRow(AlertRule alert, IReadOnlyList<Variable> variable
     /// <summary>What makes it trigger, in one text.</summary>
     public string Conditions => Texts.Joined(
         Alert.Joined,
-        [.. Alert.Groups.Select(group => (group.Joined, (IReadOnlyList<string>)[.. group.Conditions.Select(condition => Texts.Condition(NameOf(condition.Variable), condition.Comparison))]))]);
+        [.. Alert.Groups.Select(group => (group.Joined, (IReadOnlyList<string>)[.. group.Conditions.Select(condition => Text(condition))]))]);
 
     private Texts Texts => list.Texts;
 
@@ -32,5 +32,9 @@ internal sealed class AlertRow(AlertRule alert, IReadOnlyList<Variable> variable
     /// <summary>Shows everything again, as after a change of language.</summary>
     public void Refresh() => OnPropertyChanged(string.Empty);
 
-    private string NameOf(VariableId id) => _variables.Single(variable => variable.Id == id).Name.Value;
+    private string Text(AlertCondition condition)
+    {
+        var variable = _variables.Single(variable => variable.Id == condition.Variable);
+        return Texts.Condition(variable.Name.Value, condition.Comparison, (variable.Interpretation as Interpretation.Number)?.Display.Unit);
+    }
 }

@@ -5,6 +5,8 @@ namespace OpenModbus.Domain.Alerts;
 /// <summary>What one enabled alert remembers from one evaluation to the next, so that it triggers once per occurrence.</summary>
 public sealed class AlertWatch(AlertRule rule)
 {
+    // By its place, because one alert may have two equal conditions. A value that is not current changes nothing here.
+    private readonly bool[][] _wasTrue = [.. rule.Groups.Select(group => new bool[group.Conditions.Count])];
     private bool _hasTriggered;
 
     public AlertRule Rule => rule;
@@ -19,7 +21,7 @@ public sealed class AlertWatch(AlertRule rule)
     {
         // Two conditions on one variable must see the same value.
         var values = rule.Variables.ToDictionary(variable => variable, read);
-        Results = [.. rule.Groups.Select(group => (IReadOnlyList<ConditionResult>)[.. group.Conditions.Select(condition => Judge(condition, values[condition.Variable]))])];
+        Results = [.. rule.Groups.Zip(_wasTrue, (group, wasTrue) => (IReadOnlyList<ConditionResult>)[.. group.Conditions.Select((condition, place) => Judge(condition, values[condition.Variable], ref wasTrue[place]))])];
         var result = Join(rule.Joined, rule.Groups.Zip(Results, (group, results) => Join(group.Joined, results.Select(found => found.IsTrue))));
 
         // While it is unknown, what was known before still holds.
@@ -28,8 +30,16 @@ public sealed class AlertWatch(AlertRule rule)
         return triggers;
     }
 
-    private static ConditionResult Judge(AlertCondition condition, CurrentValue? value) =>
-        new(condition, value, value is null ? null : condition.Comparison.Evaluate(value));
+    private static ConditionResult Judge(AlertCondition condition, CurrentValue? value, ref bool wasTrue)
+    {
+        if (value is null)
+        {
+            return new(condition, null, null);
+        }
+
+        wasTrue = condition.Comparison.Evaluate(value, wasTrue);
+        return new(condition, value, wasTrue);
+    }
 
     // On values that may be unknown, these operators are the logic of three values.
     private static bool? Join(Joining joined, IEnumerable<bool?> results) =>

@@ -120,14 +120,14 @@ internal static class SqliteReader
     private static ILookup<string, StoredGroup> ReadGroups(SqliteConnection connection)
     {
         Dictionary<(string Alert, int Position), List<StoredCondition>> conditions = [];
-        using (var command = connection.Command("SELECT alert_id, group_position, variable_id, comparison FROM alert_condition ORDER BY alert_id, group_position, position"))
+        using (var command = connection.Command("SELECT alert_id, group_position, variable_id, comparison, low, high, hysteresis FROM alert_condition ORDER BY alert_id, group_position, position"))
         using (var row = command.ExecuteReader())
         {
             while (row.Read())
             {
                 var group = (row.GetString(0), row.GetInt32(1));
                 conditions.TryAdd(group, []);
-                conditions[group].Add(new(row.GetString(2), row.GetString(3)));
+                conditions[group].Add(new(row.GetString(2), row.GetString(3), Text(row, 4), Text(row, 5), Text(row, 6)));
             }
         }
 

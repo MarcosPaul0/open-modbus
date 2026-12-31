@@ -185,9 +185,25 @@ internal sealed class EnglishTexts : Texts
     {
         ComparisonKind.ChangesToTrue => "Changes to true",
         ComparisonKind.ChangesToFalse => "Changes to false",
+        ComparisonKind.Greater => "Greater than",
+        ComparisonKind.Less => "Less than",
+        ComparisonKind.Equal => "Equal to",
+        ComparisonKind.Inside => "Inside the range",
+        ComparisonKind.Outside => "Outside the range",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    public override string UpperLimit => "To";
+    public override string Hysteresis => "Hysteresis";
+    public override string HysteresisHint => "How far the value must go back before the condition ends";
+    public override string LimitAccepted => "A number up to 1E+27, with up to 10 decimals";
+    public override string LimitsReversed => "It must be greater than the lower limit";
+    public override string HysteresisAccepted => "0 or a positive number, with up to 10 decimals";
+    public override string HysteresisOutside => "At most half of the distance between the limits, or the condition would never end";
+    public override string ComparedAsShown(int decimals) => decimals == 1 ? "Compared with 1 decimal, as it is shown" : $"Compared with {decimals} decimals, as it is shown";
+    protected override string LimitLabel(bool isRange) => isRange ? "From" : "Value";
+    protected override string Range(string low, string high) => $"{low} to {high}";
+    protected override string UsedByAlerts(string alerts) => $"Compared by {alerts}. Change or remove the alert first";
     protected override string AlertsRemoved(int count) => count == 1 ? "1 alert that uses it will be removed too." : $"{count} alerts that use it will be removed too.";
     protected override string And => "AND";
     protected override string Or => "OR";

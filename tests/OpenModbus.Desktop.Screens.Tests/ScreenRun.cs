@@ -379,6 +379,10 @@ internal sealed class ScreenRun : IDisposable
     public Task StoreTextAsync(string name, int registers, bool isObserved, int? interval = null) =>
         StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved, interval);
 
+    /// <summary>Stores a number of one register in the only connection without typing it.</summary>
+    public Task StoreNumberAsync(string name, int address, string unit = "", int? decimals = null, decimal scale = 1) =>
+        StoreVariableAsync(name, new Interpretation.Number(NumberType.UInt16, Conversion: Conversion.Create(scale, 0).Value, Display: NumberDisplay.Create(decimals, unit).Value), isObserved: true, address: address);
+
     /// <summary>Stores a coil in the only connection without typing it.</summary>
     public Task StoreCoilAsync(string name, int address) =>
         StoreVariableAsync(name, new Interpretation.State(), isObserved: true, address: address, area: ModbusArea.Coils);

@@ -27,6 +27,7 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, Connectio
             ? InputError.NameInUse
             : !Reading.Grouping.Allows(variable.Range) ? InputError.LargerThanLimit
             : TwinOf(variable) is not null ? InputError.SameVariable
+            : AlertsAgainst(variable).Count > 0 ? InputError.UsedByAlerts
             : this with { Variables = [.. others, variable] };
     }
 
@@ -38,6 +39,10 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, Connectio
             : !alert.Suits(Variables) ? InputError.ConditionMismatch
             : this with { Alerts = [.. others, alert] };
     }
+
+    /// <summary>The alerts that could not compare the values of another version of their variable, by name.</summary>
+    public IReadOnlyList<AlertRule> AlertsAgainst(Variable variable) =>
+        [.. AlertsOn(variable.Id).Where(alert => !alert.Suits([.. Variables.Where(other => other.Id != variable.Id), variable]))];
 
     /// <summary>The alerts with a condition on that variable, by name.</summary>
     public IReadOnlyList<AlertRule> AlertsOn(VariableId variable) => [.. Alerts.Where(alert => alert.Variables.Contains(variable))];

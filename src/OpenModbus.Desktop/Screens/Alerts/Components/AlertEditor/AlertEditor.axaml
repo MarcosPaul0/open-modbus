@@ -31,13 +31,25 @@
                 <ItemsControl ItemsSource="{Binding Conditions}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="screen:ConditionForm">
-                      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12">
                         <ui:Field Label="{Binding Texts.VariableLabel}" Error="{Binding VariableError}">
                           <ComboBox Name="ConditionVariable" HorizontalAlignment="Stretch" ItemsSource="{Binding Variables}" SelectedItem="{Binding SelectedVariable}" />
                         </ui:Field>
                         <ui:Field Grid.Column="1" Label="{Binding Texts.ComparisonLabel}">
                           <ComboBox Name="ConditionComparison" HorizontalAlignment="Stretch" ItemsSource="{Binding Comparisons}" SelectedItem="{Binding SelectedComparison}" />
                         </ui:Field>
+                        <!-- What is not visible leaves no gap. -->
+                        <UniformGrid Grid.Row="1" Grid.ColumnSpan="2" Rows="1" ColumnSpacing="12" IsVisible="{Binding IsNumber}">
+                          <ui:Field Label="{Binding LimitLabel}" Error="{Binding Low.Error}" Hint="{Binding LimitHint}">
+                            <TextBox Name="ConditionLow" Text="{Binding Low.Text}" />
+                          </ui:Field>
+                          <ui:Field Label="{Binding Texts.UpperLimit}" Error="{Binding High.Error}" IsVisible="{Binding HasRange}">
+                            <TextBox Name="ConditionHigh" Text="{Binding High.Text}" />
+                          </ui:Field>
+                          <ui:Field Label="{Binding Texts.Hysteresis}" Error="{Binding Hysteresis.Error}" Hint="{Binding Texts.HysteresisHint}">
+                            <TextBox Name="ConditionHysteresis" Text="{Binding Hysteresis.Text}" />
+                          </ui:Field>
+                        </UniformGrid>
                       </Grid>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

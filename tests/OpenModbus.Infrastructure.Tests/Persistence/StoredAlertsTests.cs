@@ -25,6 +25,26 @@ public sealed class StoredAlertsTests : StoreTestBase
         Assert.Equal(alerts, (await LoadedAsync()).Alerts);
     }
 
+    [Fact(DisplayName = "ALERT-70 every numeric comparison is the same after reopening, with every digit of its limits and hysteresis")]
+    public async Task KeepsNumbers()
+    {
+        var level = Variable("Level", 7);
+        AlertCondition Than(ComparisonKind kind, decimal low, decimal? high, decimal hysteresis) => new(level.Id, Comparison.Create(kind, low, high, hysteresis).Value!);
+        var alert = Alert("Level", Joining.Any, AlertTiming.None, true, new ConditionGroup(Joining.Any,
+        [
+            Than(ComparisonKind.Greater, 80.0000000001m, null, 0.1m),
+            Than(ComparisonKind.Less, -1E+27m, null, 1E+27m),
+            Than(ComparisonKind.Equal, 0, null, 0),
+            Than(ComparisonKind.Inside, -0.5m, 0.5m, 3),
+            Than(ComparisonKind.Outside, 10, 20, 5),
+        ]));
+        await StoreAsync();
+
+        Assert.Null(await Open().WriteAsync(new() { PutVariables = [new(_boiler.Id, level)], PutAlerts = [new(_boiler.Id, alert)] }, Token));
+
+        Assert.Equal([alert], (await LoadedAsync()).Alerts);
+    }
+
     [Fact(DisplayName = "ALERT-06 an alert that changes keeps its identity, and no condition of the old one stays")]
     public async Task ReplacesAlert()
     {
@@ -93,6 +113,8 @@ public sealed class StoredAlertsTests : StoreTestBase
     [InlineData("UPDATE alert SET seconds_between = -1")]
     [InlineData("UPDATE alert_group SET joined_by = 'xor'")]
     [InlineData("UPDATE alert_condition SET comparison = 'close-to'")]
+    [InlineData("UPDATE alert_condition SET comparison = 'greater', low = '80', hysteresis = '0'")]
+    [InlineData("UPDATE alert_condition SET comparison = 'greater', hysteresis = '0'")]
     [InlineData("DELETE FROM alert_condition")]
     [InlineData("DELETE FROM alert_group")]
     [InlineData("UPDATE variable SET area = 'holding-registers', interpretation = 'text', registers = 1, swaps_bytes = 0")]

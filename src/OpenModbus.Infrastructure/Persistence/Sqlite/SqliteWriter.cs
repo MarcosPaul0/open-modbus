@@ -126,12 +126,15 @@ internal static class SqliteWriter
             foreach (var (position, condition) in conditions.Index())
             {
                 connection.Execute(
-                    "INSERT INTO alert_condition (alert_id, group_position, position, variable_id, comparison) VALUES ($id, $group, $position, $variable, $comparison)",
+                    "INSERT INTO alert_condition (alert_id, group_position, position, variable_id, comparison, low, high, hysteresis) VALUES ($id, $group, $position, $variable, $comparison, $low, $high, $hysteresis)",
                     ("$id", id),
                     ("$group", group),
                     ("$position", position),
                     ("$variable", condition.Variable),
-                    ("$comparison", condition.Comparison));
+                    ("$comparison", condition.Comparison),
+                    ("$low", condition.Low),
+                    ("$high", condition.High),
+                    ("$hysteresis", condition.Hysteresis));
             }
         }
     }

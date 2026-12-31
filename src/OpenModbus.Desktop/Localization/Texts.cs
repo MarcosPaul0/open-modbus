@@ -202,6 +202,28 @@ internal abstract class Texts
     public abstract string VariableLabel { get; }
     public abstract string VariableRequired { get; }
     public abstract string ComparisonLabel { get; }
+    public abstract string UpperLimit { get; }
+    public abstract string Hysteresis { get; }
+    public abstract string HysteresisHint { get; }
+    public abstract string LimitAccepted { get; }
+    public abstract string LimitsReversed { get; }
+    public abstract string HysteresisAccepted { get; }
+    public abstract string HysteresisOutside { get; }
+
+    /// <summary>How the number to compare with is rounded.</summary>
+    public abstract string ComparedAsShown(int decimals);
+    protected abstract string LimitLabel(bool isRange);
+    protected abstract string Range(string low, string high);
+    protected abstract string UsedByAlerts(string alerts);
+
+    /// <summary>Why a variable cannot have another kind of value.</summary>
+    public string UsedByAlerts(IEnumerable<AlertRule> alerts) => UsedByAlerts(string.Join(", ", alerts.Select(alert => $"\"{alert.Name.Value}\"")));
+
+    /// <summary>The label of the only limit, or of the lower one, with the unit of the variable.</summary>
+    public string LimitLabel(bool isRange, string? unit) => WithUnit(LimitLabel(isRange), unit, " (", ")");
+
+    /// <summary>A number as the user would type it.</summary>
+    public string Typed(decimal number) => number.ToString("0.##########", Numbers);
     public abstract string NoCurrentValue { get; }
     public abstract string ComparisonName(ComparisonKind kind);
     protected abstract string AlertsRemoved(int count);
@@ -211,8 +233,16 @@ internal abstract class Texts
     /// <summary>The warning before removing a variable, with how many alerts go with it.</summary>
     public string RemoveVariableWarning(int alerts) => alerts == 0 ? RemoveWarning : $"{AlertsRemoved(alerts)} {RemoveWarning}";
 
-    /// <summary>A condition as the user would read it out, such as "Pump: changes to true".</summary>
-    public string Condition(string variable, Comparison comparison) => $"{variable}: {ComparisonName(comparison.Kind).ToLowerInvariant()}";
+    /// <summary>A condition as the user would read it out, such as "Level: greater than 80 cm, hysteresis 2".</summary>
+    public string Condition(string variable, Comparison comparison, string? unit) => $"{variable}: {ComparisonName(comparison.Kind).ToLowerInvariant()}{(comparison is Comparison.OfNumber number ? Limits(number, unit) : "")}";
+
+    private string Limits(Comparison.OfNumber number, string? unit)
+    {
+        var limits = WithUnit(number.High is { } high ? Range(Typed(number.Low), Typed(high)) : Typed(number.Low), unit, " ", "");
+        return number.Hysteresis == 0 ? $" {limits}" : $" {limits}, {Hysteresis.ToLowerInvariant()} {Typed(number.Hysteresis)}";
+    }
+
+    private static string WithUnit(string text, string? unit, string before, string after) => string.IsNullOrEmpty(unit) ? text : $"{text}{before}{unit}{after}";
 
     /// <summary>Conditions in one text, with a group in parentheses where that matters.</summary>
     public string Joined(Joining joined, IReadOnlyList<(Joining Joined, IReadOnlyList<string> Conditions)> groups) => string.Join(
@@ -220,11 +250,10 @@ internal abstract class Texts
         groups.Select(group => (string.Join($" {NameOf(group.Joined)} ", group.Conditions), group.Conditions.Count > 1 && groups.Count > 1) is (var text, var isGroup) && isGroup ? $"({text})" : text));
 
     /// <summary>What a condition found when its alert triggered.</summary>
-    public string ConditionFound(ConditionSnapshot condition) => $"{Condition(condition.Variable, condition.Comparison)} · {ValueFound(condition)}";
+    public string ConditionFound(ConditionSnapshot condition) => $"{Condition(condition.Variable, condition.Comparison, condition.Display?.Unit)} · {ValueFound(condition)}";
 
-    private string ValueFound(ConditionSnapshot condition) => condition.Value is not { } value ? NoCurrentValue
-        : condition.Display is { Unit.Length: > 0 } display ? $"{ValueFormat.Show(value, display, Numbers)} {display.Unit}"
-        : ValueFormat.Show(value, condition.Display, Numbers);
+    private string ValueFound(ConditionSnapshot condition) =>
+        condition.Value is { } value ? WithUnit(ValueFormat.Show(value, condition.Display, Numbers), condition.Display?.Unit, " ", "") : NoCurrentValue;
 
     private string NameOf(Joining joined) => joined == Joining.All ? And : Or;
 
