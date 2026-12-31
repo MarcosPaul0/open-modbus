@@ -17,6 +17,9 @@ internal sealed class EventRow(AlertEvent alert, DateTimeOffset at, Localizer lo
 
     public string Connection => alert.Connection;
 
+    /// <summary>Why the user was not called, or null when it was notified.</summary>
+    public string? Delivery => Texts.NotDelivered(alert.Delivery);
+
     /// <summary>What caused it, one line for each condition.</summary>
     public IReadOnlyList<string> Details => alert.Cause switch
     {

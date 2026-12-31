@@ -25,6 +25,7 @@
                   <WrapPanel ItemSpacing="8">
                     <TextBlock Name="EventTime" Classes="caption" Text="{Binding Time}" />
                     <TextBlock Name="EventConnection" Classes="caption" Text="{Binding Connection}" TextWrapping="Wrap" />
+                    <TextBlock Name="EventDelivery" Classes="caption" FontWeight="SemiBold" IsVisible="{Binding Delivery, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Delivery}" />
                   </WrapPanel>
                   <ItemsControl ItemsSource="{Binding Details}">
                     <ItemsControl.ItemTemplate>

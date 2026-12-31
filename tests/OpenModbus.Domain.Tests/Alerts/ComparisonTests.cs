@@ -79,7 +79,7 @@ public sealed class ComparisonTests
     {
         var watch = new AlertWatch(Alert("Hot", All(Than(_level, ComparisonKind.Greater, 80, hysteresis: 2))));
 
-        Assert.Equal([true, false, false, false, true], new[] { 81, 79, 81, 78, 81 }.Select(value => watch.Look(_ => Number(value))).ToList());
+        Assert.Equal([true, false, false, false, true], new[] { 81, 79, 81, 78, 81 }.Select(value => watch.Look(_ => Number(value), default)).ToList());
     }
 
     [Theory(DisplayName = "ALERT-16 each comparison that is true ends only beyond its hysteresis, and starts again at its limit")]
@@ -139,7 +139,7 @@ public sealed class ComparisonTests
         var watch = new AlertWatch(Alert("Alert", All(condition)));
         return [.. values.Select(value =>
         {
-            watch.Look(_ => value);
+            watch.Look(_ => value, default);
             return watch.Results[0][0].IsTrue!.Value;
         })];
     }

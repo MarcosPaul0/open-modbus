@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
@@ -208,6 +209,17 @@ internal sealed class EnglishTexts : Texts
     public override string LimitsReversed => "It must be greater than the lower limit";
     public override string HysteresisAccepted => "0 or a positive number, with up to 10 decimals";
     public override string HysteresisOutside => "At most half of the distance between the limits, or the condition would never end";
+    public override string TimeInCondition => "Time in the condition (s)";
+    public override string TimeInConditionHint => "The alert triggers only after being true for this long";
+    public override string TimeBetween => "Time between notifications (s)";
+    public override string TimeBetweenHint => "A trigger within this time is only listed";
+    public override string? NotDelivered(Delivery delivery) => delivery switch
+    {
+        Delivery.Notified => null,
+        Delivery.TooSoon => "Not notified",
+        _ => throw new ArgumentOutOfRangeException(nameof(delivery)),
+    };
+
     public override string ComparedAsShown(int decimals) => decimals == 1 ? "Compared with 1 decimal, as it is shown" : $"Compared with {decimals} decimals, as it is shown";
     protected override string LimitLabel(bool isRange) => isRange ? "From" : "Value";
     protected override string Range(string low, string high) => $"{low} to {high}";

@@ -21,6 +21,8 @@ internal sealed partial class AlertForm : ObservableObject
         (Localizer, _stored) = (localizer, stored);
         Variables = ConditionOptions.Comparable(variables);
         Name = new(localizer, stored?.Name.Value ?? "");
+        InCondition = new(localizer, $"{stored?.Timing.SecondsInCondition ?? 0}");
+        Between = new(localizer, $"{stored?.Timing.SecondsBetween ?? 0}");
         Joinings = ConditionOptions.Joinings(localizer);
         SelectedJoining = Joinings.Single(option => option.Value == (stored?.Joined ?? Joining.All));
         Groups = stored is null ? [new(this, null)] : [.. stored.Groups.Select(group => new GroupForm(this, group))];
@@ -34,6 +36,12 @@ internal sealed partial class AlertForm : ObservableObject
     public Texts Texts => Localizer.Texts;
 
     public InputField Name { get; }
+
+    /// <summary>For how many seconds the alert must be true before it triggers.</summary>
+    public InputField InCondition { get; }
+
+    /// <summary>How many seconds there are at least from one notification to the next.</summary>
+    public InputField Between { get; }
 
     /// <summary>The ones that a condition can compare.</summary>
     public IReadOnlyList<Variable> Variables { get; }
@@ -63,7 +71,7 @@ internal sealed partial class AlertForm : ObservableObject
 
     private bool CanAdd => !IsAnyChange && Conditions.Count < AlertRule.MaxConditions;
 
-    private string Typed => $"{Name.Text.Trim()}|{(IsJoined ? SelectedJoining.Value : null)}|{string.Join('|', Groups.Select(group => group.Typed))}";
+    private string Typed => $"{Name.Text.Trim()}|{InCondition.Text.Trim()}|{Between.Text.Trim()}|{(IsJoined ? SelectedJoining.Value : null)}|{string.Join('|', Groups.Select(group => group.Typed))}";
 
     [RelayCommand(CanExecute = nameof(CanAdd))]
     private void AddCondition(GroupForm group)
@@ -121,8 +129,13 @@ internal sealed partial class AlertForm : ObservableObject
     {
         var name = Name.Check(AlertName.Create(Name.Text), texts => texts.NameLength(AlertName.MaxLength));
         List<ConditionGroup> groups = [.. Groups.Select(group => group.Create()).ToList().OfType<ConditionGroup>()];
-        return name is null || groups.Count != Groups.Count
+        // Each time is checked alone first, so that both are marked at once.
+        var inCondition = InCondition.Check(AlertTiming.Create(InCondition.Number, 0), Accepted);
+        var between = Between.Check(AlertTiming.Create(0, Between.Number), Accepted);
+        return name is null || groups.Count != Groups.Count || inCondition is null || between is null
             ? null
-            : AlertRule.Create(_stored?.Id ?? AlertId.New(), name, SelectedJoining.Value, groups, _stored?.Timing ?? AlertTiming.None, _stored?.IsEnabled ?? true).Value;
+            : AlertRule.Create(_stored?.Id ?? AlertId.New(), name, SelectedJoining.Value, groups, AlertTiming.Create(inCondition.SecondsInCondition, between.SecondsBetween).Value!, _stored?.IsEnabled ?? true).Value;
+
+        static string Accepted(Texts texts) => texts.AcceptedRange(0, AlertTiming.MaxSeconds);
     }
 }

@@ -14,15 +14,20 @@ public sealed class AlertEngine : IDisposable
 {
     private readonly VariableObserver _observer;
     private readonly SessionAlerts _session;
+    private readonly TimeProvider _time;
+    private readonly long _origin;
     private readonly Lock _gate = new();
+
+    // Apart from what the alerts remember, because one that starts over must not call the user sooner.
+    private readonly Dictionary<AlertId, TimeSpan> _notified = [];
     private ConnectionProfile? _connection;
     private Dictionary<VariableId, Variable> _variables = [];
     private IReadOnlyList<AlertWatch> _watches = [];
     private ILookup<VariableId, AlertWatch> _watchesOf = NoWatch();
 
-    public AlertEngine(VariableObserver observer, SessionAlerts session)
+    public AlertEngine(VariableObserver observer, SessionAlerts session, TimeProvider time)
     {
-        (_observer, _session) = (observer, session);
+        (_observer, _session, _time, _origin) = (observer, session, time, time.GetTimestamp());
         observer.StatusesChanged += OnStatusesChanged;
     }
 
@@ -92,6 +97,7 @@ public sealed class AlertEngine : IDisposable
         {
             // Read here, so that a pause that came meanwhile hides the value that it should hide.
             Dictionary<VariableId, VariableStatus> statuses = [];
+            var now = _time.GetElapsedTime(_origin);
             foreach (var watch in changed is null ? _watches : [.. changed.SelectMany(id => _watchesOf[id]).Distinct()])
             {
                 foreach (var id in watch.Rule.Variables)
@@ -99,9 +105,9 @@ public sealed class AlertEngine : IDisposable
                     statuses.TryAdd(id, _observer.StatusOf(id));
                 }
 
-                if (watch.Look(id => CurrentOf(id, statuses[id])))
+                if (watch.Look(id => CurrentOf(id, statuses[id]), now))
                 {
-                    _session.Add(EventOf(watch, watch.Rule.Variables.Select(id => statuses[id])));
+                    _session.Add(EventOf(watch, watch.Rule.Variables.Select(id => statuses[id]), Deliver(watch.Rule, now)));
                 }
             }
         }
@@ -112,11 +118,22 @@ public sealed class AlertEngine : IDisposable
             ? new(value.Read, (_variables[id].Interpretation as Interpretation.Number)?.Display)
             : null;
 
-    private AlertEvent EventOf(AlertWatch watch, IEnumerable<VariableStatus> statuses)
+    private Delivery Deliver(AlertRule alert, TimeSpan now)
+    {
+        if (_notified.TryGetValue(alert.Id, out var last) && now - last < TimeSpan.FromSeconds(alert.Timing.SecondsBetween))
+        {
+            return Delivery.TooSoon;
+        }
+
+        _notified[alert.Id] = now;
+        return Delivery.Notified;
+    }
+
+    private AlertEvent EventOf(AlertWatch watch, IEnumerable<VariableStatus> statuses, Delivery delivery)
     {
         var at = statuses.Where(status => status is { IsPaused: false, Reading: VariableReading.Value { IsStale: false } }).Max(status => status.ReadAt);
         var groups = watch.Rule.Groups.Zip(watch.Results, (group, results) => new GroupSnapshot(group.Joined, [.. results.Select(SnapshotOf)]));
-        return new(at!.Value, watch.Rule.Name.Value, _connection!.Name.Value, new AlertCause.Conditions(watch.Rule.Joined, [.. groups]));
+        return new(at!.Value, watch.Rule.Name.Value, _connection!.Name.Value, delivery, new AlertCause.Conditions(watch.Rule.Joined, [.. groups]));
     }
 
     private ConditionSnapshot SnapshotOf(ConditionResult found) =>

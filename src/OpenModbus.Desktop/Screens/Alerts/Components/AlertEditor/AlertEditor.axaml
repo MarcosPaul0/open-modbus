@@ -96,6 +96,14 @@
           </ItemsControl>
           <TextBlock Name="AnyChangeHint" Classes="caption" Text="{Binding Texts.AnyChangeHint}" TextWrapping="Wrap" IsVisible="{Binding IsAnyChange}" />
           <ui:Button Name="AddGroup" Variant="Outline" Content="{Binding Texts.AddGroup}" Command="{Binding AddGroupCommand}" />
+          <UniformGrid Rows="1" ColumnSpacing="12">
+            <ui:Field Label="{Binding Texts.TimeInCondition}" Error="{Binding InCondition.Error}" Hint="{Binding Texts.TimeInConditionHint}">
+              <TextBox Name="AlertEditInCondition" Text="{Binding InCondition.Text}" />
+            </ui:Field>
+            <ui:Field Label="{Binding Texts.TimeBetween}" Error="{Binding Between.Error}" Hint="{Binding Texts.TimeBetweenHint}">
+              <TextBox Name="AlertEditBetween" Text="{Binding Between.Text}" />
+            </ui:Field>
+          </UniformGrid>
         </StackPanel>
       </ScrollViewer>
       <Panel Grid.Row="1" MinHeight="36" Margin="0,12,0,0">

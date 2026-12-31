@@ -32,6 +32,9 @@ internal static class AlertSamples
     public static AlertRule Alert(string name, Joining joined, params ConditionGroup[] groups) =>
         AlertRule.Create(AlertId.New(), AlertName.Create(name).Value!, joined, groups, AlertTiming.None, isEnabled: true).Value!;
 
+    public static AlertRule Lasting(int seconds, params ConditionGroup[] groups) =>
+        AlertRule.Create(AlertId.New(), AlertName.Create("Lasting").Value!, Joining.All, groups, AlertTiming.Create(seconds, 0).Value!, isEnabled: true).Value!;
+
     public static CurrentValue Flag(bool isOn) => new(new VariableValue.Flag(isOn), null);
 
     public static ConnectionProfile Profile(params Variable[] variables) => new(

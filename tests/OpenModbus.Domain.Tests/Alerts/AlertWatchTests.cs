@@ -26,7 +26,7 @@ public sealed class AlertWatchTests
         var watch = new AlertWatch(Alert("Pump", Any(ToTrue(_pump), ToFalse(_pump))));
         var asked = 0;
 
-        Assert.True(watch.Look(_ => Flag(asked++ == 0)));
+        Assert.True(watch.Look(_ => Flag(asked++ == 0), default));
 
         Assert.Equal(1, asked);
         Assert.Equal([true, false], Assert.Single(watch.Results).Select(result => result.IsTrue));
@@ -55,10 +55,10 @@ public sealed class AlertWatchTests
         static bool? ResultOf(AlertRule alert, (bool? Pump, bool? Valve) values)
         {
             var (fresh, triggered) = (new AlertWatch(alert), new AlertWatch(alert));
-            Assert.True(triggered.Look(_ => Flag(true)));
-            var isTrue = fresh.Look(Read);
-            triggered.Look(Read);
-            var isFalse = triggered.Look(_ => Flag(true));
+            Assert.True(triggered.Look(_ => Flag(true), default));
+            var isTrue = fresh.Look(Read, default);
+            triggered.Look(Read, default);
+            var isFalse = triggered.Look(_ => Flag(true), default);
             Assert.False(isTrue && isFalse);
             return isTrue ? true : isFalse ? false : null;
 
@@ -77,8 +77,8 @@ public sealed class AlertWatchTests
         var level = Coil("Level", 2);
         CurrentValue Read(VariableId id) => Flag(id == _pump.Id ? a : id == _valve.Id ? b : c);
 
-        Assert.Equal(allOrOne, new AlertWatch(Alert("X", Joining.Any, All(ToTrue(_pump), ToTrue(_valve)), All(ToTrue(level)))).Look(Read));
-        Assert.Equal(anyAndOne, new AlertWatch(Alert("Y", Joining.All, Any(ToTrue(_pump), ToTrue(_valve)), All(ToTrue(level)))).Look(Read));
+        Assert.Equal(allOrOne, new AlertWatch(Alert("X", Joining.Any, All(ToTrue(_pump), ToTrue(_valve)), All(ToTrue(level)))).Look(Read, default));
+        Assert.Equal(anyAndOne, new AlertWatch(Alert("Y", Joining.All, Any(ToTrue(_pump), ToTrue(_valve)), All(ToTrue(level)))).Look(Read, default));
     }
 
     [Fact(DisplayName = "ALERT-23 an OR that is true does not trigger again when another condition or group becomes true, only after all are false")]
@@ -87,7 +87,7 @@ public sealed class AlertWatchTests
         foreach (var alert in new[] { Alert("Any", Any(ToTrue(_pump), ToTrue(_valve))), Alert("Groups", Joining.Any, All(ToTrue(_pump)), All(ToTrue(_valve))) })
         {
             var watch = new AlertWatch(alert);
-            bool Look(bool pump, bool valve) => watch.Look(id => Flag(id == _pump.Id ? pump : valve));
+            bool Look(bool pump, bool valve) => watch.Look(id => Flag(id == _pump.Id ? pump : valve), default);
 
             Assert.Equal([true, false, false, false, true], new[] { Look(true, false), Look(true, true), Look(false, true), Look(false, false), Look(false, true) });
         }
@@ -100,13 +100,13 @@ public sealed class AlertWatchTests
         Assert.Equal([false, true, false, true], Look(Changes(_pump), true, false, false, true));
 
         var watch = new AlertWatch(Alert("Level", All(Changes(level))));
-        Assert.Equal([false, false, true, false, false, true], new CurrentValue?[] { Number(1), Number(1.0m), Number(2), null, Number(2), Number(1) }.Select(value => watch.Look(_ => value)).ToList());
+        Assert.Equal([false, false, true, false, false, true], new CurrentValue?[] { Number(1), Number(1.0m), Number(2), null, Number(2), Number(1) }.Select(value => watch.Look(_ => value, default)).ToList());
         Assert.Equal((Number(1), true), (watch.Results[0][0].Value, watch.Results[0][0].IsTrue));
     }
 
     private static IEnumerable<bool> Look(AlertCondition condition, params bool[] values)
     {
         var watch = new AlertWatch(Alert("Pump", All(condition)));
-        return [.. values.Select(value => watch.Look(_ => Flag(value)))];
+        return [.. values.Select(value => watch.Look(_ => Flag(value), default))];
     }
 }

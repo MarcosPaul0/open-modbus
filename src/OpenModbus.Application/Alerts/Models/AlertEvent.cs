@@ -4,4 +4,4 @@ namespace OpenModbus.Application.Alerts;
 /// <param name="At">When the device gave the answer that caused it.</param>
 /// <param name="Alert">The name of the alert.</param>
 /// <param name="Connection">The name of the connection.</param>
-public sealed record AlertEvent(DateTimeOffset At, string Alert, string Connection, AlertCause Cause);
+public sealed record AlertEvent(DateTimeOffset At, string Alert, string Connection, Delivery Delivery, AlertCause Cause);

@@ -59,6 +59,7 @@ src/
       Services/
       Outcomes/
       Models/
+      Enums/
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       connections over FluentModbus

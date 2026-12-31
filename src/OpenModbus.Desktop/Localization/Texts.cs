@@ -216,6 +216,13 @@ internal abstract class Texts
     public abstract string LimitsReversed { get; }
     public abstract string HysteresisAccepted { get; }
     public abstract string HysteresisOutside { get; }
+    public abstract string TimeInCondition { get; }
+    public abstract string TimeInConditionHint { get; }
+    public abstract string TimeBetween { get; }
+    public abstract string TimeBetweenHint { get; }
+
+    /// <summary>Why the user was not called when an alert triggered, or null when nothing stood in the way.</summary>
+    public abstract string? NotDelivered(Delivery delivery);
 
     /// <summary>How the number to compare with is rounded.</summary>
     public abstract string ComparedAsShown(int decimals);
