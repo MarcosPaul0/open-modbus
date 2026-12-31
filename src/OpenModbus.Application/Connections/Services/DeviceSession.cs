@@ -32,6 +32,9 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
     /// <summary>A connection was opened or closed. It may come from any thread.</summary>
     public event EventHandler? ConnectionChanged;
 
+    /// <summary>The device answered for the first time over the open connection, also by refusing a request. It may come from any thread.</summary>
+    public event EventHandler? Answering;
+
     public bool IsConnected => _connection is not null;
 
     /// <summary>Why the connection closed by itself. Null while it is open, and after the user closed it.</summary>
@@ -351,11 +354,15 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
     {
         lock (_gate)
         {
-            if (!_hasAnswered)
+            if (_hasAnswered)
             {
-                (Answered, _hasAnswered) = (Answered + 1, true);
+                return;
             }
+
+            (Answered, _hasAnswered) = (Answered + 1, true);
         }
+
+        Answering?.Invoke(this, EventArgs.Empty);
     }
 
     /// <param name="cause">Why the connection is of no use any more, or null when nothing went wrong with it.</param>

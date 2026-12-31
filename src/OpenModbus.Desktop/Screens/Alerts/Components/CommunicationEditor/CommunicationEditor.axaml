@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:localization="using:OpenModbus.Desktop.Localization"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Alerts.Components"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Alerts"
+             x:Class="OpenModbus.Desktop.Screens.Alerts.Components.CommunicationEditor"
+             x:ClassModifier="internal"
+             x:DataType="screen:CommunicationEditorViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="localization:LocalizedOption">
+      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <ui:Dialog Title="{Binding Title}" CardWidth="560" HorizontalContentAlignment="Stretch">
+    <StackPanel Spacing="12">
+      <StackPanel Spacing="12" DataContext="{Binding Form}">
+        <ui:Field Label="{Binding Texts.NewsLabel}">
+          <ComboBox Name="CommunicationNews" HorizontalAlignment="Stretch" ItemsSource="{Binding News}" SelectedItem="{Binding SelectedNews}" />
+        </ui:Field>
+        <parts:TimeFields DataContext="{Binding Times}" />
+      </StackPanel>
+      <Panel MinHeight="36">
+        <TextBlock Name="AlertEditMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+      </Panel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <ui:Button Name="CancelAlert" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+        <ui:Button Name="SaveAlert" Content="{Binding Texts.Save}" Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </ui:Dialog>
+</UserControl>

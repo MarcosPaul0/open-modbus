@@ -128,6 +128,35 @@ public sealed class StoredAlertsTests : StoreTestBase
         Assert.IsType<LoadOutcome.Replaced>(await Create().LoadAsync(Token));
     }
 
+    [Theory(DisplayName = "ALERT-40 ALERT-70 the communication alert is the same after reopening, and is the initial one until it is changed")]
+    [InlineData(CommunicationNews.Both, 0, 86400, false)]
+    [InlineData(CommunicationNews.Loss, 10, 0, true)]
+    [InlineData(CommunicationNews.Return, 86400, 60, true)]
+    public async Task KeepsCommunication(CommunicationNews news, int lasting, int between, bool isEnabled)
+    {
+        await StoreAsync();
+        Assert.Equal(CommunicationAlert.Default, (await LoadedAsync()).Communication);
+
+        var alert = new CommunicationAlert(news, AlertTiming.Create(lasting, between).Value!, isEnabled);
+        Assert.Null(await Open().WriteAsync(new() { PutCommunication = [new(_boiler.Id, CommunicationAlert.Default)] }, Token));
+        Assert.Null(await Open().WriteAsync(new() { PutCommunication = [new(_boiler.Id, alert)] }, Token));
+
+        Assert.Equal(alert, (await LoadedAsync()).Communication);
+        Assert.Equal(StorageFailure.Conflict, await Open().WriteAsync(new() { PutCommunication = [new(ProfileId.New(), alert)] }, Token));
+    }
+
+    [Theory(DisplayName = "ALERT-70 PROF-26 a stored communication alert that makes no sense counts as a damaged configuration")]
+    [InlineData("news = 'none'")]
+    [InlineData("seconds_between = 86401")]
+    public async Task RefusesInvalidCommunication(string change)
+    {
+        await StoreAsync();
+        Assert.Null(await Open().WriteAsync(new() { PutCommunication = [new(_boiler.Id, CommunicationAlert.Default)] }, Token));
+        Query($"UPDATE communication_alert SET {change}");
+
+        Assert.IsType<LoadOutcome.Replaced>(await Create().LoadAsync(Token));
+    }
+
     private async Task StoreAsync(params AlertRule[] alerts) => Assert.Null(await Open().WriteAsync(
         new() { Put = [_boiler], PutVariables = [new(_boiler.Id, _pump), new(_boiler.Id, _valve)], PutAlerts = [.. alerts.Select(alert => new OwnedAlert(_boiler.Id, alert))] },
         Token));

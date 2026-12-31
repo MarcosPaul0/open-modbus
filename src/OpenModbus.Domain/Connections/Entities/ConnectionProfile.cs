@@ -16,6 +16,9 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, Connectio
     /// <summary>By name. No two of them have the same one, and each one only uses variables of this profile.</summary>
     public IReadOnlyList<AlertRule> Alerts { get; init => field = [.. value.OrderBy(alert => alert.Name.Key, StringComparer.Ordinal)]; } = [];
 
+    /// <summary>What it tells when the device stops answering, and when it answers again.</summary>
+    public CommunicationAlert Communication { get; init; } = CommunicationAlert.Default;
+
     /// <summary>How its variables are read.</summary>
     public ReadingOptions Reading { get; init; } = ReadingOptions.Default;
 
@@ -78,7 +81,7 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, Connectio
 
     // A list is equal only to itself, and two profiles are the same when what they hold is.
     public bool Equals(ConnectionProfile? other) =>
-        other is not null && Id == other.Id && Name == other.Name && Settings == other.Settings && Reading == other.Reading && Variables.SequenceEqual(other.Variables) && Alerts.SequenceEqual(other.Alerts);
+        other is not null && Id == other.Id && Name == other.Name && Settings == other.Settings && Reading == other.Reading && Communication == other.Communication && Variables.SequenceEqual(other.Variables) && Alerts.SequenceEqual(other.Alerts);
 
-    public override int GetHashCode() => HashCode.Combine(Id, Name, Settings, Reading, Variables.Count, Alerts.Count);
+    public override int GetHashCode() => HashCode.Combine(Id, Name, Settings, Reading, Communication, Variables.Count, Alerts.Count);
 }

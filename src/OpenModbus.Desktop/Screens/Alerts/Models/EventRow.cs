@@ -13,17 +13,19 @@ internal sealed class EventRow(AlertEvent alert, DateTimeOffset at, Localizer lo
     /// <summary>With the date, because the list may be of more than one day.</summary>
     public string Time => Texts.Moment(at, isToday: false);
 
-    public string Name => alert.Alert;
+    public string Name => alert.Alert ?? Texts.CommunicationAlert;
 
     public string Connection => alert.Connection;
 
     /// <summary>Why the user was not called, or null when it was notified.</summary>
     public string? Delivery => Texts.NotDelivered(alert.Delivery);
 
-    /// <summary>What caused it, one line for each condition.</summary>
+    /// <summary>What caused it, one line for each condition or fact.</summary>
     public IReadOnlyList<string> Details => alert.Cause switch
     {
         AlertCause.Conditions(_, var groups) => [.. groups.SelectMany(group => group.Conditions).Select(Texts.ConditionFound)],
+        AlertCause.Loss(var reason, var settings, var gone) => [Texts.Dropped(Texts.Failure(reason, settings)), Texts.GoneFor(gone)],
+        AlertCause.Return(var reason, var settings, var gone) => [Texts.Answering, Texts.GoneFor(gone), Texts.Dropped(Texts.Failure(reason, settings))],
         _ => throw new InvalidOperationException($"Unknown cause: {alert.Cause}"),
     };
 

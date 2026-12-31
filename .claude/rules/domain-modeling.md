@@ -49,6 +49,7 @@ Use one word per concept, in code and in specs.
 | Qualidade: boa, desatualizada, com erro | `Quality`: `Good`, `Stale`, `Error` |
 | Regra de alerta | `AlertRule` |
 | Condição de um alerta, e o grupo que a contém | `AlertCondition`, `ConditionGroup` |
+| Alerta de comunicação | `CommunicationAlert` |
 | E, OU | `Joining`: `All`, `Any` |
 | Disparo na lista da sessão | `AlertEvent` |
 | Histerese | `Hysteresis` |

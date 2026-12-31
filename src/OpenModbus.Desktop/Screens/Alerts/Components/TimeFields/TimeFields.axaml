@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Alerts"
+             x:Class="OpenModbus.Desktop.Screens.Alerts.Components.TimeFields"
+             x:ClassModifier="internal"
+             x:DataType="screen:TimesForm">
+  <UniformGrid Rows="1" ColumnSpacing="12">
+    <ui:Field Label="{Binding InConditionLabel}" Error="{Binding InCondition.Error}" Hint="{Binding InConditionHint}">
+      <TextBox Name="AlertEditInCondition" Text="{Binding InCondition.Text}" />
+    </ui:Field>
+    <ui:Field Label="{Binding Texts.TimeBetween}" Error="{Binding Between.Error}" Hint="{Binding Texts.TimeBetweenHint}">
+      <TextBox Name="AlertEditBetween" Text="{Binding Between.Text}" />
+    </ui:Field>
+  </UniformGrid>
+</UserControl>

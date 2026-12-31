@@ -29,14 +29,14 @@ public sealed class AlertContinuityTests : AlertTestBase
     {
         Open(_connection);
         await GiveAsync(_pump, before);
-        Assert.Equal(before ? 1 : 0, Alerts.Events.Count);
+        Assert.Equal(before ? 1 : 0, Triggered.Count(name => name == "Pump on"));
 
         await DropAsync();
-        Assert.Equal(before ? 1 : 0, Alerts.Events.Count);
+        Assert.Equal(before ? 1 : 0, Triggered.Count(name => name == "Pump on"));
         await Session.ConnectAsync(Settings, Token);
         await GiveAsync(_pump, true);
 
-        Assert.Equal(expected, Alerts.Events.Count);
+        Assert.Equal(expected, Triggered.Count(name => name == "Pump on"));
     }
 
     [Fact(DisplayName = "ALERT-24 ALERT-25 a paused variable triggers nothing, and what was true before the pause does not trigger after it")]

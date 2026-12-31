@@ -42,6 +42,11 @@ internal static class SqliteWriter
             Put(connection, owner, alert);
         }
 
+        foreach (var (owner, alert) in change.PutCommunication)
+        {
+            Put(connection, owner, StoredCommunicationAlert.Of(alert));
+        }
+
         if (change.Language is not null)
         {
             connection.Execute(
@@ -138,6 +143,19 @@ internal static class SqliteWriter
             }
         }
     }
+
+    private static void Put(SqliteConnection connection, ProfileId owner, StoredCommunicationAlert alert) => connection.Execute(
+        """
+        INSERT INTO communication_alert (profile_id, news, seconds_in_condition, seconds_between, is_enabled)
+        VALUES ($owner, $news, $lasting, $between, $enabled)
+        ON CONFLICT (profile_id) DO UPDATE SET
+          news = excluded.news, seconds_in_condition = excluded.seconds_in_condition, seconds_between = excluded.seconds_between, is_enabled = excluded.is_enabled
+        """,
+        ("$owner", StoredTexts.Of(owner)),
+        ("$news", alert.News),
+        ("$lasting", alert.SecondsInCondition),
+        ("$between", alert.SecondsBetween),
+        ("$enabled", alert.IsEnabled));
 
     private static void Put(SqliteConnection connection, ProfileId owner, Variable variable)
     {

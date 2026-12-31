@@ -63,6 +63,11 @@ internal static class CompositionRoot
             .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<VariablesViewModel>()
             .AddSingleton<SessionViewModel>()
+            .AddSingleton<Func<ConnectionProfile, CommunicationEditorViewModel>>(services => owner => new(
+                owner,
+                services.GetRequiredService<SaveCommunicationAlert>(),
+                services.GetRequiredService<Questions>(),
+                services.GetRequiredService<Localizer>()))
             .AddSingleton<AlertsViewModel>()
             .AddSingleton<OpenConnectionViewModel>()
             .AddSingleton<ReadingViewModel>()

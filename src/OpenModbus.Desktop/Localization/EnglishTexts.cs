@@ -213,6 +213,21 @@ internal sealed class EnglishTexts : Texts
     public override string TimeInConditionHint => "The alert triggers only after being true for this long";
     public override string TimeBetween => "Time between notifications (s)";
     public override string TimeBetweenHint => "A trigger within this time is only listed";
+    public override string CommunicationAlert => "Communication";
+    public override string EditCommunicationAlert => "Edit communication alert";
+    public override string NewsLabel => "What to tell";
+    public override string NewsName(CommunicationNews news) => news switch
+    {
+        CommunicationNews.Both => "Loss and return",
+        CommunicationNews.Loss => "Only the loss",
+        CommunicationNews.Return => "Only the return",
+        _ => throw new ArgumentOutOfRangeException(nameof(news)),
+    };
+
+    public override string TimeGone => "Time without communication (s)";
+    public override string TimeGoneHint => "A loss that ends before this is not told";
+    public override string Answering => "The device answers again";
+    protected override string GoneFor(string time) => $"Without communication for {time}";
     public override string? NotDelivered(Delivery delivery) => delivery switch
     {
         Delivery.Notified => null,

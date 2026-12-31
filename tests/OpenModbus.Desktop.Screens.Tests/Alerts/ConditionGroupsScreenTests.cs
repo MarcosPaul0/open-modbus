@@ -140,7 +140,7 @@ public sealed class ConditionGroupsScreenTests
     {
         using var run = await OpenAsync();
         run.Pick("NewAlert");
-        var form = run.Alerts.Editor!.Form;
+        var form = ((Screens.Alerts.AlertEditorViewModel)run.Alerts.Editor!).Form;
         for (var count = 1; count < 19; count++)
         {
             form.AddConditionCommand.Execute(form.Groups[0]);

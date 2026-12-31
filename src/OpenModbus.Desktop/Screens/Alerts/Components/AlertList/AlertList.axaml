@@ -6,11 +6,35 @@
              x:ClassModifier="internal"
              x:DataType="screen:AlertsViewModel">
   <ui:Card Padding="0">
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,Auto,*">
       <Border Classes="row" Padding="16,12,16,8">
         <TextBlock Classes="columnHeader" Text="{Binding Texts.Alerts}" />
       </Border>
-      <ScrollViewer Grid.Row="1" Name="AlertsScroll" IsVisible="{Binding HasRows}">
+      <Border Grid.Row="1" Classes="row" Padding="16,8" DataContext="{Binding Communication}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="4" VerticalAlignment="Center">
+            <TextBlock Name="CommunicationName" Text="{Binding Name}" FontWeight="SemiBold" />
+            <TextBlock Name="CommunicationText" Classes="caption" Text="{Binding News}" TextWrapping="Wrap" />
+          </StackPanel>
+          <ui:Button Grid.Column="1"
+                     Name="CommunicationActions"
+                     Variant="Outline"
+                     Width="36"
+                     Padding="0"
+                     HorizontalContentAlignment="Center"
+                     VerticalAlignment="Top"
+                     ToolTip.Tip="{Binding List.Texts.MoreActions}"
+                     AutomationProperties.Name="{Binding List.Texts.MoreActions}">
+            <ui:Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Name="Edit" Header="{Binding List.Texts.Edit}" Command="{Binding List.EditCommunicationCommand}" />
+              </MenuFlyout>
+            </ui:Button.Flyout>
+            <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
+          </ui:Button>
+        </Grid>
+      </Border>
+      <ScrollViewer Grid.Row="2" Name="AlertsScroll" IsVisible="{Binding HasRows}">
         <ItemsControl Name="AlertRows" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -49,7 +73,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </ScrollViewer>
-      <StackPanel Grid.Row="1" Name="NoAlert" IsVisible="{Binding IsEmpty}" Margin="16" MaxWidth="320" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <StackPanel Grid.Row="2" Name="NoAlert" IsVisible="{Binding IsEmpty}" Margin="16" MaxWidth="320" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
         <TextBlock Classes="title" Text="{Binding Texts.NoAlertTitle}" TextTrimming="None" TextWrapping="Wrap" />
         <TextBlock Classes="lead" Text="{Binding Texts.NoAlertText}" />
         <ui:Button Name="FirstAlert" Variant="Outline" Margin="0,8,0,0" Content="{Binding Texts.NewAlert}" Command="{Binding NewCommand}" />

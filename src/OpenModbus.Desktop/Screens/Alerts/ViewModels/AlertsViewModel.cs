@@ -18,6 +18,7 @@ internal sealed partial class AlertsViewModel : ObservableObject
     private readonly AlertEngine _engine;
     private readonly Workspace _workspace;
     private readonly Func<ConnectionProfile, AlertRule?, AlertEditorViewModel> _createEditor;
+    private readonly Func<ConnectionProfile, CommunicationEditorViewModel> _createCommunicationEditor;
     private readonly Questions _questions;
     private readonly Localizer _localizer;
     private readonly ChangeQueue _changes = new();
@@ -28,15 +29,18 @@ internal sealed partial class AlertsViewModel : ObservableObject
         AlertEngine engine,
         Workspace workspace,
         Func<ConnectionProfile, AlertRule?, AlertEditorViewModel> createEditor,
+        Func<ConnectionProfile, CommunicationEditorViewModel> createCommunicationEditor,
         SessionViewModel session,
         Questions questions,
         OperationMessage message,
         Localizer localizer)
     {
-        (_removeAlert, _engine, _workspace, _createEditor, Session, _questions, Message, _localizer) = (removeAlert, engine, workspace, createEditor, session, questions, message, localizer);
+        (_removeAlert, _engine, _workspace, _createEditor, _createCommunicationEditor, Session, _questions, Message, _localizer) = (removeAlert, engine, workspace, createEditor, createCommunicationEditor, session, questions, message, localizer);
+        Communication = new(this);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
+            Communication.Refresh();
             foreach (var row in Rows)
             {
                 row.Refresh();
@@ -54,7 +58,10 @@ internal sealed partial class AlertsViewModel : ObservableObject
     /// <summary>What triggered, also over other connections.</summary>
     public SessionViewModel Session { get; }
 
-    /// <summary>By name.</summary>
+    /// <summary>The alert that is always there.</summary>
+    public CommunicationRow Communication { get; }
+
+    /// <summary>The others, by name.</summary>
     public ObservableCollection<AlertRow> Rows { get; } = [];
 
     public bool HasRows => Rows.Count > 0;
@@ -63,7 +70,7 @@ internal sealed partial class AlertsViewModel : ObservableObject
 
     /// <summary>The open modal, or null.</summary>
     [ObservableProperty]
-    public partial AlertEditorViewModel? Editor { get; private set; }
+    public partial AlertModalViewModel? Editor { get; private set; }
 
     /// <summary>Starts over with the alerts of a connection that was just opened.</summary>
     public void Open(ConnectionProfile connection)
@@ -77,6 +84,7 @@ internal sealed partial class AlertsViewModel : ObservableObject
     public void Show(ConnectionProfile connection)
     {
         _connection = connection;
+        Communication.Show(connection.Communication);
         var rows = Rows.ToDictionary(row => row.Alert.Id);
         foreach (var gone in Rows.Where(row => !connection.Alerts.Any(alert => alert.Id == row.Alert.Id)).ToList())
         {
@@ -115,10 +123,13 @@ internal sealed partial class AlertsViewModel : ObservableObject
 
     // It is not disabled while the modal is open, because the modal covers it and returns the focus to it.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task NewAsync() => OpenEditorAsync(null);
+    private Task NewAsync() => OpenEditorAsync(() => _createEditor(_connection!, null));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task EditAsync(AlertRow row) => OpenEditorAsync(row);
+    private Task EditAsync(AlertRow row) => OpenEditorAsync(() => Rows.Contains(row) ? _createEditor(_connection!, row.Alert) : null);
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task EditCommunicationAsync() => OpenEditorAsync(() => _createCommunicationEditor(_connection!));
 
     [RelayCommand]
     private async Task RemoveAsync(AlertRow row)
@@ -142,7 +153,8 @@ internal sealed partial class AlertsViewModel : ObservableObject
         }
     }
 
-    private async Task OpenEditorAsync(AlertRow? row)
+    /// <param name="create">Makes the modal, or gives null when what it would change is gone.</param>
+    private async Task OpenEditorAsync(Func<AlertModalViewModel?> create)
     {
         if (Editor is not null)
         {
@@ -153,12 +165,11 @@ internal sealed partial class AlertsViewModel : ObservableObject
 
         // The modal must start from what the change before it stored. Mostly there is none.
         await WhenIdleAsync();
-        if (Editor is not null || (row is not null && !Rows.Contains(row)))
+        if (Editor is not null || create() is not { } editor)
         {
             return;
         }
 
-        var editor = _createEditor(_connection!, row?.Alert);
         Editor = editor;
         var isStored = await editor.Closed;
 

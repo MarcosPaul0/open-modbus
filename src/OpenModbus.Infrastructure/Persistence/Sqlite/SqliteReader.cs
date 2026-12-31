@@ -44,6 +44,7 @@ internal static class SqliteReader
     {
         var variables = version >= SqliteSchema.VariablesVersion ? ReadVariables(connection, version, only) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
         var alerts = version >= SqliteSchema.AlertsVersion ? ReadAlerts(connection, only) : Enumerable.Empty<OwnedAlert>().ToLookup(owned => owned.Owner, owned => owned.Alert);
+        var communication = version >= SqliteSchema.AlertsVersion ? ReadCommunication(connection) : [];
         List<ConnectionProfile> profiles = [];
         using var command = connection.Command($"""
             SELECT id, name, type, unit_id, timeout_ms, {(version >= SqliteSchema.ReadPlanVersion ? ReadPlanColumns : "1000, 1, 50, 125, 2000")},
@@ -54,7 +55,13 @@ internal static class SqliteReader
         while (row.Read())
         {
             var id = new ProfileId(Guid.Parse(row.GetString(0)));
-            profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)) { Reading = ReadReading(row), Variables = [.. variables[id]], Alerts = [.. alerts[id]] });
+            profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row))
+            {
+                Reading = ReadReading(row),
+                Variables = [.. variables[id]],
+                Alerts = [.. alerts[id]],
+                Communication = communication.GetValueOrDefault(id, CommunicationAlert.Default),
+            });
         }
 
         return profiles;
@@ -114,6 +121,21 @@ internal static class SqliteReader
         }
 
         return alerts.ToLookup(owned => owned.Owner, owned => owned.Alert);
+    }
+
+    /// <summary>The communication alerts that the user changed.</summary>
+    private static Dictionary<ProfileId, CommunicationAlert> ReadCommunication(SqliteConnection connection)
+    {
+        Dictionary<ProfileId, CommunicationAlert> alerts = [];
+        using var command = connection.Command("SELECT profile_id, news, seconds_in_condition, seconds_between, is_enabled FROM communication_alert");
+        using var row = command.ExecuteReader();
+        while (row.Read())
+        {
+            var stored = new StoredCommunicationAlert(row.GetString(1), row.GetInt32(2), row.GetInt32(3), row.GetInt32(4) != 0);
+            alerts.Add(new(Guid.Parse(row.GetString(0))), stored.ToAlert() ?? throw new FormatException("Invalid stored communication alert"));
+        }
+
+        return alerts;
     }
 
     /// <summary>The groups of every alert, by its ID as it is stored.</summary>

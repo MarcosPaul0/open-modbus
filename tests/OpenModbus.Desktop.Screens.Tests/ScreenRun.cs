@@ -448,10 +448,13 @@ internal sealed class ScreenRun : IDisposable
     }
 
     /// <summary>The actions in the menu of a connection that can be used now.</summary>
-    public IReadOnlyList<string?> EnabledActions(string connection)
+    public IReadOnlyList<string?> EnabledActions(string connection) => ActionsOf(InRow<Avalonia.Controls.Button>(connection, "More"));
+
+    /// <summary>The actions in a menu that can be used now.</summary>
+    public IReadOnlyList<string?> ActionsOf(Avalonia.Controls.Button menu)
     {
-        IReadOnlyList<string?> names = [.. OpenMenu(InRow<Avalonia.Controls.Button>(connection, "More")).Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
-        InRow<Avalonia.Controls.Button>(connection, "More").Flyout!.Hide();
+        IReadOnlyList<string?> names = [.. OpenMenu(menu).Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
+        menu.Flyout!.Hide();
         return names;
     }
 
@@ -655,7 +658,7 @@ internal sealed class ScreenRun : IDisposable
 
     public bool ShowsAlerts => Window.GetVisualDescendants().OfType<AlertsView>().Any();
 
-    public bool IsEditingAlert => Window.GetVisualDescendants().OfType<AlertEditor>().Any();
+    public bool IsEditingAlert => Window.GetVisualDescendants().Any(control => control is AlertEditor or CommunicationEditor);
 
     /// <summary>What triggered, from top to bottom.</summary>
     public IReadOnlyList<string?> Events => TextsOf("EventName");
@@ -664,6 +667,13 @@ internal sealed class ScreenRun : IDisposable
     public void PickAlert(string action, string alert)
     {
         PickItem(InRow<Avalonia.Controls.Button>("AlertActions", row => (row as AlertRow)?.Name == alert), action);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Clicks an action in the menu of the communication alert, without waiting for its end.</summary>
+    public void PickCommunication(string action)
+    {
+        PickItem(Find<Avalonia.Controls.Button>("CommunicationActions"), action);
         Dispatcher.UIThread.RunJobs();
     }
 

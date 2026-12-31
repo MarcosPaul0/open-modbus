@@ -221,6 +221,28 @@ internal abstract class Texts
     public abstract string TimeBetween { get; }
     public abstract string TimeBetweenHint { get; }
 
+    /// <summary>The name of the alert that every connection has.</summary>
+    public abstract string CommunicationAlert { get; }
+    public abstract string EditCommunicationAlert { get; }
+    public abstract string NewsLabel { get; }
+    public abstract string NewsName(CommunicationNews news);
+    public abstract string TimeGone { get; }
+    public abstract string TimeGoneHint { get; }
+
+    /// <summary>The device answers again.</summary>
+    public abstract string Answering { get; }
+    protected abstract string GoneFor(string time);
+
+    /// <summary>For how long there was no communication.</summary>
+    public string GoneFor(TimeSpan time) => GoneFor(Duration(time));
+
+    /// <summary>A time in hours, minutes and seconds, such as "2 min 5 s". The units are the same in every language.</summary>
+    private static string Duration(TimeSpan time)
+    {
+        IEnumerable<(int Count, string Unit)> parts = [((int)time.TotalHours, "h"), (time.Minutes, "min"), (time.Seconds, "s")];
+        return time < TimeSpan.FromSeconds(1) ? "0 s" : string.Join(' ', parts.Where(part => part.Count > 0).Select(part => $"{part.Count} {part.Unit}"));
+    }
+
     /// <summary>Why the user was not called when an alert triggered, or null when nothing stood in the way.</summary>
     public abstract string? NotDelivered(Delivery delivery);
 

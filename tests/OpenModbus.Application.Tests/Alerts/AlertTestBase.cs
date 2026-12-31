@@ -14,7 +14,7 @@ public abstract class AlertTestBase : ObserverTestBase
 
     protected AlertTestBase()
     {
-        Engine = new(Observer, Alerts, Time);
+        Engine = new(Session, Observer, Alerts, Time);
 
         // After the engine heard of it, because it listens for longer.
         Observer.StatusesChanged += (_, answered) => Interlocked.Add(ref _evaluated, answered is null ? 0 : 1);
@@ -25,7 +25,7 @@ public abstract class AlertTestBase : ObserverTestBase
     protected AlertEngine Engine { get; }
 
     /// <summary>The names of what triggered, the newest first.</summary>
-    protected IEnumerable<string> Triggered => Alerts.Events.Select(alert => alert.Alert);
+    protected IEnumerable<string?> Triggered => Alerts.Events.Select(alert => alert.Alert);
 
     protected static Variable Coil(string name, int address = 0) => Variable(name, address, area: ModbusArea.Coils, interpretation: new Interpretation.State());
 

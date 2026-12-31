@@ -27,6 +27,9 @@ public sealed record ConfigurationChange
 
     public IReadOnlyList<AlertId> RemovedAlerts { get; init; } = [];
 
+    /// <summary>The communication alerts to store in place of the ones that their profiles have.</summary>
+    public IReadOnlyList<OwnedCommunicationAlert> PutCommunication { get; init; } = [];
+
     public Language? Language { get; init; }
 
     /// <summary>What stores new profiles together with their variables, all of them or none.</summary>
