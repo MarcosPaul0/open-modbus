@@ -155,7 +155,9 @@ internal sealed partial class ReadingViewModel : ObservableObject
                     Message.ShowFailure(texts => texts.DeviceException(code));
                     break;
                 case ReadOutcome.Failed(var failure):
-                    HasDropped = true;
+
+                    // Giving up a read leaves the connection as it was.
+                    HasDropped = failure != ConnectionFailure.Cancelled;
                     Message.ShowFailure(texts => texts.Failure(failure, settings));
                     break;
             }

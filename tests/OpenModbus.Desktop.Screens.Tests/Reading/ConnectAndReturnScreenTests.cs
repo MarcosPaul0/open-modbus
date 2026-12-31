@@ -110,6 +110,23 @@ public sealed class ConnectAndReturnScreenTests
         await run.Server.WaitForDeparturesAsync(1, Token);
     }
 
+    [AvaloniaFact(DisplayName = "ALERT-49 the way back to the list does not wait for the answer of a cancelled read")]
+    public async Task LeavesCancelledRead()
+    {
+        using var run = new ScreenRun();
+        await run.ConnectAsync(timeout: "60000");
+        run.Server.StaySilent();
+        run.Click("Read");
+        await run.Server.WaitForRequestsAsync(1, Token);
+        run.Click("Cancel");
+        await run.Reading.ReadCommand.ExecutionTask!;
+
+        await run.LeaveAsync();
+
+        Assert.False(run.ShowsReadings);
+        await run.Server.WaitForDeparturesAsync(1, Token);
+    }
+
     [AvaloniaFact(DisplayName = "PROF-43 a read that ends while the warning is open changes neither answer")]
     public async Task ReadEndsDuringWarning()
     {

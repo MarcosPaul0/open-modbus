@@ -169,10 +169,11 @@ public sealed class DeviceSessionTests
         Assert.Single(_connector.Connections[0].Reads);
     }
 
-    [Fact(DisplayName = "TCP-23 a one-off read cancelled while it waits closes the connection, and the request under it is not to blame")]
-    public async Task CancelledReadCloses()
+    [Fact(DisplayName = "TCP-23 ALERT-46 a one-off read cancelled while it waits sends nothing and leaves the connection open")]
+    public async Task CancelledReadGivesUpItsTurn()
     {
-        _connector.Answer = _ => new TaskCompletionSource<ReadOutcome>().Task;
+        var answer = new TaskCompletionSource<ReadOutcome>();
+        _connector.Answer = _ => answer.Task;
         await _session.ConnectAsync(Settings(), Token);
         var pending = _session.ObserveAsync(Range(), Token);
         using var stop = new CancellationTokenSource();
@@ -181,9 +182,11 @@ public sealed class DeviceSessionTests
         await stop.CancelAsync();
 
         Assert.Equal(new ReadOutcome.Failed(ConnectionFailure.Cancelled), await waiting);
-        Assert.Null(await pending);
-        Assert.False(_session.IsConnected);
-        Assert.Equal(ConnectionFailure.Cancelled, _session.Drop);
+        answer.SetResult(new ReadOutcome.Values([1]));
+        Assert.IsType<ReadOutcome.Values>((await pending)?.Outcome);
+        Assert.True(_session.IsConnected);
+        Assert.Null(_session.Drop);
+        Assert.Single(_connector.Connections[0].Reads);
     }
 
     [Theory(DisplayName = "TCP-21 a timeout, a cancellation or a malformed response closes the connection")]
