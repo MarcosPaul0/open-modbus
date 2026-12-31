@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.IO.Ports;
 using OpenModbus.Application.Connections;
+using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure.Modbus;
 using OpenModbus.Simulator;
@@ -9,7 +11,14 @@ namespace OpenModbus.Infrastructure.Tests.Modbus;
 /// <summary>The real library over a virtual port that the test makes, which only Linux has.</summary>
 public sealed class SerialPortTests
 {
-    private readonly ModbusConnector _connector = new([new SerialTransportFactory(TimeProvider.System)], TimeProvider.System);
+    private readonly ModbusConnector _connector;
+    private Exception? _refusal;
+
+    public SerialPortTests()
+    {
+        var open = new SerialTransportFactory(TimeProvider.System).OpenPort;
+        _connector = new([new SerialTransportFactory(TimeProvider.System) { OpenPort = line => Open(open, line) }], TimeProvider.System);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -76,8 +85,26 @@ public sealed class SerialPortTests
         return new PseudoTerminal();
     }
 
-    private async Task<IModbusConnection> OpenAsync(string port) =>
-        Assert.IsType<ConnectOutcome.Opened>(await _connector.ConnectAsync(SerialSamples.Settings(port), Token)).Connection;
+    private async Task<IModbusConnection> OpenAsync(string port)
+    {
+        var outcome = await _connector.ConnectAsync(SerialSamples.Settings(port), Token);
+        Assert.True(outcome is ConnectOutcome.Opened, $"{port}: {outcome} {_refusal}");
+        return ((ConnectOutcome.Opened)outcome).Connection;
+    }
+
+    // The product keeps only the meaning of a refusal, and a test that fails needs its reason.
+    private SerialPort Open(Func<SerialLine, SerialPort> open, SerialLine line)
+    {
+        try
+        {
+            return open(line);
+        }
+        catch (Exception refusal)
+        {
+            _refusal = refusal;
+            throw;
+        }
+    }
 
     private static async Task<ReadOutcome> ReadAsync(IModbusConnection connection, ModbusArea area)
     {
