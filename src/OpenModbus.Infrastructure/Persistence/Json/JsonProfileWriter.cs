@@ -17,15 +17,15 @@ internal static class JsonProfileWriter
             var settings = StoredConnection.Of(profile.Settings);
             writer.WriteStartObject();
             writer.WriteString("name", profile.Name.Value);
-            Write(writer, "type", settings.Type);
-            Write(writer, "host", settings.Host);
-            Write(writer, "port", settings.Port);
-            Write(writer, "serialPort", settings.SerialPort);
-            Write(writer, "baudRate", settings.BaudRate);
-            Write(writer, "parity", settings.Parity);
-            Write(writer, "stopBits", settings.StopBits);
-            Write(writer, "unitId", settings.Unit);
-            Write(writer, "timeoutMs", settings.TimeoutMs);
+            writer.WriteOptional("type", settings.Type);
+            writer.WriteOptional("host", settings.Host);
+            writer.WriteOptional("port", settings.Port);
+            writer.WriteOptional("serialPort", settings.SerialPort);
+            writer.WriteOptional("baudRate", settings.BaudRate);
+            writer.WriteOptional("parity", settings.Parity);
+            writer.WriteOptional("stopBits", settings.StopBits);
+            writer.WriteOptional("unitId", settings.Unit);
+            writer.WriteOptional("timeoutMs", settings.TimeoutMs);
             writer.WriteNumber("intervalMs", profile.Reading.Interval.Value);
             writer.WriteBoolean("grouped", profile.Reading.Grouping.IsOn);
             writer.WriteNumber("largestGap", profile.Reading.Grouping.LargestGap);
@@ -38,6 +38,7 @@ internal static class JsonProfileWriter
             }
 
             writer.WriteEndArray();
+            JsonAlertWriter.Write(writer, profile);
             writer.WriteEndObject();
         }
 
@@ -49,46 +50,22 @@ internal static class JsonProfileWriter
     private static void Write(Utf8JsonWriter writer, StoredVariable variable)
     {
         writer.WriteStartObject();
-        Write(writer, "name", variable.Name);
-        Write(writer, "description", variable.Description);
-        Write(writer, "area", variable.Area);
-        Write(writer, "address", variable.Address);
-        Write(writer, "addressBase", variable.AddressBase);
-        Write(writer, "interpretation", variable.Interpretation);
-        Write(writer, "order", variable.Order);
-        Write(writer, "bit", variable.Bit);
-        Write(writer, "registers", variable.Registers);
-        Write(writer, "swapsBytes", variable.SwapsBytes);
-        Write(writer, "scale", variable.Scale);
-        Write(writer, "offset", variable.Offset);
-        Write(writer, "decimals", variable.Decimals);
-        Write(writer, "unit", variable.Unit);
-        Write(writer, "intervalMs", variable.IntervalMs);
-        Write(writer, "observed", variable.IsObserved);
+        writer.WriteOptional("name", variable.Name);
+        writer.WriteOptional("description", variable.Description);
+        writer.WriteOptional("area", variable.Area);
+        writer.WriteOptional("address", variable.Address);
+        writer.WriteOptional("addressBase", variable.AddressBase);
+        writer.WriteOptional("interpretation", variable.Interpretation);
+        writer.WriteOptional("order", variable.Order);
+        writer.WriteOptional("bit", variable.Bit);
+        writer.WriteOptional("registers", variable.Registers);
+        writer.WriteOptional("swapsBytes", variable.SwapsBytes);
+        writer.WriteOptional("scale", variable.Scale);
+        writer.WriteOptional("offset", variable.Offset);
+        writer.WriteOptional("decimals", variable.Decimals);
+        writer.WriteOptional("unit", variable.Unit);
+        writer.WriteOptional("intervalMs", variable.IntervalMs);
+        writer.WriteOptional("observed", variable.IsObserved);
         writer.WriteEndObject();
-    }
-
-    private static void Write(Utf8JsonWriter writer, string property, string? value)
-    {
-        if (value is not null)
-        {
-            writer.WriteString(property, value);
-        }
-    }
-
-    private static void Write(Utf8JsonWriter writer, string property, int? value)
-    {
-        if (value is { } number)
-        {
-            writer.WriteNumber(property, number);
-        }
-    }
-
-    private static void Write(Utf8JsonWriter writer, string property, bool? value)
-    {
-        if (value is { } flag)
-        {
-            writer.WriteBoolean(property, flag);
-        }
     }
 }

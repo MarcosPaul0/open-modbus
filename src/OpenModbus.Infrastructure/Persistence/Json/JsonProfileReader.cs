@@ -1,9 +1,11 @@
 using System.Text.Json;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Domain;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
+using static OpenModbus.Infrastructure.Persistence.JsonValues;
 
 namespace OpenModbus.Infrastructure.Persistence;
 
@@ -47,7 +49,9 @@ internal static class JsonProfileReader
         && (version > JsonProfileFormat.SecondVersion ? ReadReading(element) : ReadingOptions.Default) is { } reading
         && (version > JsonProfileFormat.FirstVersion ? ReadVariables(element, version) : []) is { } variables
         && variables.All(variable => reading.Grouping.Allows(variable.Range))
-            ? new(name, settings, reading, variables)
+        && (version > JsonProfileFormat.FourthVersion ? JsonAlertReader.ReadAlerts(element, variables) : []) is { } alerts
+        && (version > JsonProfileFormat.FourthVersion ? JsonAlertReader.ReadCommunication(element) : CommunicationAlert.Default) is { } communication
+            ? new(name, settings, reading, variables, alerts, communication)
             : null;
 
     private static ConnectionSettings? ReadSettings(JsonElement profile, int version)
@@ -74,33 +78,15 @@ internal static class JsonProfileReader
             ? new(interval, grouping)
             : null;
 
+    private static T? Valid<T>(JsonElement element, string property, Func<int, Result<T>> create)
+        where T : class => Number(element, property) is { } number ? create(number).Value : null;
+
     /// <summary>The variables of a profile, or null when one of them is invalid or two have the same name.</summary>
-    private static IReadOnlyList<Variable>? ReadVariables(JsonElement profile, int version)
-    {
-        if (!profile.TryGetProperty("variables", out var elements))
-        {
-            return [];
-        }
-
-        if (elements.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        List<Variable> variables = [];
-        HashSet<string> taken = [];
-        foreach (var element in elements.EnumerateArray())
-        {
-            if (ReadVariable(element, version) is not { } variable || !taken.Add(variable.Name.Key))
-            {
-                return null;
-            }
-
-            variables.Add(variable);
-        }
-
-        return variables;
-    }
+    private static IReadOnlyList<Variable>? ReadVariables(JsonElement profile, int version) =>
+        !IsPresent(profile, "variables") ? [] : ReadList(profile, "variables", element => ReadVariable(element, version)) is { } variables
+        && variables.DistinctBy(variable => variable.Name.Key).Count() == variables.Count
+            ? variables
+            : null;
 
     private static Variable? ReadVariable(JsonElement element, int version)
     {
@@ -133,43 +119,4 @@ internal static class JsonProfileReader
             IntervalMs: hasInterval ? Number(element, "intervalMs") : null,
             IsObserved: Flag(element, "observed")).ToVariable(VariableId.New());
     }
-
-    private static bool IsPresent(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out _);
-
-    private static bool? Flag(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object
-        && element.TryGetProperty(property, out var value)
-        && value.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? value.GetBoolean()
-            : null;
-
-    private static T? Valid<T>(JsonElement element, string property, Func<int, Result<T>> create)
-        where T : class => Number(element, property) is { } number ? create(number).Value : null;
-
-    private static string? Text(JsonElement element, string property)
-    {
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value) || value.ValueKind != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        try
-        {
-            return value.GetString();
-        }
-        catch (InvalidOperationException)
-        {
-            // JSON can carry half of a surrogate pair, which is no text.
-            return null;
-        }
-    }
-
-    private static int? Number(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object
-        && element.TryGetProperty(property, out var value)
-        && value.ValueKind == JsonValueKind.Number
-        && value.TryGetInt32(out var number)
-            ? number
-            : null;
 }

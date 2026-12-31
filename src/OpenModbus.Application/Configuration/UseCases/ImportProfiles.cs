@@ -17,11 +17,17 @@ public sealed class ImportProfiles(Workspace workspace, IProfileFile file)
     {
         var taken = workspace.TakenKeys();
         List<ConnectionProfile> added = [];
-        foreach (var (name, settings, reading, variables) in imported)
+        foreach (var profile in imported)
         {
-            var free = name.FirstFree("", taken);
+            var free = profile.Name.FirstFree("", taken);
             taken.Add(free.Key);
-            added.Add(new(ProfileId.New(), free, settings) { Reading = reading, Variables = variables });
+            added.Add(new(ProfileId.New(), free, profile.Settings)
+            {
+                Reading = profile.Reading,
+                Variables = profile.Variables,
+                Alerts = profile.Alerts,
+                Communication = profile.Communication,
+            });
         }
 
         if (await workspace.WriteAsync(ConfigurationChange.Adding(added)).ConfigureAwait(false) is { } failure)

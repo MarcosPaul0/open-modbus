@@ -32,10 +32,12 @@ public sealed record ConfigurationChange
 
     public Language? Language { get; init; }
 
-    /// <summary>What stores new profiles together with their variables, all of them or none.</summary>
+    /// <summary>What stores new profiles together with their variables and alerts, all of them or none.</summary>
     internal static ConfigurationChange Adding(IReadOnlyList<ConnectionProfile> profiles) => new()
     {
         Put = profiles,
         PutVariables = [.. profiles.SelectMany(profile => profile.Variables, (profile, variable) => new OwnedVariable(profile.Id, variable))],
+        PutAlerts = [.. profiles.SelectMany(profile => profile.Alerts, (profile, alert) => new OwnedAlert(profile.Id, alert))],
+        PutCommunication = [.. profiles.Where(profile => profile.Communication != CommunicationAlert.Default).Select(profile => new OwnedCommunicationAlert(profile.Id, profile.Communication))],
     };
 }

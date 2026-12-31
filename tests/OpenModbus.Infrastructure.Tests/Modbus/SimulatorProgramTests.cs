@@ -32,6 +32,8 @@ public sealed class SimulatorProgramTests
 
             Assert.Matches("300, 302, 304, 306 +the float 123.456 in the orders ABCD, CDAB, BADC and DCBA", printed);
             Assert.Matches("330 +a counter that changes every second", printed);
+            Assert.Matches("340 +a temperature that goes from 75 to 85 and back every 20 seconds", printed);
+            Assert.Matches("Coils .*, except 100, which changes every 10 seconds", printed);
 
             var listeners = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Where(endpoint => endpoint.Port == port);
             Assert.Equal([IPAddress.Loopback], listeners.Select(endpoint => endpoint.Address));
@@ -41,6 +43,11 @@ public sealed class SimulatorProgramTests
             program.Kill();
         }
     }
+
+    [Fact(DisplayName = "ALERT-20 the simulator has a coil that changes every 10 s and a temperature that crosses 80 and goes back below 78")]
+    public void ChangesValues() => Assert.Equal(
+        [(0, 75, 0), (5, 80, 0), (9, 84, 0), (10, 85, 1), (15, 80, 1), (19, 76, 1), (20, 75, 0)],
+        new[] { 0, 5, 9, 10, 15, 19, 20 }.Select(ProcessValues.At).Select(values => ((int)values.Counter, (int)values.Temperature, (int)values.Alarm)));
 
     [Fact(DisplayName = "TCP-34 the simulator uses port 5020 when none is given and refuses what is not a port")]
     public void ChoosesPort()

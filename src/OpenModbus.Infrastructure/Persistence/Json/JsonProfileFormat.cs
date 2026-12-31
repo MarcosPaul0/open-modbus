@@ -4,7 +4,7 @@ namespace OpenModbus.Infrastructure.Persistence;
 internal static class JsonProfileFormat
 {
     public const string Name = "openmodbus-profiles";
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>The version before variables existed.</summary>
     public const int FirstVersion = 1;
@@ -14,4 +14,7 @@ internal static class JsonProfileFormat
 
     /// <summary>The version before serial lines existed.</summary>
     public const int ThirdVersion = 3;
+
+    /// <summary>The version before alerts existed.</summary>
+    public const int FourthVersion = 4;
 }

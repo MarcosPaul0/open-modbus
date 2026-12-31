@@ -59,6 +59,31 @@ public sealed class NumberConditionScreenTests
         Assert.Equal(["Temperature: greater than 80.5 °C, hysteresis 2 · 81.0 °C · met", "Temperature: greater than 80.5 °C, hysteresis 2 · 81.0 °C · met"], run.TextsOf("EventDetail"));
     }
 
+    [AvaloniaFact(DisplayName = "ALERT-09 the alerts, their states and the events already listed follow a change of language")]
+    public async Task FollowsLanguage()
+    {
+        using var run = await OpenAsync();
+        run.OpenNewAlert("Hot", Temperature);
+        run.Type("ConditionLow", "80.5");
+        await run.SaveAlertAsync();
+        run.PickAlert("Silence/OneHour", "Hot");
+        await run.SettleAsync();
+        run.Server.Set(3, 7, 810);
+        await run.Time.NextCycleAsync(Token);
+        await run.UntilAsync(() => run.Events.Count == 1);
+
+        run.ChangeLanguage(Language.BrazilianPortuguese);
+
+        Assert.Equal(["Temperature: maior que 80,5 °C · 81,0 °C · atendida"], run.TextsOf("EventDetail"));
+        Assert.Equal(["Silenciado"], run.TextsOf("EventDelivery"));
+        Assert.Equal(["Temperature: maior que 80,5 °C"], run.AlertTexts("AlertConditions"));
+        Assert.Equal(["Ativo"], run.AlertStates);
+        Assert.StartsWith("Silenciado até ", Assert.Single(run.AlertTexts("AlertSilence")));
+        Assert.Equal(["Comunicação"], run.CommunicationTexts("AlertName"));
+        run.ChangeLanguage(Language.English);
+        Assert.Equal(["Temperature: greater than 80.5 °C · 81.0 °C · met"], run.TextsOf("EventDetail"));
+    }
+
     [AvaloniaTheory(DisplayName = "ALERT-05 ALERT-17 a wrong limit or hysteresis is refused next to its field, and nothing is stored")]
     [InlineData(0, "", "", "0", "ConditionLow", "A number up to 1E+27, with up to 10 decimals")]
     [InlineData(0, "abc", "", "0", "ConditionLow", "A number up to 1E+27, with up to 10 decimals")]

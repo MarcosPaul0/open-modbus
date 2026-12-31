@@ -84,13 +84,13 @@ public sealed class StoredSerialTests : StoreTestBase
         Assert.Equal(("Level", 700), (Assert.Single(read.Variables).Name.Value, read.Variables[0].Interval!.Value));
     }
 
-    [Fact(DisplayName = "RTU-53 the file has format version 4, and only what applies to a serial connection")]
+    [Fact(DisplayName = "RTU-53 ALERT-73 the file has format version 5, and only what applies to a serial connection")]
     public async Task WritesFormat()
     {
         await _file.WriteAsync(FilePath, [Meter()], Token);
 
         using var document = JsonDocument.Parse(await File.ReadAllTextAsync(FilePath, Token));
-        Assert.Equal(4, document.RootElement.GetProperty("version").GetInt32());
+        Assert.Equal(5, document.RootElement.GetProperty("version").GetInt32());
         Assert.Equal(
             ["name=Meter", "type=rtu", "serialPort=/dev/ttyUSB0", "baudRate=19200", "parity=even", "stopBits=1", "unitId=1", "timeoutMs=1000"],
             document.RootElement.GetProperty("profiles")[0].EnumerateObject().Take(8).Select(property => $"{property.Name}={property.Value}"));

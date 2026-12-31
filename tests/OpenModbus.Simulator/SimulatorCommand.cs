@@ -61,7 +61,7 @@ public static class SimulatorCommand
             output.WriteLine($"""
                 {title}
 
-                Coils              0 to {SimulatedMemory.Bits - 1}   1 at even addresses, 0 at odd ones
+                Coils              0 to {SimulatedMemory.Bits - 1}   1 at even addresses, 0 at odd ones, except {ProcessValues.Alarm}, which changes every 10 seconds
                 Discrete inputs    0 to {SimulatedMemory.Bits - 1}   1 at multiples of 3, 0 elsewhere
                 Holding registers  0 to {SimulatedMemory.Registers - 1}    the address itself, except 0 = 4660 and 1 = 65531
                 Input registers    0 to {SimulatedMemory.Registers - 1}    1000 + the address
@@ -72,6 +72,7 @@ public static class SimulatorCommand
                 {ProcessValues.LargestSigned}                 the largest signed integer of 64 bits
                 {ProcessValues.LargestUnsigned}                 the largest unsigned integer of 64 bits
                 {ProcessValues.Counter}                 a counter that changes every second
+                {ProcessValues.Temperature}                 a temperature that goes from 75 to 85 and back every 20 seconds
                 {ProcessValues.Total}                 the integer 70000, in 32 bits
 
                 Any other address answers with exception 02. Press Ctrl+C to stop.

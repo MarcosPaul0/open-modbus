@@ -76,8 +76,18 @@ public sealed record ConnectionProfile(ProfileId Id, ProfileName Name, Connectio
     public ConnectionProfile Without(AlertId id) => this with { Alerts = [.. Alerts.Where(alert => alert.Id != id)] };
 
     /// <summary>A new profile with the same settings and equal variables, independent of this one.</summary>
-    public ConnectionProfile Copy(ProfileName name) =>
-        new(ProfileId.New(), name, Settings) { Reading = Reading, Variables = [.. Variables.Select(variable => variable.Copy())] };
+    public ConnectionProfile Copy(ProfileName name)
+    {
+        var copies = Variables.ToDictionary(variable => variable.Id, variable => variable.Copy());
+        var ids = copies.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
+        return new(ProfileId.New(), name, Settings)
+        {
+            Reading = Reading,
+            Variables = [.. Variables.Select(variable => copies[variable.Id])],
+            Alerts = [.. Alerts.Select(alert => alert.CopyTo(ids))],
+            Communication = Communication with { SilencedUntil = null },
+        };
+    }
 
     // A list is equal only to itself, and two profiles are the same when what they hold is.
     public bool Equals(ConnectionProfile? other) =>

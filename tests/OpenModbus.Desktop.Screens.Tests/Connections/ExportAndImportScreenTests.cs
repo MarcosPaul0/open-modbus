@@ -33,6 +33,39 @@ public sealed class ExportAndImportScreenTests
         Assert.Equal(form, run.FormOf("Pump: 1/2"));
     }
 
+    [AvaloniaFact(DisplayName = "ALERT-73 a connection exported and imported has equal alerts, that work, and keeps them after reopening")]
+    public async Task MovesAlerts()
+    {
+        using var folder = new TemporaryFolder();
+        using var run = new ScreenRun(folder: folder);
+        await run.ConnectAsync(timeout: "60000");
+        await run.StoreCoilAsync("Pump", 1);
+        run.Server.Set(1, 1, 1);
+        await run.LeaveAsync();
+        await run.ConnectStoredAsync();
+        run.ShowAlerts();
+        run.OpenNewAlert("Pump on", variable: 0);
+        await run.SaveAlertAsync();
+        run.PickCommunication("Toggle");
+        await run.SettleAsync();
+        await run.LeaveAsync();
+        run.Files.Choice = Path.Combine(folder.Path, "boiler.json");
+        run.Pick("Export", "Boiler");
+        await run.SettleAsync();
+        run.Pick("Import");
+        await run.SettleAsync();
+
+        await run.ConnectStoredAsync("Boiler (2)");
+        run.ShowAlerts();
+        await run.UntilAsync(() => run.TextsOf("EventConnection").Contains("Boiler (2)"));
+        Assert.Equal(["Pump on"], run.AlertTexts("AlertName"));
+
+        using var again = new ScreenRun(folder: folder);
+        var imported = again.Stored[1];
+        Assert.Equal([imported.Variables[0].Id], Assert.Single(imported.Alerts).Variables);
+        Assert.False(imported.Communication.IsEnabled);
+    }
+
     [AvaloniaFact(DisplayName = "PROF-31 PROF-34 every connection is exported, and another computer imports and stores them all")]
     public async Task MovesEveryProfile()
     {
@@ -187,7 +220,7 @@ public sealed class ExportAndImportScreenTests
     [AvaloniaTheory(DisplayName = "PROF-36 a file that cannot be used imports nothing and shows its own reason")]
     [InlineData(null, "The file could not be opened")]
     [InlineData("{}", "This is not a file of OpenModbus connections")]
-    [InlineData("""{ "format": "openmodbus-profiles", "version": 5 }""", "A newer version of the application exported this file")]
+    [InlineData("""{ "format": "openmodbus-profiles", "version": 6 }""", "A newer version of the application exported this file")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [] }""", "The file has no connection")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "name": "Pump", "type": "tcp" }] }""", "Connection 1 of the file, \"Pump\", is invalid")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "type": "tcp" }] }""", "Connection 1 of the file is invalid")]

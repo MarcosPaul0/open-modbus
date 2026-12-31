@@ -50,6 +50,16 @@ public sealed record AlertRule
     /// <param name="until">Null ends the silence.</param>
     public AlertRule WithSilence(DateTimeOffset? until) => this with { SilencedUntil = until };
 
+    /// <summary>The same alert for another connection, without the silence.</summary>
+    /// <param name="variables">The variable of the other connection in place of each one.</param>
+    public AlertRule CopyTo(IReadOnlyDictionary<VariableId, VariableId> variables) => new(
+        AlertId.New(),
+        Name,
+        Joined,
+        [.. Groups.Select(group => group with { Conditions = [.. group.Conditions.Select(condition => condition with { Variable = variables[condition.Variable] })] })],
+        Timing,
+        IsEnabled);
+
     /// <summary>Whether what one remembers is good for the other, which only a silence does not change.</summary>
     public bool EvaluatesTheSameAs(AlertRule other) => WithSilence(null) == other.WithSilence(null);
 

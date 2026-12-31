@@ -51,6 +51,31 @@ public sealed class DuplicateAndRemoveScreenTests
         Assert.Equal(["Pressure"], again.Stored[1].Variables.Select(variable => variable.Name.Value));
     }
 
+    [AvaloniaFact(DisplayName = "ALERT-72 a copy has equal alerts, and a change to one connection leaves the other as it was, also after reopening")]
+    public async Task DuplicatesAlerts()
+    {
+        using var folder = new TemporaryFolder();
+        using var run = new ScreenRun(folder: folder);
+        await run.ConnectAsync();
+        await run.StoreVariablesAsync(["Level"]);
+        await run.StoreAlertsAsync(2, run.Stored[0].Variables[0].Id);
+        await run.LeaveAsync();
+        var original = run.Stored.Single();
+
+        run.Pick("Duplicate", "Boiler");
+        await run.SettleAsync();
+        await run.ConnectStoredAsync("Boiler (copy)");
+        run.ShowAlerts();
+        Assert.Equal(["Alert 1", "Alert 2"], run.AlertTexts("AlertName"));
+        run.PickAlert("Toggle", "Alert 1");
+        await run.SettleAsync();
+
+        using var again = new ScreenRun(folder: folder);
+        Assert.Equal(original, again.Stored[0]);
+        Assert.Equal([false, true], again.Stored[1].Alerts.OrderBy(alert => alert.Name.Value).Select(alert => alert.IsEnabled));
+        Assert.All(again.Stored[1].Alerts, alert => Assert.Equal([again.Stored[1].Variables[0].Id], alert.Variables));
+    }
+
     [AvaloniaTheory(DisplayName = "VAR-68 Remove tells how many variables go with the connection, and removes it")]
     [InlineData("en-US", 1, "1 variable will be removed too. This cannot be undone.")]
     [InlineData("en-US", 3, "3 variables will be removed too. This cannot be undone.")]
