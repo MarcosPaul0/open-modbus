@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:texts="using:OpenModbus.Desktop.Localization"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.RtuFields"
+             x:ClassModifier="internal"
+             x:DataType="screen:RtuForm">
+  <StackPanel Spacing="12">
+    <ui:Field Label="{Binding Texts.SerialPort}" Error="{Binding Port.Error}" Hint="{Binding PortHint}">
+      <ComboBox Name="SerialPort" HorizontalAlignment="Stretch" IsEditable="True" ItemsSource="{Binding Ports}" Text="{Binding Port.Text, Mode=TwoWay}" />
+    </ui:Field>
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+      <ui:Field Label="{Binding Texts.Speed}">
+        <ComboBox Name="Speed" HorizontalAlignment="Stretch" ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}" />
+      </ui:Field>
+      <ui:Field Grid.Column="1" Label="{Binding Texts.Parity}">
+        <ComboBox Name="Parity" HorizontalAlignment="Stretch" ItemsSource="{Binding Parities}" SelectedItem="{Binding Parity}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="texts:LocalizedOption">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </ui:Field>
+    </Grid>
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+      <ui:Field Label="{Binding Texts.DataBits}">
+        <TextBox Name="DataBits" Text="{Binding DataBits, Mode=OneWay}" IsEnabled="False" />
+      </ui:Field>
+      <ui:Field Grid.Column="1" Label="{Binding Texts.StopBits}">
+        <ComboBox Name="StopBits" HorizontalAlignment="Stretch" ItemsSource="{Binding StopBitOptions}" SelectedItem="{Binding StopBits}" />
+      </ui:Field>
+    </Grid>
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+      <ui:Field Label="{Binding Texts.UnitId}" Error="{Binding Unit.Error}">
+        <TextBox Name="RtuUnit" Text="{Binding Unit.Text}" />
+      </ui:Field>
+      <ui:Field Grid.Column="1" Label="{Binding Texts.Timeout}" Error="{Binding Timeout.Error}">
+        <TextBox Name="RtuTimeout" Text="{Binding Timeout.Text}" />
+      </ui:Field>
+    </Grid>
+  </StackPanel>
+</UserControl>

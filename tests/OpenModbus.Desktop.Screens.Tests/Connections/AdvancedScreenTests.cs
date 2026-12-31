@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenModbus.Desktop.Components.Ui;
 
@@ -72,7 +73,8 @@ public sealed class AdvancedScreenTests
         Open(run);
         run.Type("LargestGap", "999");
         run.Type("MaxRegisters", "0");
-        run.Click("Advanced");
+        ClickAdvanced(run);
+        Assert.False(run.IsShown("MaxRegisters"));
 
         await run.SaveAsync();
 
@@ -189,8 +191,16 @@ public sealed class AdvancedScreenTests
     private static void Open(ScreenRun run)
     {
         run.OpenNew("Boiler");
-        run.Click("Advanced");
+        ClickAdvanced(run);
         Assert.True(run.IsShown("LargestGap"));
+    }
+
+    // The smallest window does not show it without scrolling.
+    private static void ClickAdvanced(ScreenRun run)
+    {
+        run.Find<Control>("Advanced").BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        run.Click("Advanced");
     }
 
     private static void Fill(ScreenRun run, params string[] values)

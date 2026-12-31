@@ -19,5 +19,6 @@ public static class DependencyInjection
             .AddSingleton<IProfileFile, JsonProfileFile>()
             .AddSingleton<ITransportFactory, TcpTransportFactory>()
             .AddSingleton<ITransportFactory, SerialTransportFactory>()
+            .AddSingleton<ISerialPortList, SystemSerialPorts>()
             .AddSingleton<IModbusConnector, ModbusConnector>();
 }

@@ -40,6 +40,7 @@ internal static class CompositionRoot
                 services.GetRequiredService<Workspace>(),
                 services.GetRequiredService<SaveProfile>(),
                 services.GetRequiredService<DeviceSession>(),
+                services.GetRequiredService<ISerialPortList>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
             .AddSingleton<Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel>>(services => (owner, variable, start) => new(

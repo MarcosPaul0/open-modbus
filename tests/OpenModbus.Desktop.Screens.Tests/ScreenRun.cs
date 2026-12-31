@@ -42,7 +42,7 @@ internal sealed class ScreenRun : IDisposable
         _ownFolder = folder is null ? new() : null;
         Folder = folder ?? _ownFolder!;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
-        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders);
+        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders).AddSingleton<ISerialPortList>(Ports);
         var connector = services.Single(service => service.ServiceType == typeof(IModbusConnector)).ImplementationType!;
         services.AddSingleton(provider => new HeldConnector((IModbusConnector)ActivatorUtilities.CreateInstance(provider, connector)));
         services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
@@ -61,6 +61,8 @@ internal sealed class ScreenRun : IDisposable
     public FakeFilePicker Files { get; } = new();
 
     public FakeFolderOpener Folders { get; } = new();
+
+    public FakeSerialPorts Ports { get; } = new();
 
     /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
     public ObservedTime Time { get; } = new();
@@ -117,9 +119,71 @@ internal sealed class ScreenRun : IDisposable
         return shown.IsEffectivelyVisible ? shown.Text : null;
     }
 
-    public void Type(string field, string text)
+    public void Type(string field, string text) => Type(Find<TextBox>(field), text);
+
+    /// <summary>The part of the selector of serial ports where a name is typed.</summary>
+    public TextBox PortBox => Find<ComboBox>("SerialPort").GetVisualDescendants().OfType<TextBox>().Single();
+
+    /// <summary>Chooses the serial type and types the name of the port.</summary>
+    public void TypeSerial(string port)
     {
-        var box = Find<TextBox>(field);
+        Click("TypeRtu");
+        Dispatcher.UIThread.RunJobs();
+        Type(PortBox, port);
+    }
+
+    /// <summary>Opens the list of serial ports with a click on its arrow.</summary>
+    public void OpenPorts()
+    {
+        var selector = Find<ComboBox>("SerialPort");
+        ClickAt(selector, selector.Bounds.Width - 16);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Ports.Names.Count > 0, selector.IsDropDownOpen);
+    }
+
+    /// <summary>Closes the list of serial ports without a choice.</summary>
+    public void ClosePorts()
+    {
+        if (Find<ComboBox>("SerialPort").IsDropDownOpen)
+        {
+            Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.False(Find<ComboBox>("SerialPort").IsDropDownOpen);
+        Assert.True(IsEditing);
+    }
+
+    /// <summary>Clicks a port of the open list.</summary>
+    public void PickPort(string name)
+    {
+        var item = Find<ComboBox>("SerialPort").ContainerFromItem(name)!;
+        var popup = TopLevel.GetTopLevel(item)!;
+        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+        popup.MouseDown(center, MouseButton.Left);
+        popup.MouseUp(center, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public void ChangeLanguage(Language language)
+    {
+        _services.GetRequiredService<Localizer>().Language = language;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>What the open modal shows about a serial connection, from the port to the timeout.</summary>
+    public IReadOnlyList<string?> SerialForm =>
+    [
+        PortBox.Text,
+        $"{Find<ComboBox>("Speed").SelectedItem}",
+        (Find<ComboBox>("Parity").SelectedItem as LocalizedOption)?.Name,
+        $"{Find<ComboBox>("StopBits").SelectedItem}",
+        Find<TextBox>("RtuUnit").Text,
+        Find<TextBox>("RtuTimeout").Text,
+    ];
+
+    private void Type(TextBox box, string text)
+    {
         box.Focus();
         box.SelectAll();
         Window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
@@ -132,9 +196,11 @@ internal sealed class ScreenRun : IDisposable
         Click(Find<Control>(name));
     }
 
-    public void Click(Control control)
+    public void Click(Control control) => ClickAt(control, control.Bounds.Width / 2);
+
+    private void ClickAt(Control control, double x)
     {
-        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value;
+        var center = control.TranslatePoint(new Point(x, control.Bounds.Height / 2), Window)!.Value;
         Window.MouseDown(center, MouseButton.Left);
         Window.MouseUp(center, MouseButton.Left);
     }

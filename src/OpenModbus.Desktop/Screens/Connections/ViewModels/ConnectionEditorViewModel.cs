@@ -23,10 +23,10 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
     private Task<bool> _leaving = Task.FromResult(false);
 
     /// <param name="connection">The connection to change, or null to create one.</param>
-    public ConnectionEditorViewModel(ConnectionProfile? connection, Workspace workspace, SaveProfile saveProfile, DeviceSession session, Questions questions, Localizer localizer)
+    public ConnectionEditorViewModel(ConnectionProfile? connection, Workspace workspace, SaveProfile saveProfile, DeviceSession session, ISerialPortList ports, Questions questions, Localizer localizer)
     {
         (_connection, _workspace, _saveProfile, _session, _questions, _localizer) = (connection, workspace, saveProfile, session, questions, localizer);
-        Form = new(localizer, connection);
+        Form = new(localizer, connection, ports);
         Message = new(localizer);
         localizer.PropertyChanged += (_, _) =>
         {

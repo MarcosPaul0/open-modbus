@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenModbus.Application.Connections;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Connections;
@@ -13,21 +14,29 @@ internal sealed partial class ProfileForm : ObservableObject
 {
     private readonly Localizer _localizer;
     private readonly bool _wasGrouped;
+    private readonly bool _wasRtu;
+
+    // Whether the largest gap is a choice of the user, and not the default of the kind.
+    private bool _hasOwnGap;
+    private bool _isFollowing;
 
     /// <param name="connection">The stored connection that it starts from, or null for a new one.</param>
-    public ProfileForm(Localizer localizer, ConnectionProfile? connection)
+    public ProfileForm(Localizer localizer, ConnectionProfile? connection, ISerialPortList ports)
     {
         _localizer = localizer;
-        var settings = connection?.Settings as TcpSettings;
         var (interval, grouping) = connection?.Reading ?? ReadingOptions.Default;
         Name = new(localizer, connection?.Name.Value ?? "");
-        Host = new(localizer, settings?.Endpoint.Host.Value ?? "");
-        Port = new(localizer, $"{settings?.Endpoint.Port.Value ?? 502}");
-        Unit = new(localizer, $"{settings?.Unit.Value ?? 1}");
-        Timeout = new(localizer, $"{settings?.Timeout.Value ?? 1000}");
+        Tcp = new(localizer, connection?.Settings as TcpSettings);
+        Rtu = new(localizer, connection?.Settings as RtuSettings, ports);
         Interval = new(localizer, $"{interval.Value}");
         IsGrouped = _wasGrouped = grouping.IsOn;
         LargestGap = new(localizer, $"{grouping.LargestGap}");
+
+        // The saved gap stays as it is while the form takes the saved kind.
+        _hasOwnGap = true;
+        IsRtu = _wasRtu = connection?.Settings is RtuSettings;
+        _hasOwnGap = connection is not null && grouping.LargestGap != Chosen.DefaultGap;
+        LargestGap.PropertyChanged += (_, change) => _hasOwnGap |= change.PropertyName == nameof(InputField.Text) && !_isFollowing;
         MaxRegisters = new(localizer, $"{grouping.MaxRegisters}");
         MaxBits = new(localizer, $"{grouping.MaxBits}");
         localizer.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Texts));
@@ -37,13 +46,20 @@ internal sealed partial class ProfileForm : ObservableObject
 
     public InputField Name { get; }
 
-    public InputField Host { get; }
+    /// <summary>What is typed for each kind stays there while the other one is chosen.</summary>
+    public TcpForm Tcp { get; }
 
-    public InputField Port { get; }
+    public RtuForm Rtu { get; }
 
-    public InputField Unit { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTcp))]
+    public partial bool IsRtu { get; set; }
 
-    public InputField Timeout { get; }
+    public bool IsTcp
+    {
+        get => !IsRtu;
+        set => IsRtu = !value;
+    }
 
     /// <summary>How often a variable without an interval of its own is read.</summary>
     public InputField Interval { get; }
@@ -65,7 +81,10 @@ internal sealed partial class ProfileForm : ObservableObject
     /// <summary>Whether something typed would be lost with the form.</summary>
     public bool IsChanged =>
         IsGrouped != _wasGrouped
-        || new[] { Name, Host, Port, Unit, Timeout, Interval, LargestGap, MaxRegisters, MaxBits }.Any(typed => typed.IsChanged);
+        || IsRtu != _wasRtu
+        || Tcp.IsChanged
+        || Rtu.IsChanged
+        || new[] { Name, Interval, LargestGap, MaxRegisters, MaxBits }.Any(typed => typed.IsChanged);
 
     public ProfileName? CreateName() => Name.Check(ProfileName.Create(Name.Text), texts => texts.NameLength(ProfileName.MaxLength));
 
@@ -94,15 +113,19 @@ internal sealed partial class ProfileForm : ObservableObject
         ShowsAdvanced = true;
     }
 
-    public ConnectionSettings? CreateSettings()
+    /// <summary>The settings of the chosen kind, or null after marking every wrong field of it.</summary>
+    public ConnectionSettings? CreateSettings() => Chosen.Create();
+
+    private SettingsForm Chosen => IsRtu ? Rtu : Tcp;
+
+    partial void OnIsRtuChanged(bool value)
     {
-        var host = Host.Check(ServerHost.Create(Host.Text), texts => texts.HostRequired);
-        var port = Port.Check(TcpPort.Create(Port.Number), texts => texts.AcceptedRange(TcpPort.Min, TcpPort.Max));
-        var unit = Unit.Check(UnitId.Create(Unit.Number), texts => texts.AcceptedRange(UnitId.Min, UnitId.Max));
-        var timeout = Timeout.Check(ResponseTimeout.Create(Timeout.Number), texts => texts.AcceptedRange(ResponseTimeout.Min, ResponseTimeout.Max));
-        return host is null || port is null || unit is null || timeout is null
-            ? null
-            : new TcpSettings(new TcpEndpoint(host, port), unit, timeout);
+        if (!_hasOwnGap)
+        {
+            _isFollowing = true;
+            LargestGap.Text = $"{Chosen.DefaultGap}";
+            _isFollowing = false;
+        }
     }
 
     [RelayCommand]

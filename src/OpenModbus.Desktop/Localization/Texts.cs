@@ -20,6 +20,17 @@ internal abstract class Texts
     public abstract string Host { get; }
     public abstract string Port { get; }
     public abstract string UnitId { get; }
+    public abstract string ConnectionType { get; }
+    public abstract string Tcp { get; }
+    public abstract string Rtu { get; }
+    public abstract string SerialPort { get; }
+    public abstract string SerialPortRequired { get; }
+    public abstract string NoSerialPort { get; }
+    public abstract string Speed { get; }
+    public abstract string Parity { get; }
+    public abstract string ParityName(SerialParity parity);
+    public abstract string DataBits { get; }
+    public abstract string StopBits { get; }
     public abstract string Timeout { get; }
     public abstract string Connected { get; }
     public abstract string Reconnecting { get; }
@@ -31,12 +42,13 @@ internal abstract class Texts
     public abstract string DisconnectWarning(string connection);
     public abstract string NotConnected(string connection, string reason);
 
-    /// <summary>Host, port and Unit ID. The brackets tell an IPv6 address from its port.</summary>
+    /// <summary>Where the device is, and its Unit ID. The brackets tell an IPv6 address from its port.</summary>
     public string Server(ConnectionSettings settings) => $"{AddressOf(settings)} · {UnitId} {settings.Unit.Value}";
 
     private static string AddressOf(ConnectionSettings settings) => settings switch
     {
         TcpSettings { Endpoint: var (host, port) } => $"{(host.Value.Contains(':') ? $"[{host.Value}]" : host.Value)}:{port.Value}",
+        RtuSettings { Line: var line } => $"{line.Port.Value} · {line.Speed.Value} {line.Format}",
         _ => throw new ArgumentOutOfRangeException(nameof(settings)),
     };
 

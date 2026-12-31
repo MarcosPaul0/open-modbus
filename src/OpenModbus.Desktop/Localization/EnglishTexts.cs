@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
@@ -16,6 +17,25 @@ internal sealed class EnglishTexts : Texts
     public override string Host => "Host";
     public override string Port => "Port";
     public override string UnitId => "Unit ID";
+    public override string ConnectionType => "Type";
+    public override string Tcp => "TCP";
+    public override string Rtu => "RTU";
+    public override string SerialPort => "Serial port";
+    public override string SerialPortRequired => "Enter the name of a serial port";
+    public override string NoSerialPort => "No serial port was found. Connect the adapter, or type the name.";
+    public override string Speed => "Speed (bps)";
+    public override string Parity => "Parity";
+
+    public override string ParityName(SerialParity parity) => parity switch
+    {
+        SerialParity.Even => "Even",
+        SerialParity.Odd => "Odd",
+        SerialParity.None => "None",
+        _ => throw new ArgumentOutOfRangeException(nameof(parity)),
+    };
+
+    public override string DataBits => "Data bits";
+    public override string StopBits => "Stop bits";
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Connected";
     public override string Reconnecting => "Reconnecting";
