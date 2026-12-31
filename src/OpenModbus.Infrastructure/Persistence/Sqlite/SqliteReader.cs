@@ -11,6 +11,8 @@ namespace OpenModbus.Infrastructure.Persistence;
 internal static class SqliteReader
 {
     private const string ReadPlanColumns = "interval_ms, is_grouped, largest_gap, max_registers, max_bits";
+    private const string ConnectionColumns = "tcp_server.host, tcp_server.port, serial_line.port, baud_rate, parity, stop_bits";
+    private const string ConnectionTables = "LEFT JOIN tcp_server ON tcp_server.profile_id = profile.id LEFT JOIN serial_line ON serial_line.profile_id = profile.id";
 
     public static LoadOutcome.Loaded Read(SqliteConnection connection, long version)
     {
@@ -34,8 +36,9 @@ internal static class SqliteReader
         var variables = version >= SqliteSchema.VariablesVersion ? ReadVariables(connection, version, only) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
         List<ConnectionProfile> profiles = [];
         using var command = connection.Command($"""
-            SELECT id, name, type, host, port, unit_id, timeout_ms, {(version == SqliteSchema.FormatVersion ? ReadPlanColumns : "1000, 1, 50, 125, 2000")}
-            FROM profile {(only is null ? "" : "WHERE id = $only")}
+            SELECT id, name, type, unit_id, timeout_ms, {(version >= SqliteSchema.ReadPlanVersion ? ReadPlanColumns : "1000, 1, 50, 125, 2000")},
+              {(version >= SqliteSchema.SerialVersion ? ConnectionColumns : "host, port, NULL, NULL, NULL, NULL")}
+            FROM profile {(version >= SqliteSchema.SerialVersion ? ConnectionTables : "")} {(only is null ? "" : "WHERE id = $only")}
             """, ("$only", StoredTexts.Of(only)));
         using var row = command.ExecuteReader();
         while (row.Read())
@@ -52,7 +55,7 @@ internal static class SqliteReader
         List<OwnedVariable> variables = [];
         using var command = connection.Command($"""
             SELECT id, profile_id, name, description, area, address, address_base, interpretation,
-              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed, {(version == SqliteSchema.FormatVersion ? "interval_ms" : "NULL")}
+              register_order, bit, registers, swaps_bytes, scale, value_offset, decimals, unit, is_observed, {(version >= SqliteSchema.ReadPlanVersion ? "interval_ms" : "NULL")}
             FROM variable {(only is null ? "" : "WHERE profile_id = $only")}
             """, ("$only", StoredTexts.Of(only)));
         using var row = command.ExecuteReader();
@@ -87,20 +90,23 @@ internal static class SqliteReader
 
     private static int? Whole(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetInt32(column);
 
-    private static TcpSettings ReadSettings(SqliteDataReader row)
+    private static ConnectionSettings ReadSettings(SqliteDataReader row)
     {
-        var type = row.GetString(2);
-        return type == StoredTexts.Tcp
-            ? new(
-                new(Valid(ServerHost.Create(row.GetString(3))), Valid(TcpPort.Create(row.GetInt32(4)))),
-                Valid(UnitId.Create(row.GetInt32(5))),
-                Valid(ResponseTimeout.Create(row.GetInt32(6))))
-            : throw new FormatException($"Unknown connection type: {type}");
+        var stored = new StoredConnection(row.GetString(2), row.GetInt32(3), row.GetInt32(4))
+        {
+            Host = Text(row, 10),
+            Port = Whole(row, 11),
+            SerialPort = Text(row, 12),
+            BaudRate = Whole(row, 13),
+            Parity = Text(row, 14),
+            StopBits = Whole(row, 15),
+        };
+        return stored.ToSettings() ?? throw new FormatException($"Invalid stored connection of type {stored.Type}");
     }
 
     private static ReadingOptions ReadReading(SqliteDataReader row) => new(
-        Valid(ReadInterval.Create(row.GetInt32(7))),
-        Valid(Grouping.Create(row.GetInt32(8) != 0, row.GetInt32(9), row.GetInt32(10), row.GetInt32(11))));
+        Valid(ReadInterval.Create(row.GetInt32(5))),
+        Valid(Grouping.Create(row.GetInt32(6) != 0, row.GetInt32(7), row.GetInt32(8), row.GetInt32(9))));
 
     private static T Valid<T>(Result<T> result)
         where T : class => result.Value ?? throw new FormatException($"Invalid stored value: {result.Error}");

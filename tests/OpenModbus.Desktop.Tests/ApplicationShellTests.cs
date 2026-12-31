@@ -96,9 +96,9 @@ public sealed class ApplicationRun
         connections.NewCommand.Execute(null);
         var editor = connections.Editor!;
         editor.Form.Name.Text = "Boiler";
-        editor.Form.Host.Text = SimulatedServer.Host;
-        editor.Form.Port.Text = $"{server.Port}";
-        editor.Form.Timeout.Text = "60000";
+        editor.Form.Tcp.Host.Text = SimulatedServer.Host;
+        editor.Form.Tcp.Port.Text = $"{server.Port}";
+        editor.Form.Tcp.Timeout.Text = "60000";
         await editor.SaveCommand.ExecuteAsync(null);
         await connections.ConnectCommand.ExecuteAsync(connections.Connections[0].Connection);
         var reading = shown.OpenConnection.Reading;

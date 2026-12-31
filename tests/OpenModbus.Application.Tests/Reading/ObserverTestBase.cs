@@ -10,13 +10,14 @@ namespace OpenModbus.Application.Tests.Reading;
 /// <summary>An observation over a device that the test answers and a clock that the test moves.</summary>
 public abstract class ObserverTestBase : IAsyncLifetime
 {
-    private readonly FakeConnector _connector = new();
+    private readonly FakeConnector _connector;
     private readonly SemaphoreSlim _changed = new(0);
 
     protected ObserverTestBase()
     {
+        _connector = new() { Time = Time };
         Device = new(_connector);
-        Session = new(_connector, Time);
+        Session = new DeviceSession(_connector);
         Observer = new(Session, Time, Log);
         Observer.Changed += (_, _) => _changed.Release();
         Log.Written += (_, _) => _changed.Release();

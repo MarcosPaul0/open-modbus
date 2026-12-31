@@ -11,9 +11,9 @@ namespace OpenModbus.Infrastructure.Tests.Modbus;
 /// <summary>The real adapter against a simulated server.</summary>
 public abstract class ModbusTestBase : IDisposable
 {
-    private readonly FluentModbusConnector _connector;
+    private readonly ModbusConnector _connector;
 
-    protected ModbusTestBase() => _connector = new FluentModbusConnector(Time);
+    protected ModbusTestBase() => _connector = new([new TcpTransportFactory()], Time);
 
     /// <summary>Stands still until a test advances it.</summary>
     protected FakeTimeProvider Time { get; } = new();
@@ -31,17 +31,20 @@ public abstract class ModbusTestBase : IDisposable
     }
 
     protected Task<ConnectOutcome> ConnectAsync(string host, int port) =>
-        _connector.ConnectAsync(new TcpEndpoint(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!), Timeout, Token);
+        _connector.ConnectAsync(Settings(host, port), Token);
+
+    private protected static TcpSettings Settings(string host, int port) =>
+        new(new(ServerHost.Create(host).Value!, TcpPort.Create(port).Value!), UnitId.Create(1).Value!, Timeout);
 
     protected async Task<IModbusConnection> OpenAsync() =>
         Assert.IsType<ConnectOutcome.Opened>(await ConnectAsync(SimulatedServer.Host, Server.Port)).Connection;
 
-    protected static Task<ReadOutcome> ReadAsync(IModbusConnection connection, ModbusArea area, int start, int quantity, int unit = 1, CancellationToken? token = null) =>
-        connection.ReadAsync(
+    protected static async Task<ReadOutcome> ReadAsync(IModbusConnection connection, ModbusArea area, int start, int quantity, int unit = 1, CancellationToken? token = null) =>
+        (await connection.ReadAsync(
             UnitId.Create(unit).Value!,
             ReadRange.Create(area, ModbusAddress.Create(start, AddressBase.Zero).Value!, quantity).Value!,
             Timeout,
-            token ?? Token);
+            token ?? Token)).Outcome;
 
     protected async Task<ReadOutcome> ReadAsync(ModbusArea area, int start, int quantity, int unit = 1)
     {

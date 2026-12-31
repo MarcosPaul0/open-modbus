@@ -9,7 +9,7 @@ namespace OpenModbus.Application.Connections;
 /// Owns the connection to one device, keeps it open between reads and runs one operation at a time.
 /// A second one waits for its turn, and what the user asks for goes before what repeats by itself.
 /// </summary>
-public sealed class DeviceSession(IModbusConnector connector, TimeProvider time) : IDisposable
+public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 {
     private const byte GatewayPathUnavailable = 0x0A;
     private const byte GatewayTargetFailed = 0x0B;
@@ -23,7 +23,7 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
     private readonly Lock _gate = new();
     private IModbusConnection? _connection;
     private readonly Turns _turns = new();
-    private TcpSettings? _settings;
+    private ConnectionSettings? _settings;
     private bool _hasAnswered;
 
     /// <summary>A connection was opened or closed. It may come from any thread.</summary>
@@ -40,15 +40,15 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
     /// <summary>Over how many of them the device answered at least once, also by refusing a request.</summary>
     public int Answered { get; private set; }
 
-    /// <summary>Closes any open connection and opens a new one. It sends no request.</summary>
+    /// <summary>Closes any open connection and opens a new one. It sends no request, unless the device must prove that it is there.</summary>
     /// <returns>Why the connection did not open, or null when it did.</returns>
-    public Task<ConnectionFailure?> ConnectAsync(TcpSettings settings, CancellationToken cancellationToken) =>
+    public Task<ConnectionFailure?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken) =>
         RunAloneAsync(
             isUser: true,
             token =>
             {
                 Close(null);
-                return OpenAsync(settings, token);
+                return OpenAsync(settings, settings.Rules.ProvesDevice, token);
             },
             () => ConnectionFailure.Cancelled,
             cancellationToken);
@@ -56,18 +56,18 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
     /// <summary>Opens a connection, unless one is open already when the turn comes.</summary>
     /// <param name="isUser">Whether the user waits for it.</param>
     /// <returns>Why there is no open connection, or null when there is one.</returns>
-    public Task<ConnectionFailure?> OpenIfClosedAsync(TcpSettings settings, bool isUser, CancellationToken cancellationToken) =>
+    public Task<ConnectionFailure?> OpenIfClosedAsync(ConnectionSettings settings, bool isUser, CancellationToken cancellationToken) =>
         RunAloneAsync(
             isUser,
-            token => _connection is null ? OpenAsync(settings, token) : Task.FromResult<ConnectionFailure?>(null),
+            token => _connection is null ? OpenAsync(settings, settings.Rules.ProvesDevice, token) : Task.FromResult<ConnectionFailure?>(null),
             () => ConnectionFailure.Cancelled,
             cancellationToken);
 
     /// <summary>Reads for the user, and opens the connection first when there is none.</summary>
-    public Task<ReadOutcome> ReadAsync(TcpSettings settings, ReadRange range, CancellationToken cancellationToken) =>
+    public Task<ReadOutcome> ReadAsync(ConnectionSettings settings, ReadRange range, CancellationToken cancellationToken) =>
         RunAloneAsync<ReadOutcome>(
             isUser: true,
-            token => ReadCoreAsync(settings, range, token),
+            token => ReadCoreAsync(settings, range, provesDevice: settings.Rules.ProvesDevice, token),
             () =>
             {
                 // Cancelling a read closes the connection, also when the device is busy with the request of someone else.
@@ -81,7 +81,7 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
     public Task<ReadOutcome?> ReadIfOpenAsync(ReadRange range, CancellationToken cancellationToken) =>
         RunAloneAsync(
             isUser: true,
-            token => ReadIfOpenCoreAsync(range, token),
+            async token => (await ReadIfOpenCoreAsync(range, token).ConfigureAwait(false))?.Outcome,
             () => new ReadOutcome.Failed(ConnectionFailure.Cancelled),
             cancellationToken);
 
@@ -89,17 +89,12 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
     public Task<TimedOutcome?> ObserveAsync(ReadRange range, CancellationToken cancellationToken) =>
         RunAloneAsync(
             isUser: false,
-            async token =>
-            {
-                var sent = time.GetTimestamp();
-                var outcome = await ReadIfOpenCoreAsync(range, token).ConfigureAwait(false);
-                return outcome is null ? null : new TimedOutcome(outcome, time.GetElapsedTime(sent));
-            },
+            token => ReadIfOpenCoreAsync(range, token),
             () => new TimedOutcome(new ReadOutcome.Failed(ConnectionFailure.Cancelled), TimeSpan.Zero),
             cancellationToken);
 
     /// <summary>Opens a new connection, reads one register to prove that the device answers, and closes it.</summary>
-    public Task<TestOutcome> TestAsync(TcpSettings settings, CancellationToken cancellationToken) =>
+    public Task<TestOutcome> TestAsync(ConnectionSettings settings, CancellationToken cancellationToken) =>
         RunAloneAsync<TestOutcome>(
             isUser: true,
             token => TestCoreAsync(settings, token),
@@ -143,9 +138,9 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
         }
     }
 
-    private async Task<ReadOutcome> ReadCoreAsync(TcpSettings settings, ReadRange range, CancellationToken cancellationToken)
+    private async Task<ReadOutcome> ReadCoreAsync(ConnectionSettings settings, ReadRange range, bool provesDevice, CancellationToken cancellationToken)
     {
-        if (_settings?.Endpoint != settings.Endpoint)
+        if (_settings?.HasSameTarget(settings) != true)
         {
             Close(null);
         }
@@ -154,7 +149,7 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
             Close(ConnectionFailure.MalformedResponse);
         }
 
-        if (_connection is null && await OpenAsync(settings, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (_connection is null && await OpenAsync(settings, provesDevice, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return new ReadOutcome.Failed(refused);
         }
@@ -165,7 +160,7 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
             return new ReadOutcome.Failed(ConnectionFailure.Cancelled);
         }
 
-        var outcome = await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
+        var (outcome, _) = await RequestAsync(connection, settings, range, cancellationToken).ConfigureAwait(false);
         if (outcome is ReadOutcome.Failed(var failure))
         {
             // A late response would otherwise become the answer to the next request.
@@ -179,10 +174,10 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
         return outcome;
     }
 
-    private async Task<ReadOutcome?> ReadIfOpenCoreAsync(ReadRange range, CancellationToken cancellationToken)
+    private async Task<TimedOutcome?> ReadIfOpenCoreAsync(ReadRange range, CancellationToken cancellationToken)
     {
         IModbusConnection? connection;
-        TcpSettings? settings;
+        ConnectionSettings? settings;
         lock (_gate)
         {
             (connection, settings) = (_connection, _settings);
@@ -193,34 +188,86 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
             return null;
         }
 
-        var outcome = connection.HasUnexpectedData
-            ? new ReadOutcome.Failed(ConnectionFailure.MalformedResponse)
-            : await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
-        if (outcome is not ReadOutcome.Failed(var failure))
+        var answer = connection.HasUnexpectedData
+            ? new TimedOutcome(new ReadOutcome.Failed(ConnectionFailure.MalformedResponse), TimeSpan.Zero)
+            : await RequestAsync(connection, settings, range, cancellationToken).ConfigureAwait(false);
+        if (answer.Outcome is not ReadOutcome.Failed(var failure))
         {
             CountAnswer();
-            return outcome;
+            return answer;
         }
 
         // The read also fails when the user closes the connection under it, and then it is not the cause.
-        return Close(failure) ? outcome : null;
+        return Close(failure) ? answer : null;
+    }
+
+    /// <summary>Sends a request, and again when its answer is lost and the kind of connection expects that to happen.</summary>
+    /// <returns>How the last attempt ended, and the time of that one alone.</returns>
+    private static async Task<TimedOutcome> RequestAsync(IModbusConnection connection, ConnectionSettings settings, ReadRange range, CancellationToken cancellationToken)
+    {
+        for (var left = settings.Rules.Repetitions; ; left--)
+        {
+            var answer = await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
+            if (left == 0 || answer.Outcome is not ReadOutcome.Failed(ConnectionFailure.ResponseTimeout or ConnectionFailure.MalformedResponse))
+            {
+                return answer;
+            }
+        }
     }
 
     /// <returns>Why the connection did not open, or null when it is open and kept.</returns>
-    private async Task<ConnectionFailure?> OpenAsync(TcpSettings settings, CancellationToken cancellationToken) =>
-        await connector.ConnectAsync(settings.Endpoint, settings.Timeout, cancellationToken).ConfigureAwait(false) switch
+    /// <param name="provesDevice">Whether the device must answer before the connection counts as open.</param>
+    private async Task<ConnectionFailure?> OpenAsync(ConnectionSettings settings, bool provesDevice, CancellationToken cancellationToken)
+    {
+        switch (await connector.ConnectAsync(settings, cancellationToken).ConfigureAwait(false))
         {
-            ConnectOutcome.Opened(var opened) => TryKeep(opened, settings) ? null : ConnectionFailure.Cancelled,
-            ConnectOutcome.Failed(var failure) => failure,
-            _ => throw new UnreachableException(),
+            case ConnectOutcome.Failed(var failure):
+                return failure;
+            case ConnectOutcome.Opened(var opened):
+                var isKept = false;
+                try
+                {
+                    if (provesDevice && await ProveAsync(opened, settings, cancellationToken).ConfigureAwait(false) is { } silence)
+                    {
+                        return silence;
+                    }
+
+                    isKept = TryKeep(opened, settings);
+                    if (isKept && provesDevice)
+                    {
+                        CountAnswer();
+                    }
+
+                    return isKept ? null : ConnectionFailure.Cancelled;
+                }
+                finally
+                {
+                    if (!isKept)
+                    {
+                        opened.Dispose();
+                    }
+                }
+
+            default:
+                throw new UnreachableException();
+        }
+    }
+
+    /// <returns>Why the device cannot be used, or null when it answered, also by refusing the address.</returns>
+    private static async Task<ConnectionFailure?> ProveAsync(IModbusConnection connection, ConnectionSettings settings, CancellationToken cancellationToken) =>
+        (await RequestAsync(connection, settings, _testRange, cancellationToken).ConfigureAwait(false)).Outcome switch
+        {
+            ReadOutcome.Failed(var failure) => failure,
+            ReadOutcome.DeviceException(GatewayPathUnavailable or GatewayTargetFailed) => ConnectionFailure.DeviceUnreachable,
+            _ => null,
         };
 
-    private async Task<TestOutcome> TestCoreAsync(TcpSettings settings, CancellationToken cancellationToken)
+    private async Task<TestOutcome> TestCoreAsync(ConnectionSettings settings, CancellationToken cancellationToken)
     {
         Close(null);
         try
         {
-            return await ReadCoreAsync(settings, _testRange, cancellationToken).ConfigureAwait(false) switch
+            return await ReadCoreAsync(settings, _testRange, provesDevice: false, cancellationToken).ConfigureAwait(false) switch
             {
                 ReadOutcome.Values => new TestOutcome.Succeeded(),
                 ReadOutcome.DeviceException(GatewayPathUnavailable or GatewayTargetFailed) gateway => new TestOutcome.GatewayFailed(gateway.Code),
@@ -236,13 +283,12 @@ public sealed class DeviceSession(IModbusConnector connector, TimeProvider time)
         }
     }
 
-    private bool TryKeep(IModbusConnection connection, TcpSettings settings)
+    private bool TryKeep(IModbusConnection connection, ConnectionSettings settings)
     {
         lock (_gate)
         {
             if (_closing.IsCancellationRequested)
             {
-                connection.Dispose();
                 return false;
             }
 

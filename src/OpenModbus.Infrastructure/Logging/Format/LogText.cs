@@ -32,7 +32,14 @@ internal static class LogText
         return $"{at.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", CultureInfo.InvariantCulture)} {text}\n";
     }
 
-    private static string Of(ProfileName connection, TcpEndpoint server) => $"connection={Quote(connection.Value)} server={Quote($"{server.Host.Value}:{server.Port.Value}")}";
+    private static string Of(ProfileName connection, ConnectionSettings server) => $"connection={Quote(connection.Value)} {Of(server)}";
+
+    private static string Of(ConnectionSettings server) => server switch
+    {
+        TcpSettings tcp => $"server={Quote($"{tcp.Endpoint.Host.Value}:{tcp.Endpoint.Port.Value}")}",
+        RtuSettings { Line: var line } => $"port={Quote(line.Port.Value)} line={Quote($"{line.Speed.Value} {line.Format}")}",
+        _ => throw new ArgumentOutOfRangeException(nameof(server)),
+    };
 
     private static string Of(ProfileName connection, VariableName variable, ModbusArea area, ModbusAddress address) =>
         $"connection={Quote(connection.Value)} variable={Quote(variable.Value)} type={area} address={address.Value}";

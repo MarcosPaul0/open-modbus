@@ -23,10 +23,10 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
     private Task<bool> _leaving = Task.FromResult(false);
 
     /// <param name="connection">The connection to change, or null to create one.</param>
-    public ConnectionEditorViewModel(ConnectionProfile? connection, Workspace workspace, SaveProfile saveProfile, DeviceSession session, Questions questions, Localizer localizer)
+    public ConnectionEditorViewModel(ConnectionProfile? connection, Workspace workspace, SaveProfile saveProfile, DeviceSession session, ISerialPortList ports, Questions questions, Localizer localizer)
     {
         (_connection, _workspace, _saveProfile, _session, _questions, _localizer) = (connection, workspace, saveProfile, session, questions, localizer);
-        Form = new(localizer, connection);
+        Form = new(localizer, connection, ports);
         Message = new(localizer);
         localizer.PropertyChanged += (_, _) =>
         {
@@ -111,7 +111,7 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
         IsTesting = true;
         try
         {
-            Show(await _session.TestAsync(settings, cancellationToken), settings.Unit.Value, settings.Timeout.Value);
+            Show(await _session.TestAsync(settings, cancellationToken), settings);
         }
         finally
         {
@@ -161,7 +161,7 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
             ButtonVariant.Destructive)) == Answer.Confirm;
     }
 
-    private void Show(TestOutcome outcome, int unit, int timeout)
+    private void Show(TestOutcome outcome, ConnectionSettings settings)
     {
         if (outcome is TestOutcome.Succeeded)
         {
@@ -172,8 +172,8 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
         Message.ShowFailure(outcome switch
         {
             TestOutcome.GatewayFailed(var code) => texts => texts.TestFailed(texts.DeviceException(code)),
-            TestOutcome.NoAnswer => texts => texts.TestNoAnswer(unit, timeout),
-            TestOutcome.Failed(var failure) => texts => texts.Failure(failure, timeout),
+            TestOutcome.NoAnswer => texts => texts.TestNoAnswer(settings.Unit.Value, settings.Timeout.Value),
+            TestOutcome.Failed(var failure) => texts => texts.Failure(failure, settings),
             _ => throw new UnreachableException(),
         });
     }

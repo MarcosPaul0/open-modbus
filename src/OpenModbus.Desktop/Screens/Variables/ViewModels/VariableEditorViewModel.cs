@@ -150,11 +150,11 @@ internal sealed partial class VariableEditorViewModel : ObservableObject
                     Message.ShowFailure(texts => texts.DeviceException(code));
                     break;
                 case ReadOutcome.Failed(var failure):
-                    Message.ShowFailure(texts => texts.Failure(failure, _owner.Settings.Timeout.Value));
+                    Message.ShowFailure(texts => texts.Failure(failure, _owner.Settings));
                     break;
                 case null when _session.Drop is { } drop:
                     // The connection dropped with the request of an observed variable, while the test waited for its turn.
-                    Message.ShowFailure(texts => texts.Failure(drop, _owner.Settings.Timeout.Value));
+                    Message.ShowFailure(texts => texts.Failure(drop, _owner.Settings));
                     break;
             }
         }

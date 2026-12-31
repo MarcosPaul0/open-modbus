@@ -9,5 +9,6 @@ public interface IModbusConnection : IDisposable
     /// <summary>True when bytes arrived that no request asked for. The next read could take them as its answer.</summary>
     bool HasUnexpectedData { get; }
 
-    Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken);
+    /// <returns>How it ended, and the time from the sending to the answer.</returns>
+    Task<TimedOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken);
 }

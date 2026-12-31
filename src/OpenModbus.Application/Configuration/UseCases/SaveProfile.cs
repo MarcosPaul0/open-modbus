@@ -7,7 +7,7 @@ namespace OpenModbus.Application.Configuration;
 public sealed class SaveProfile(Workspace workspace)
 {
     /// <param name="id">The profile to change, or null to create one.</param>
-    public Task<SaveOutcome> ExecuteAsync(ProfileId? id, ProfileName name, TcpSettings settings, ReadingOptions reading) =>
+    public Task<SaveOutcome> ExecuteAsync(ProfileId? id, ProfileName name, ConnectionSettings settings, ReadingOptions reading) =>
         workspace.RunAloneAsync<SaveOutcome>(async () =>
         {
             if (workspace.Profiles.Any(other => other.Id != id && other.Name.Key == name.Key))

@@ -25,7 +25,7 @@ Create `tests/OpenModbus.<Layer>.Tests` with the first code of that layer, and a
 - A bug fix starts with a test that fails.
 - Never delete, skip or weaken a test to make the suite pass.
 - Do not wait with `Task.Delay`; control the time with a fake `TimeProvider`.
-- A test that needs a real device or serial port does not belong in the default suite.
+- A test that needs a real device or serial port does not belong in the default suite. A virtual port that the test makes by itself, with `PseudoTerminal`, does; it runs only on Linux.
 - A rule that forbids something also needs a sample that breaks it, to prove that the rule detects it.
 
 ## Coverage

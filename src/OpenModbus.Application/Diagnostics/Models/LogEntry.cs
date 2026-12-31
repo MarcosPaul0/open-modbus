@@ -12,17 +12,17 @@ public abstract record LogEntry
     {
     }
 
-    public sealed record Dropped(ProfileName Connection, TcpEndpoint Server, ConnectionFailure Cause) : LogEntry;
+    public sealed record Dropped(ProfileName Connection, ConnectionSettings Server, ConnectionFailure Cause) : LogEntry;
 
     /// <summary>The first attempt that failed for this reason.</summary>
-    public sealed record AttemptFailed(ProfileName Connection, TcpEndpoint Server, ConnectionFailure Reason) : LogEntry;
+    public sealed record AttemptFailed(ProfileName Connection, ConnectionSettings Server, ConnectionFailure Reason) : LogEntry;
 
     /// <param name="Attempts">How many were made. None when something else opened it.</param>
-    public sealed record Reopened(ProfileName Connection, TcpEndpoint Server, int Attempts) : LogEntry;
+    public sealed record Reopened(ProfileName Connection, ConnectionSettings Server, int Attempts) : LogEntry;
 
     /// <summary>The connection stays closed.</summary>
     /// <param name="IsByUser">Whether the user left it, and the limit was not reached.</param>
-    public sealed record AttemptsEnded(ProfileName Connection, TcpEndpoint Server, int Attempts, bool IsByUser) : LogEntry;
+    public sealed record AttemptsEnded(ProfileName Connection, ConnectionSettings Server, int Attempts, bool IsByUser) : LogEntry;
 
     public sealed record VariableRefused(ProfileName Connection, VariableName Variable, ModbusArea Area, ModbusAddress Address, byte Code) : LogEntry;
 

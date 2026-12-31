@@ -19,13 +19,13 @@ public sealed class StoredConfigurationTests : StoreTestBase
         Assert.Equal([boiler, pump], loaded.Profiles.OrderBy(profile => profile.Name.Value));
     }
 
-    [Fact(DisplayName = "PROF-24 the configuration is a SQLite database with format version 3, a profile of type tcp and nothing else in the folder")]
+    [Fact(DisplayName = "PROF-24 the configuration is a SQLite database with format version 4, a profile of type tcp and nothing else in the folder")]
     public async Task HasFormatVersion()
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
 
         Assert.Equal([DatabasePath], Directory.GetFiles(Folder.Path));
-        Assert.Equal(3L, Query("PRAGMA user_version"));
+        Assert.Equal(4L, Query("PRAGMA user_version"));
         Assert.Equal("tcp", Query("SELECT type FROM profile"));
     }
 

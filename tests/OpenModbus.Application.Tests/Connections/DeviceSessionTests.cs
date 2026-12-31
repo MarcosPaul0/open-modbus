@@ -10,7 +10,7 @@ public sealed class DeviceSessionTests
     private readonly FakeConnector _connector = new();
     private readonly DeviceSession _session;
 
-    public DeviceSessionTests() => _session = new DeviceSession(_connector, TimeProvider.System);
+    public DeviceSessionTests() => _session = new DeviceSession(_connector);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

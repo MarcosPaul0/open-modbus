@@ -17,6 +17,7 @@ src/
     Connections/                  connection profiles and transport settings
       Entities/
       ValueObjects/
+      Enums/
       Services/
     Variables/                    variable, address, interpretation of its registers, value, quality
       Entities/
@@ -53,8 +54,9 @@ src/
     Alerts/                       planned: same context as in Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
-    Modbus/                       FluentModbus client for TCP; planned: RTU
-      Adapters/                   what implements the ports
+    Modbus/                       connections over FluentModbus
+      Adapters/                   what implements the ports, for any kind of connection
+      Transports/                 one factory per kind: its channel, its frames and the meaning of its errors
       Protocol/                   frames, deadlines and the meaning of each failure
       Exceptions/
     Persistence/                  configuration on the disk; beside the folders, what both formats share
@@ -92,7 +94,7 @@ tests/
   OpenModbus.Desktop.Tests/       composition root and the life of the application
   OpenModbus.Desktop.Screens.Tests/ screens, used through mouse and keyboard, without a display
   OpenModbus.QualityGates/        limits of coverage, a program that the pull requests run
-  OpenModbus.Simulator/           simulated Modbus server, a program that the tests also use
+  OpenModbus.Simulator/           simulated Modbus device, over TCP or a serial port, a program that the tests also use
 ```
 
 ## Kind folders

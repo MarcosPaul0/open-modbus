@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
@@ -16,6 +17,25 @@ internal sealed class PortugueseTexts : Texts
     public override string Host => "Host";
     public override string Port => "Porta";
     public override string UnitId => "Unit ID";
+    public override string ConnectionType => "Tipo";
+    public override string Tcp => "TCP";
+    public override string Rtu => "RTU";
+    public override string SerialPort => "Porta serial";
+    public override string SerialPortRequired => "Informe o nome de uma porta serial";
+    public override string NoSerialPort => "Nenhuma porta serial encontrada. Conecte o adaptador ou digite o nome.";
+    public override string Speed => "Velocidade (bps)";
+    public override string Parity => "Paridade";
+
+    public override string ParityName(SerialParity parity) => parity switch
+    {
+        SerialParity.Even => "Par",
+        SerialParity.Odd => "Ímpar",
+        SerialParity.None => "Nenhuma",
+        _ => throw new ArgumentOutOfRangeException(nameof(parity)),
+    };
+
+    public override string DataBits => "Bits de dados";
+    public override string StopBits => "Bits de parada";
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Conectada";
     public override string Reconnecting => "Reconectando";
@@ -211,6 +231,12 @@ internal sealed class PortugueseTexts : Texts
     public override string ResponseTimeout(int milliseconds) => $"O dispositivo não respondeu em {milliseconds} ms";
     public override string ClosedByServer => "O servidor fechou a conexão";
     public override string MalformedResponse => "A resposta do dispositivo está malformada";
+    public override string DeviceUnreachable => "O gateway não alcançou o dispositivo";
+    public override string PortNotFound(string port) => $"A porta serial {port} não existe";
+    public override string PortInUse(string port) => $"A porta serial {port} está em uso por outro programa";
+    public override string PortDenied(string port) => $"Sem permissão para usar a porta serial {port}";
+    public override string PortLost(string port) => $"A porta serial {port} desapareceu";
+    protected override string PortGroup => "No Linux, seu usuário precisa pertencer ao grupo dono da porta";
     public override string Cancelled => "Cancelado";
     public override string ConnectionFailed => "A conexão falhou";
 

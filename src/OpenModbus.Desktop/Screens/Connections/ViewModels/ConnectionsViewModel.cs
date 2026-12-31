@@ -129,7 +129,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
                 Message.ShowFailure(texts => texts.Cancelled);
                 break;
             case { } reason:
-                Message.ShowFailure(texts => texts.NotConnected(connection.Name.Value, texts.Failure(reason, connection.Settings.Timeout.Value)));
+                Message.ShowFailure(texts => texts.NotConnected(connection.Name.Value, texts.Failure(reason, connection.Settings)));
                 break;
         }
     }

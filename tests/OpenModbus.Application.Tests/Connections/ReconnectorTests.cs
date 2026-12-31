@@ -26,7 +26,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
     public ReconnectorTests()
     {
-        _session = new(_connector, _time);
+        _session = new DeviceSession(_connector);
         _reconnector = new(_session, _time, _log);
         _log.Written += (_, _) => _changed.Release();
         _reconnector.Changed += (_, _) => _changed.Release();
@@ -264,10 +264,10 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await UntilAsync(() => _log.Entries.Count == 4);
         Assert.Equal(
             [
-                new LogEntry.Dropped(_name, _settings.Endpoint, ConnectionFailure.ClosedByServer),
-                new LogEntry.AttemptFailed(_name, _settings.Endpoint, ConnectionFailure.Refused),
-                new LogEntry.AttemptFailed(_name, _settings.Endpoint, ConnectionFailure.ConnectTimeout),
-                new LogEntry.Reopened(_name, _settings.Endpoint, Attempts: 6),
+                new LogEntry.Dropped(_name, _settings, ConnectionFailure.ClosedByServer),
+                new LogEntry.AttemptFailed(_name, _settings, ConnectionFailure.Refused),
+                new LogEntry.AttemptFailed(_name, _settings, ConnectionFailure.ConnectTimeout),
+                new LogEntry.Reopened(_name, _settings, Attempts: 6),
             ],
             _log.Entries);
     }
@@ -281,7 +281,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await UntilAsync(() => _log.Entries.Count == 3);
         await _reconnector.StopAsync();
 
-        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings.Endpoint, 20, IsByUser: false), _log.Entries[^1]);
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, 20, IsByUser: false), _log.Entries[^1]);
         Assert.Equal(3, _log.Entries.Count);
     }
 
@@ -296,7 +296,39 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
         await _reconnector.StopAsync();
 
-        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings.Endpoint, attempts, IsByUser: true), _log.Entries[^1]);
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, attempts, IsByUser: true), _log.Entries[^1]);
+    }
+
+    [Fact(DisplayName = "RTU-35 RTU-36 RTU-37 over a serial port an attempt that opens it counts as failed until the device answers")]
+    public async Task ProvesDevice()
+    {
+        await _reconnector.StopAsync();
+        var line = SerialSamples.Settings();
+        Assert.Null(await _session.ConnectAsync(line, Token));
+        _reconnector.Start(new(ProfileId.New(), _name, line));
+        _connector.Attempts = 0;
+        _connector.Answer = new ReadOutcome.Failed(ConnectionFailure.ResponseTimeout);
+        List<ConnectionStatus> seen = [];
+        _reconnector.Changed += (_, _) => seen.Add(_reconnector.Status);
+
+        await _session.ObserveAsync(_range, Token);
+        await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ResponseTimeout, null, 1, 1));
+        await _reconnector.ReconnectNowAsync();
+
+        await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ResponseTimeout, ConnectionFailure.ResponseTimeout, 2, 2));
+        Assert.DoesNotContain(new ConnectionStatus.Connected(), seen);
+        Assert.Equal(1, _connector.Attempts);
+        _connector.Answer = new ReadOutcome.DeviceException(2);
+        await _reconnector.ReconnectNowAsync();
+        await UntilAsync(new ConnectionStatus.Connected());
+        await UntilAsync(() => _log.Entries.Count == 3);
+        Assert.Equal(
+            [
+                new LogEntry.Dropped(_name, line, ConnectionFailure.ResponseTimeout),
+                new LogEntry.AttemptFailed(_name, line, ConnectionFailure.ResponseTimeout),
+                new LogEntry.Reopened(_name, line, Attempts: 2),
+            ],
+            _log.Entries);
     }
 
     [Fact(DisplayName = "LIVE-60 leaving an open connection writes nothing")]
@@ -356,7 +388,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
         public Connection? Last { get; private set; }
 
-        public async Task<ConnectOutcome> ConnectAsync(TcpEndpoint endpoint, ResponseTimeout timeout, CancellationToken cancellationToken)
+        public async Task<ConnectOutcome> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
         {
             Attempts++;
             try
@@ -378,7 +410,8 @@ public sealed class ReconnectorTests : IAsyncLifetime
     {
         public bool HasUnexpectedData { get; set; }
 
-        public Task<ReadOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken) => Task.FromResult(connector.Answer);
+        public Task<TimedOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken) =>
+            Task.FromResult(new TimedOutcome(connector.Answer, TimeSpan.Zero));
 
         public void Dispose()
         {

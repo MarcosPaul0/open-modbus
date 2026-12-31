@@ -23,6 +23,8 @@ public enum InputError
     LargestGapOutOfRange,
     MaxRegistersOutOfRange,
     MaxBitsOutOfRange,
+    SerialPortRequired,
+    SpeedNotAccepted,
 
     /// <summary>The value does not fit in the largest request of its connection.</summary>
     LargerThanLimit,

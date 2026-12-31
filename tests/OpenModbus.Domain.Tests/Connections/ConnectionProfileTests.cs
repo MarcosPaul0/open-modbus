@@ -84,7 +84,7 @@ public sealed class ConnectionProfileTests
     private static ConnectionProfile Limited(int registers) => new(
         ProfileId.New(),
         ProfileName.Create("Boiler").Value!,
-        new(new(ServerHost.Create("plc.local").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!))
+        new TcpSettings(new(ServerHost.Create("plc.local").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!))
     {
         Reading = ReadingOptions.Default with { Grouping = PlanSamples.Within(registers: registers) },
     };

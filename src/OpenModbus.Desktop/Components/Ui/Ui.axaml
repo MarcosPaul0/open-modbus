@@ -234,6 +234,15 @@
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
     <Setter Property="BorderThickness" Value="2" />
   </Style>
+  <!-- A selector that also takes typed text looks like one field, so the border of the text inside it is not shown. -->
+  <Style Selector="TextBox#PART_EditableTextBox:not(:focus) /template/ Border#PART_BorderElement, TextBox#PART_EditableTextBox:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ComboBox[IsEditable=True]:focus-within /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
   <Style Selector="ComboBox:focus-visible /template/ ContentControl#ContentPresenter, ComboBox:focus:pressed /template/ ContentControl#ContentPresenter, ComboBox:disabled /template/ ContentControl#ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
   </Style>
@@ -425,7 +434,7 @@
         <StackPanel Spacing="4">
           <TextBlock Classes="caption" Text="{TemplateBinding Label}" LineHeight="16" />
           <ContentPresenter Content="{TemplateBinding Content}" />
-          <TextBlock Name="PART_Hint" Classes="caption" Text="{TemplateBinding Hint}" IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Name="PART_Hint" Classes="caption" Text="{TemplateBinding Hint}" TextWrapping="Wrap" IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Name="PART_Error" Text="{TemplateBinding Error}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" IsVisible="{TemplateBinding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
       </ControlTemplate>

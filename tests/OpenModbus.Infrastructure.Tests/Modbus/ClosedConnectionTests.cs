@@ -12,7 +12,7 @@ public sealed class ClosedConnectionTests
         using var server = SimulatedServer.Start();
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(SimulatedServer.Host, server.Port, TestContext.Current.CancellationToken);
-        using var connection = new FluentModbusConnection(tcp, TimeProvider.System);
+        using var connection = new TcpChannel(tcp);
         Assert.False(connection.HasUnexpectedData);
 
         tcp.Client.Dispose();

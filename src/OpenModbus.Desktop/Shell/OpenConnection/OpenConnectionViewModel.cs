@@ -232,7 +232,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         ? Texts.DroppedBy(variable.Name.Value, reason)
         : Texts.DroppedByGroup(Texts.Addresses(request.Range), reason);
 
-    private string Reason(ConnectionFailure failure) => Texts.Failure(failure, _connection!.Settings.Timeout.Value);
+    private string Reason(ConnectionFailure failure) => Texts.Failure(failure, _connection!.Settings);
 
     private async Task<bool> MayDisconnectAsync()
     {

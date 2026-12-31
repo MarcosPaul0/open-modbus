@@ -15,26 +15,26 @@ public static class ProcessValues
     private const byte HoldingRegisters = 3;
 
     /// <summary>Serves everything but the counter.</summary>
-    public static void Serve(SimulatedServer server)
+    public static void Serve(SimulatedDevice device)
     {
         // 123.456 in the orders ABCD, CDAB, BADC and DCBA.
-        server.Set(HoldingRegisters, Floats, 0x42F6, 0xE979, 0xE979, 0x42F6, 0xF642, 0x79E9, 0x79E9, 0xF642);
-        server.Set(HoldingRegisters, Text, [.. Encoding.ASCII.GetBytes("BOILER-01\0").Chunk(2).Select(pair => (ushort)((pair[0] << 8) | pair[1]))]);
-        server.Set(HoldingRegisters, LargestSigned, 0x7FFF, 0xFFFF, 0xFFFF, 0xFFFF);
-        server.Set(HoldingRegisters, LargestUnsigned, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF);
-        server.Set(HoldingRegisters, Counter, 0);
+        device.Set(HoldingRegisters, Floats, 0x42F6, 0xE979, 0xE979, 0x42F6, 0xF642, 0x79E9, 0x79E9, 0xF642);
+        device.Set(HoldingRegisters, Text, [.. Encoding.ASCII.GetBytes("BOILER-01\0").Chunk(2).Select(pair => (ushort)((pair[0] << 8) | pair[1]))]);
+        device.Set(HoldingRegisters, LargestSigned, 0x7FFF, 0xFFFF, 0xFFFF, 0xFFFF);
+        device.Set(HoldingRegisters, LargestUnsigned, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF);
+        device.Set(HoldingRegisters, Counter, 0);
 
         // 70000 as an integer of 32 bits.
-        server.Set(HoldingRegisters, Total, 0x0001, 0x1170);
+        device.Set(HoldingRegisters, Total, 0x0001, 0x1170);
     }
 
     /// <summary>Adds 1 to the counter every second, until the program ends.</summary>
-    public static async Task CountAsync(SimulatedServer server)
+    public static async Task CountAsync(SimulatedDevice device)
     {
         using var second = new PeriodicTimer(TimeSpan.FromSeconds(1));
         for (ushort count = 1; await second.WaitForNextTickAsync(); count++)
         {
-            server.Set(HoldingRegisters, Counter, count);
+            device.Set(HoldingRegisters, Counter, count);
         }
     }
 }

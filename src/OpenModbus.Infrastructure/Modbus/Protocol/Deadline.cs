@@ -13,9 +13,14 @@ internal sealed class Deadline : IDisposable
     private readonly CancellationToken _user;
 
     public Deadline(ResponseTimeout timeout, TimeProvider timeProvider, CancellationToken user)
+        : this(TimeSpan.FromMilliseconds(timeout.Value), timeProvider, user)
+    {
+    }
+
+    public Deadline(TimeSpan time, TimeProvider timeProvider, CancellationToken user)
     {
         _user = user;
-        _time = new CancellationTokenSource(TimeSpan.FromMilliseconds(timeout.Value), timeProvider);
+        _time = new CancellationTokenSource(time, timeProvider);
         _either = CancellationTokenSource.CreateLinkedTokenSource(user, _time.Token);
     }
 
