@@ -24,6 +24,7 @@ using OpenModbus.Desktop.Screens.Settings;
 using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Desktop.Screens.Variables.Components;
 using OpenModbus.Desktop.Shell;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -713,6 +714,18 @@ internal sealed class ScreenRun : IDisposable
         Choose("ConditionVariable", variable);
         Dispatcher.UIThread.RunJobs();
         Choose("ConditionComparison", comparison);
+    }
+
+    /// <summary>Stores that many alerts of any change of a variable without using the screen.</summary>
+    public async Task StoreAlertsAsync(int count, VariableId variable)
+    {
+        foreach (var number in Enumerable.Range(1, count))
+        {
+            Assert.IsType<SaveAlertOutcome.Saved>(await _services.GetRequiredService<SaveAlert>().ExecuteAsync(
+                Stored[0].Id,
+                AlertRule.Create(AlertId.New(), AlertName.Create($"Alert {number}").Value!, Joining.All, [new(Joining.All, [new(variable, new Comparison.OfChange())])], AlertTiming.None, isEnabled: true).Value!,
+                isNew: true));
+        }
     }
 
     /// <summary>Clicks Save in the modal of an alert and waits for what follows it.</summary>

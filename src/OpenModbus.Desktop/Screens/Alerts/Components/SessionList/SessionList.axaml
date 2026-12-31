@@ -7,8 +7,11 @@
              x:DataType="screen:SessionViewModel">
   <ui:Card Padding="0">
     <Grid RowDefinitions="Auto,*">
-      <Border Classes="row" Padding="16,12,16,8">
-        <TextBlock Classes="columnHeader" Text="{Binding Texts.SessionTitle}" />
+      <Border Classes="row" Padding="16,8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="36">
+          <TextBlock Classes="columnHeader" VerticalAlignment="Center" Text="{Binding Texts.SessionTitle}" />
+          <ui:Button Grid.Column="1" Name="ClearSession" Variant="Outline" Content="{Binding Texts.ClearSession}" Command="{Binding ClearCommand}" />
+        </Grid>
       </Border>
       <ScrollViewer Grid.Row="1" Name="SessionScroll" IsVisible="{Binding HasRows}">
         <ItemsControl Name="SessionRows" ItemsSource="{Binding Rows}">

@@ -29,7 +29,7 @@ public sealed class AlertScreenTests
 
             Assert.Equal(["Pump on"], run.Events);
             Assert.Equal(["Boiler"], run.TextsOf("EventConnection"));
-            Assert.Equal(["Pump: changes to true · 1"], run.TextsOf("EventDetail"));
+            Assert.Equal(["Pump: changes to true · 1 · met"], run.TextsOf("EventDetail"));
 
             // It stays true in the next answer, which is no news.
             await run.Time.NextCycleAsync(Token);

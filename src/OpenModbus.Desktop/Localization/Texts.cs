@@ -199,6 +199,11 @@ internal abstract class Texts
     /// <summary>The heading of what triggered since the application was opened.</summary>
     public abstract string SessionTitle { get; }
     public abstract string NoEventText { get; }
+    public abstract string ClearSession { get; }
+
+    /// <summary>How many events were not seen, in the little space of a button.</summary>
+    public string Unseen(int count) => count > 99 ? "99+" : $"{count}";
+    public abstract string AlertsNotSeen(string count);
     public abstract string VariableLabel { get; }
     public abstract string VariableRequired { get; }
     public abstract string ComparisonLabel { get; }
@@ -281,6 +286,11 @@ internal abstract class Texts
     /// <summary>A number as the user would type it.</summary>
     public string Typed(decimal number) => number.ToString("0.##########", Numbers);
     public abstract string NoCurrentValue { get; }
+    protected abstract string ConditionMet { get; }
+    protected abstract string ConditionNotMet { get; }
+
+    /// <summary>A change needs a value from before, which there was not.</summary>
+    protected abstract string ConditionUnknown { get; }
     public abstract string ComparisonName(ComparisonKind kind);
     protected abstract string AlertsRemoved(int count);
     protected abstract string And { get; }
@@ -309,7 +319,14 @@ internal abstract class Texts
     public string ConditionFound(ConditionSnapshot condition) => $"{Condition(condition.Variable, condition.Comparison, condition.Display?.Unit)} · {ValueFound(condition)}";
 
     private string ValueFound(ConditionSnapshot condition) =>
-        condition.Value is { } value ? WithUnit(ValueFormat.Show(value, condition.Display, Numbers), condition.Display?.Unit, " ", "") : NoCurrentValue;
+        condition.Value is { } value ? WithUnit(ValueFormat.Show(value, condition.Display, Numbers), condition.Display?.Unit, " ", "") + " · " + ResultOf(condition.IsTrue) : NoCurrentValue;
+
+    private string ResultOf(bool? isTrue) => isTrue switch
+    {
+        true => ConditionMet,
+        false => ConditionNotMet,
+        null => ConditionUnknown,
+    };
 
     private string NameOf(Joining joined) => joined == Joining.All ? And : Or;
 

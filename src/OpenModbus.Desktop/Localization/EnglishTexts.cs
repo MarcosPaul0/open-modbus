@@ -178,10 +178,15 @@ internal sealed class EnglishTexts : Texts
     public override string NoComparableVariable => "This connection has no variable that can be compared yet. Create one in Variables.";
     public override string SessionTitle => "Triggered in this session";
     public override string NoEventText => "The alerts that trigger while the application is open appear here. The list starts empty each time it opens.";
+    public override string ClearSession => "Clear";
+    public override string AlertsNotSeen(string count) => $"Alerts, {count} not seen";
     public override string VariableLabel => "Variable";
     public override string VariableRequired => "Choose a variable";
     public override string ComparisonLabel => "Condition";
     public override string NoCurrentValue => "no current value";
+    protected override string ConditionMet => "met";
+    protected override string ConditionNotMet => "not met";
+    protected override string ConditionUnknown => "no earlier value";
     public override string ComparisonName(ComparisonKind kind) => kind switch
     {
         ComparisonKind.ChangesToTrue => "Changes to true",

@@ -178,10 +178,15 @@ internal sealed class PortugueseTexts : Texts
     public override string NoComparableVariable => "Esta conexão ainda não tem uma variável que possa ser comparada. Crie uma em Variáveis.";
     public override string SessionTitle => "Disparados nesta sessão";
     public override string NoEventText => "Os alertas que disparam enquanto o aplicativo está aberto aparecem aqui. A lista começa vazia a cada abertura.";
+    public override string ClearSession => "Limpar";
+    public override string AlertsNotSeen(string count) => $"Alertas, {count} não vistos";
     public override string VariableLabel => "Variável";
     public override string VariableRequired => "Escolha uma variável";
     public override string ComparisonLabel => "Condição";
     public override string NoCurrentValue => "sem valor atual";
+    protected override string ConditionMet => "atendida";
+    protected override string ConditionNotMet => "não atendida";
+    protected override string ConditionUnknown => "sem valor anterior";
     public override string ComparisonName(ComparisonKind kind) => kind switch
     {
         ComparisonKind.ChangesToTrue => "Muda para verdadeiro",

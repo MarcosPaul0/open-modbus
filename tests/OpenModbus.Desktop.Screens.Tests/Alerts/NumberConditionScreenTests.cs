@@ -56,7 +56,7 @@ public sealed class NumberConditionScreenTests
 
         // The last cycle only proves that the one before it was evaluated.
         await run.UntilAsync(() => run.Events.Count == 2);
-        Assert.Equal(["Temperature: greater than 80.5 °C, hysteresis 2 · 81.0 °C", "Temperature: greater than 80.5 °C, hysteresis 2 · 81.0 °C"], run.TextsOf("EventDetail"));
+        Assert.Equal(["Temperature: greater than 80.5 °C, hysteresis 2 · 81.0 °C · met", "Temperature: greater than 80.5 °C, hysteresis 2 · 81.0 °C · met"], run.TextsOf("EventDetail"));
     }
 
     [AvaloniaTheory(DisplayName = "ALERT-05 ALERT-17 a wrong limit or hysteresis is refused next to its field, and nothing is stored")]

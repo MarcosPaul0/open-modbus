@@ -8,8 +8,8 @@
              x:DataType="screen:AlertsViewModel">
   <ui:Card Padding="0">
     <Grid RowDefinitions="Auto,Auto,*">
-      <Border Classes="row" Padding="16,12,16,8">
-        <TextBlock Classes="columnHeader" Text="{Binding Texts.Alerts}" />
+      <Border Classes="row" Padding="16,8" MinHeight="53">
+        <TextBlock Classes="columnHeader" VerticalAlignment="Center" Text="{Binding Texts.Alerts}" />
       </Border>
       <parts:AlertCard Grid.Row="1" DataContext="{Binding Communication}" />
       <ScrollViewer Grid.Row="2" Name="AlertsScroll" IsVisible="{Binding HasRows}">

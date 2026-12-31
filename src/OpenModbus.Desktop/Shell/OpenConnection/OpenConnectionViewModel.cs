@@ -296,5 +296,7 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         {
             Variables.Highlight([]);
         }
+
+        Alerts.Session.Watch(value == Alerts);
     }
 }
