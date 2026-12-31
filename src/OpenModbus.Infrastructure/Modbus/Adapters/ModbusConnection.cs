@@ -14,6 +14,7 @@ internal sealed class ModbusConnection : IModbusConnection
     private readonly IChannel _channel;
     private readonly ITransportFactory _transport;
     private readonly TimeProvider _time;
+    private readonly CancellationTokenSource _closing = new();
 
     public ModbusConnection(IChannel channel, ConnectionSettings settings, ITransportFactory transport, TimeProvider timeProvider)
     {
@@ -26,7 +27,7 @@ internal sealed class ModbusConnection : IModbusConnection
 
     public async Task<TimedOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
-        if (await SettleAsync(timeout, cancellationToken).ConfigureAwait(false) is { } unsettled)
+        if (await SettleAsync(unit, range, timeout, cancellationToken).ConfigureAwait(false) is { } unsettled)
         {
             return new(unsettled, TimeSpan.Zero);
         }
@@ -49,16 +50,23 @@ internal sealed class ModbusConnection : IModbusConnection
         return new(outcome, _time.GetElapsedTime(sent));
     }
 
-    public void Dispose() => _channel.Dispose();
+    public void Dispose()
+    {
+        _closing.Cancel();
+        _channel.Dispose();
+    }
 
     /// <returns>Why nothing can be sent, or null when the line is ready.</returns>
-    private async Task<ReadOutcome?> SettleAsync(ResponseTimeout timeout, CancellationToken cancellationToken)
+    private async Task<ReadOutcome?> SettleAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
         // The exchange limits this wait by itself, so only the user ends it from outside.
         using var unlimited = new Deadline(Timeout.InfiniteTimeSpan, _time, cancellationToken);
+
+        // Nothing is being read yet, so closing the channel would not end the wait.
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(unlimited.Token, _closing.Token);
         try
         {
-            await _exchange.SettleAsync(timeout, unlimited.Token).ConfigureAwait(false);
+            await _exchange.SettleAsync(unit, range, timeout, ended.Token).ConfigureAwait(false);
             return null;
         }
         catch (Exception error) when (FailureMapper.FromRead(error, unlimited, _transport) is { } failure)

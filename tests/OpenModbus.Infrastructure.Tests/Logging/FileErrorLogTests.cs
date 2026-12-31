@@ -8,6 +8,7 @@ using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure.Logging;
 using OpenModbus.Infrastructure.Persistence;
+using OpenModbus.Infrastructure.Tests.Modbus;
 using OpenModbus.Infrastructure.Tests.Persistence;
 
 namespace OpenModbus.Infrastructure.Tests.Logging;
@@ -71,6 +72,27 @@ public sealed partial class FileErrorLogTests : IDisposable
                 $"{At} INFO variable-recovered connection=\"Boiler\" variable=\"Nível\" type=HoldingRegisters address=7",
                 $"{At} ERROR configuration-not-read reason=NewerVersion",
                 $"{At} ERROR configuration-not-stored reason=DiskFull",
+            ],
+            File.ReadAllLines(Current));
+    }
+
+    [Fact(DisplayName = "RTU-37 an entry of a serial connection has the port and its settings in place of the server")]
+    public void WritesSerialEntries()
+    {
+        var line = SerialSamples.Settings("/dev/ttyUSB0");
+
+        _log.Write(new LogEntry.Dropped(_boiler, line, ConnectionFailure.PortLost));
+        _log.Write(new LogEntry.AttemptFailed(_boiler, line, ConnectionFailure.PortNotFound));
+        _log.Write(new LogEntry.Reopened(_boiler, line, 3));
+        _log.Write(new LogEntry.AttemptsEnded(_boiler, line, 20, IsByUser: false));
+
+        const string Line = "connection=\"Boiler\" port=\"/dev/ttyUSB0\" line=\"19200 8E1\"";
+        Assert.Equal(
+            [
+                $"{At} ERROR connection-dropped {Line} reason=PortLost",
+                $"{At} ERROR reconnection-failed {Line} reason=PortNotFound",
+                $"{At} INFO connection-reopened {Line} attempts=3",
+                $"{At} ERROR reconnection-ended {Line} attempts=20 by=limit",
             ],
             File.ReadAllLines(Current));
     }

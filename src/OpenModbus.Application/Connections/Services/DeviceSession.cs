@@ -160,7 +160,7 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
             return new ReadOutcome.Failed(ConnectionFailure.Cancelled);
         }
 
-        var (outcome, _) = await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
+        var (outcome, _) = await RequestAsync(connection, settings, range, cancellationToken).ConfigureAwait(false);
         if (outcome is ReadOutcome.Failed(var failure))
         {
             // A late response would otherwise become the answer to the next request.
@@ -190,7 +190,7 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
         var answer = connection.HasUnexpectedData
             ? new TimedOutcome(new ReadOutcome.Failed(ConnectionFailure.MalformedResponse), TimeSpan.Zero)
-            : await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
+            : await RequestAsync(connection, settings, range, cancellationToken).ConfigureAwait(false);
         if (answer.Outcome is not ReadOutcome.Failed(var failure))
         {
             CountAnswer();
@@ -199,6 +199,20 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
         // The read also fails when the user closes the connection under it, and then it is not the cause.
         return Close(failure) ? answer : null;
+    }
+
+    /// <summary>Sends a request, and again when its answer is lost and the kind of connection expects that to happen.</summary>
+    /// <returns>How the last attempt ended, and the time of that one alone.</returns>
+    private static async Task<TimedOutcome> RequestAsync(IModbusConnection connection, ConnectionSettings settings, ReadRange range, CancellationToken cancellationToken)
+    {
+        for (var left = settings.Rules.Repetitions; ; left--)
+        {
+            var answer = await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
+            if (left == 0 || answer.Outcome is not ReadOutcome.Failed(ConnectionFailure.ResponseTimeout or ConnectionFailure.MalformedResponse))
+            {
+                return answer;
+            }
+        }
     }
 
     /// <returns>Why the connection did not open, or null when it is open and kept.</returns>
@@ -241,7 +255,7 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
     /// <returns>Why the device cannot be used, or null when it answered, also by refusing the address.</returns>
     private static async Task<ConnectionFailure?> ProveAsync(IModbusConnection connection, ConnectionSettings settings, CancellationToken cancellationToken) =>
-        (await connection.ReadAsync(settings.Unit, _testRange, settings.Timeout, cancellationToken).ConfigureAwait(false)).Outcome switch
+        (await RequestAsync(connection, settings, _testRange, cancellationToken).ConfigureAwait(false)).Outcome switch
         {
             ReadOutcome.Failed(var failure) => failure,
             ReadOutcome.DeviceException(GatewayPathUnavailable or GatewayTargetFailed) => ConnectionFailure.DeviceUnreachable,

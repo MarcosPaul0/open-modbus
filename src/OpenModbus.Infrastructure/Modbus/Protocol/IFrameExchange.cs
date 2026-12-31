@@ -6,9 +6,9 @@ namespace OpenModbus.Infrastructure.Modbus;
 /// <summary>How a request becomes bytes, and how its own answer is told from any other.</summary>
 internal interface IFrameExchange
 {
-    /// <summary>Waits until a request may be sent. It is not part of the time that the device has to answer.</summary>
+    /// <summary>Waits until this request may be sent. It is not part of the time that the device has to answer.</summary>
     /// <exception cref="MalformedResponseException">The line is never free.</exception>
-    Task SettleAsync(ResponseTimeout timeout, CancellationToken cancellationToken);
+    Task SettleAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken);
 
     /// <summary>How long a request and its whole answer take to travel, which is no delay of the device.</summary>
     TimeSpan TimeOnLine(ReadRange range);

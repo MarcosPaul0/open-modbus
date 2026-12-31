@@ -9,7 +9,7 @@ namespace OpenModbus.Infrastructure.Modbus;
 /// Frames of a serial line: the Unit ID, the function code with its data, and a CRC. Nothing in them
 /// says which request an answer belongs to, so the line must be silent before each one.
 /// </summary>
-internal sealed class RtuExchange(ISerialChannel channel, SerialLine line, TimeProvider timeProvider) : IFrameExchange
+internal sealed class RtuExchange(ISerialChannel channel, SerialLine line, QuietLine quiet, TimeProvider timeProvider) : IFrameExchange
 {
     // The Unit ID, the function code and the count of bytes, or the code of an exception.
     private const int StartLength = 3;
@@ -19,9 +19,12 @@ internal sealed class RtuExchange(ISerialChannel channel, SerialLine line, TimeP
     private const int RequestLength = 5;
 
     private long _lastByte = timeProvider.GetTimestamp();
+    private (UnitId Unit, ReadRange Range, ResponseTimeout Timeout)? _next;
 
-    public async Task SettleAsync(ResponseTimeout timeout, CancellationToken cancellationToken)
+    public async Task SettleAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken)
     {
+        _next = (unit, range, timeout);
+        await WaitAsync(quiet.LeftBefore(unit, range), cancellationToken).ConfigureAwait(false);
         var start = timeProvider.GetTimestamp();
         while (true)
         {
@@ -41,8 +44,7 @@ internal sealed class RtuExchange(ISerialChannel channel, SerialLine line, TimeP
                 throw new MalformedResponseException();
             }
 
-            // A delay drops the fraction of a millisecond, and what is left of it would keep this loop busy.
-            await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(left.TotalMilliseconds)), timeProvider, cancellationToken).ConfigureAwait(false);
+            await WaitAsync(left, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -51,14 +53,44 @@ internal sealed class RtuExchange(ISerialChannel channel, SerialLine line, TimeP
 
     public async Task<byte[]> ExchangeAsync(byte unit, ReadOnlyMemory<byte> request, CancellationToken cancellationToken)
     {
+        var isAnswered = false;
         try
         {
             await channel.Stream.WriteAsync(CreateFrame(unit, request.Span), cancellationToken).ConfigureAwait(false);
-            return await ReceiveAsync(unit, request, cancellationToken).ConfigureAwait(false);
+            var answer = await ReceiveAsync(unit, request, cancellationToken).ConfigureAwait(false);
+            isAnswered = true;
+            return answer;
+        }
+        catch (DeviceRefusedException)
+        {
+            isAnswered = true;
+            throw;
         }
         finally
         {
             _lastByte = timeProvider.GetTimestamp();
+            Remember(isAnswered);
+        }
+    }
+
+    // A delay drops the fraction of a millisecond, and what is left of it would keep a loop busy.
+    private Task WaitAsync(TimeSpan time, CancellationToken cancellationToken) =>
+        Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(time.TotalMilliseconds)), timeProvider, cancellationToken);
+
+    private void Remember(bool isAnswered)
+    {
+        if (_next is not { } request)
+        {
+            return;
+        }
+
+        if (isAnswered)
+        {
+            quiet.Answer(request.Unit, request.Range);
+        }
+        else
+        {
+            quiet.GiveUp(request.Unit, request.Range, request.Timeout);
         }
     }
 

@@ -37,6 +37,7 @@ internal static class LogText
     private static string Of(ConnectionSettings server) => server switch
     {
         TcpSettings tcp => $"server={Quote($"{tcp.Endpoint.Host.Value}:{tcp.Endpoint.Port.Value}")}",
+        RtuSettings { Line: var line } => $"port={Quote(line.Port.Value)} line={Quote($"{line.Speed.Value} {line.Format}")}",
         _ => throw new ArgumentOutOfRangeException(nameof(server)),
     };
 

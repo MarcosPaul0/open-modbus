@@ -11,7 +11,11 @@ internal sealed class SerialTransportFactory(TimeProvider timeProvider) : ITrans
     private const int PermissionDenied = 13;
     private const int NotATerminal = 25;
 
-    private readonly ConcurrentDictionary<string, Task> _closing = new();
+    // Windows does not tell COM3 from com3.
+    private static readonly StringComparer _sameName = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private readonly ConcurrentDictionary<string, Task> _closing = new(_sameName);
+    private readonly ConcurrentDictionary<string, QuietLine> _quiet = new(_sameName);
 
     /// <summary>Opens the port. A test replaces it to cause what a virtual port cannot.</summary>
     internal Func<SerialLine, SerialPort> OpenPort { get; init; } = Open;
@@ -40,8 +44,11 @@ internal sealed class SerialTransportFactory(TimeProvider timeProvider) : ITrans
         }
     }
 
-    public IFrameExchange CreateExchange(IChannel channel, ConnectionSettings settings) =>
-        new RtuExchange((ISerialChannel)channel, ((RtuSettings)settings).Line, timeProvider);
+    public IFrameExchange CreateExchange(IChannel channel, ConnectionSettings settings)
+    {
+        var line = ((RtuSettings)settings).Line;
+        return new RtuExchange((ISerialChannel)channel, line, _quiet.GetOrAdd(line.Port.Value, _ => new(timeProvider)), timeProvider);
+    }
 
     public ConnectionFailure? FailureOf(Exception error, bool isOpening) => (isOpening, error) switch
     {

@@ -299,6 +299,38 @@ public sealed class ReconnectorTests : IAsyncLifetime
         Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, attempts, IsByUser: true), _log.Entries[^1]);
     }
 
+    [Fact(DisplayName = "RTU-35 RTU-36 RTU-37 over a serial port an attempt that opens it counts as failed until the device answers")]
+    public async Task ProvesDevice()
+    {
+        await _reconnector.StopAsync();
+        var line = SerialSamples.Settings();
+        Assert.Null(await _session.ConnectAsync(line, Token));
+        _reconnector.Start(new(ProfileId.New(), _name, line));
+        _connector.Attempts = 0;
+        _connector.Answer = new ReadOutcome.Failed(ConnectionFailure.ResponseTimeout);
+        List<ConnectionStatus> seen = [];
+        _reconnector.Changed += (_, _) => seen.Add(_reconnector.Status);
+
+        await _session.ObserveAsync(_range, Token);
+        await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ResponseTimeout, null, 1, 1));
+        await _reconnector.ReconnectNowAsync();
+
+        await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ResponseTimeout, ConnectionFailure.ResponseTimeout, 2, 2));
+        Assert.DoesNotContain(new ConnectionStatus.Connected(), seen);
+        Assert.Equal(1, _connector.Attempts);
+        _connector.Answer = new ReadOutcome.DeviceException(2);
+        await _reconnector.ReconnectNowAsync();
+        await UntilAsync(new ConnectionStatus.Connected());
+        await UntilAsync(() => _log.Entries.Count == 3);
+        Assert.Equal(
+            [
+                new LogEntry.Dropped(_name, line, ConnectionFailure.ResponseTimeout),
+                new LogEntry.AttemptFailed(_name, line, ConnectionFailure.ResponseTimeout),
+                new LogEntry.Reopened(_name, line, Attempts: 2),
+            ],
+            _log.Entries);
+    }
+
     [Fact(DisplayName = "LIVE-60 leaving an open connection writes nothing")]
     public async Task LogsNothingWhenOpen()
     {

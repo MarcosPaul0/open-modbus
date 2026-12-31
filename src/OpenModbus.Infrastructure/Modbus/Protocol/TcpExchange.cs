@@ -19,7 +19,7 @@ internal sealed class TcpExchange(Stream stream) : IFrameExchange
     private ushort _transaction;
 
     /// <summary>The network has no turns.</summary>
-    public Task SettleAsync(ResponseTimeout timeout, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task SettleAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public TimeSpan TimeOnLine(ReadRange range) => TimeSpan.Zero;
 
