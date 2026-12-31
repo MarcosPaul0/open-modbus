@@ -54,6 +54,11 @@ internal sealed class RtuExchange(ISerialChannel channel, SerialLine line, Quiet
     public async Task<byte[]> ExchangeAsync(byte unit, ReadOnlyMemory<byte> request, CancellationToken cancellationToken)
     {
         var isAnswered = false;
+        if (_next is { } next)
+        {
+            quiet.Send(next.Unit, next.Range);
+        }
+
         try
         {
             await channel.Stream.WriteAsync(CreateFrame(unit, request.Span), cancellationToken).ConfigureAwait(false);
@@ -86,7 +91,7 @@ internal sealed class RtuExchange(ISerialChannel channel, SerialLine line, Quiet
 
         if (isAnswered)
         {
-            quiet.Answer(request.Unit, request.Range);
+            quiet.Answer();
         }
         else
         {

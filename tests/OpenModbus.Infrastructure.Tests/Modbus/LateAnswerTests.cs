@@ -50,6 +50,37 @@ public sealed class LateAnswerTests : RtuTestBase
         Assert.Equal<ushort>([20], Assert.IsType<ReadOutcome.Values>(await read).Items);
     }
 
+    [Fact(DisplayName = "RTU-34 a repetition answered after more than one timeout still makes a different request wait, because its own answer may come")]
+    public async Task WaitsAfterSlowRepetition()
+    {
+        using var connection = Open(SerialSamples.Settings(speed: 9600));
+        var (first, second) = (SerialSamples.Range(ModbusArea.HoldingRegisters, 0, 50), SerialSamples.Range(ModbusArea.HoldingRegisters, 100, 50));
+        var lateAnswer = SimulatedSerialDevice.Frame(1, [3, 100, .. Enumerable.Range(0, 50).SelectMany(value => new byte[] { 0, (byte)value })]);
+        var normal = Device.Behavior;
+        Device.StaySilent();
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        var lost = SendAsync(connection, first);
+        await Device.WaitForRequestsAsync(1, Token);
+        Time.Advance(TimeSpan.FromMilliseconds(1200));
+        Assert.Equal(Failed(ConnectionFailure.ResponseTimeout), await lost);
+        Time.Advance(TimeSpan.FromMilliseconds(10));
+        var repetition = SendAsync(connection, first);
+        await Device.WaitForRequestsAsync(2, Token);
+
+        // More than the timeout after the first one ended, and less than the timeout and the time on the line.
+        Time.Advance(TimeSpan.FromMilliseconds(1050));
+        await Device.SendAsync(lateAnswer);
+        Assert.IsType<ReadOutcome.Values>(await repetition);
+        Device.Behavior = normal;
+        var read = SendAsync(connection, second);
+        Time.Advance(TimeSpan.FromMilliseconds(999));
+        Assert.Equal(2, Device.Requests.Count);
+        await Device.SendAsync(lateAnswer);
+        await EndWaitAsync();
+
+        Assert.Equal<ushort>(100, Assert.IsType<ReadOutcome.Values>(await read).Items[0]);
+    }
+
     [Fact(DisplayName = "RTU-34 the wait happens once, and the next requests only keep the silence")]
     public async Task WaitsOnce()
     {

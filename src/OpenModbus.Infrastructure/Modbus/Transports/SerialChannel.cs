@@ -7,7 +7,7 @@ internal sealed class SerialChannel(SerialPort port) : ISerialChannel
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _isClosing;
 
-    public Stream Stream { get; } = port.BaseStream;
+    public Stream Stream { get; } = new PolledStream(port.BaseStream, () => port.BytesToRead);
 
     /// <summary>Never, because whatever is left on the line is discarded before each request.</summary>
     public bool HasUnexpectedData => false;

@@ -9,9 +9,11 @@ internal sealed class MemoryLine : ISerialChannel
     private readonly Pipe _toDevice = new();
     private readonly Pipe _toProduct = new();
 
-    public MemoryLine()
+    /// <param name="ignoresTokens">As the library does on Windows, where only the next byte ends a read.</param>
+    public MemoryLine(bool ignoresTokens = false)
     {
-        Stream = new End(_toProduct.Reader, _toDevice.Writer);
+        var port = new End(_toProduct.Reader, _toDevice.Writer) { IgnoresTokens = ignoresTokens };
+        Stream = ignoresTokens ? new PolledStream(port, CountArrived) : port;
         Device = new End(_toDevice.Reader, _toProduct.Writer);
     }
 
@@ -41,10 +43,23 @@ internal sealed class MemoryLine : ISerialChannel
         Device.Dispose();
     }
 
+    private int CountArrived()
+    {
+        if (!_toProduct.Reader.TryRead(out var arrived))
+        {
+            return 0;
+        }
+
+        _toProduct.Reader.AdvanceTo(arrived.Buffer.Start);
+        return (int)arrived.Buffer.Length;
+    }
+
     private sealed class End(PipeReader input, PipeWriter output) : Stream
     {
         private readonly Stream _input = input.AsStream();
         private readonly Stream _output = output.AsStream();
+
+        public bool IgnoresTokens { get; init; }
 
         public override bool CanRead => true;
 
@@ -60,7 +75,7 @@ internal sealed class MemoryLine : ISerialChannel
             set => throw new NotSupportedException();
         }
 
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => _input.ReadAsync(buffer, cancellationToken);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => _input.ReadAsync(buffer, IgnoresTokens ? CancellationToken.None : cancellationToken);
 
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => _output.WriteAsync(buffer, cancellationToken);
 
