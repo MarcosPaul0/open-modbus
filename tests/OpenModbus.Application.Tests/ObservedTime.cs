@@ -23,6 +23,18 @@ internal sealed class ObservedTime : FakeTimeProvider
         }
     }
 
+    /// <summary>Whether someone waits for the clock to move.</summary>
+    public bool IsAwaited
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _waits.Count > 0;
+            }
+        }
+    }
+
     /// <summary>Moves the clock after someone started to wait, because a wait that starts later would miss it.</summary>
     public Task PassAsync(TimeSpan time) => PassAsync(time, _ => true, TestContext.Current.CancellationToken);
 

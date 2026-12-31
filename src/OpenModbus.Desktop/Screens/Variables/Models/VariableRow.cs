@@ -11,12 +11,14 @@ namespace OpenModbus.Desktop.Screens.Variables;
 /// </summary>
 internal sealed class VariableRow(Variable variable, VariablesViewModel table) : ObservableObject
 {
-    private VariableReading? _reading;
     private bool? _asked;
 
     public VariablesViewModel Table => table;
 
     public Variable Variable { get; private set; } = variable;
+
+    /// <summary>What the row shows, all of the same moment.</summary>
+    public VariableStatus Status { get; private set; } = VariableStatus.Unknown;
 
     public string Name => Variable.Name.Value;
 
@@ -59,7 +61,9 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     /// <summary>How often it is read, and whether that comes from the connection.</summary>
     public string Interval => Variable.Interval is { } own ? Texts.EveryInterval(own.Value) : Texts.EveryIntervalOfConnection(table.Interval.Value);
 
-    public string? Value => _reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
+    private VariableReading? Reading => Status.Reading;
+
+    public string? Value => Reading is VariableReading.Value(var value, _) ? ValueFormat.Show(value, Display, Texts.Numbers) : null;
 
     public string? Unit => Value is not null && Display?.Unit is { Length: > 0 } unit ? unit : null;
 
@@ -69,29 +73,47 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     public bool IsLong => Value?.Length > 14;
 
     /// <summary>What the user should know about the value. A good one needs no words.</summary>
-    public string? State => (Variable.IsObserved, _reading) switch
+    public string? State => (Variable.IsObserved, Reading) switch
     {
         (false, _) => Texts.NotObserved,
+        _ when IsPaused => Texts.Paused,
         (_, null) => Texts.WaitingForValue,
         (_, VariableReading.Refused(var code)) => Texts.DeviceException(code),
         (_, VariableReading.Value { IsStale: true }) => Texts.OutOfDate,
         _ => null,
     };
 
-    public bool IsRefused => _reading is VariableReading.Refused;
+    public bool IsRefused => Reading is VariableReading.Refused;
+
+    public bool IsPaused => Status.IsPaused;
+
+    public bool CanPause => Variable.IsObserved;
+
+    public bool IsRunning => !IsPaused;
+
+    /// <summary>Whether the state is a problem, which one that nobody reads now is not.</summary>
+    public bool IsFailing => IsRefused && !IsPaused;
+
+    public string PauseText => IsPaused ? Texts.Resume : Texts.Pause;
+
+    /// <summary>Names the button for a screen reader, which does not see the row around it.</summary>
+    public string PauseLabel => $"{PauseText}: {Name}";
+
+    /// <summary>When the value was read or, while the device refuses the variable, when the last one was.</summary>
+    public string? Time => Status.ReadAt is not { } at ? null : IsRefused ? Texts.LastValueAt(table.Moment(at)) : table.Moment(at);
 
     private NumberDisplay? Display => (Variable.Interpretation as Domain.Variables.Interpretation.Number)?.Display;
 
     private Texts Texts => table.Texts;
 
-    public void Show(Variable variable, VariableReading? reading)
+    public void Show(Variable variable, VariableStatus status)
     {
-        if (variable == Variable && reading == _reading)
+        if (variable == Variable && status == Status)
         {
             return;
         }
 
-        (Variable, _reading) = (variable, reading);
+        (Variable, Status) = (variable, status);
         Refresh();
     }
 

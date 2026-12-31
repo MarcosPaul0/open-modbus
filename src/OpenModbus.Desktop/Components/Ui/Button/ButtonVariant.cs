@@ -7,4 +7,7 @@ internal enum ButtonVariant
 
     /// <summary>Takes something away from the user.</summary>
     Destructive,
+
+    /// <summary>The header of a column that sorts the table.</summary>
+    Header,
 }

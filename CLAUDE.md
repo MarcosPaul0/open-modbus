@@ -11,7 +11,7 @@ dotnet build OpenModbus.slnx
 dotnet test --solution OpenModbus.slnx
 dotnet format OpenModbus.slnx --verify-no-changes
 dotnet run --project src/OpenModbus.Desktop
-dotnet run --project tests/OpenModbus.Simulator    # Modbus TCP server on 127.0.0.1:5020, or on the port given after --
+dotnet run --project tests/OpenModbus.Simulator    # Modbus TCP server on 127.0.0.1:5020, or on the port given after --, and then the milliseconds before each answer
 ```
 
 Build, tests and format must all pass before a commit. Warnings are errors.

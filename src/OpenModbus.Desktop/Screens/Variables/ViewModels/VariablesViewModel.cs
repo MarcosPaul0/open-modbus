@@ -20,7 +20,12 @@ internal sealed partial class VariablesViewModel : ObservableObject
     private readonly VariableObserver _observer;
     private readonly Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> _createEditor;
     private readonly Questions _questions;
+    private readonly TimeProvider _time;
     private readonly Localizer _localizer;
+    private readonly PostedRefresh _dayRefresh;
+    private readonly Dictionary<VariableId, VariableRow> _all = [];
+    private ITimer? _dayWatch;
+    private DateOnly _today;
     private Task _action = Task.CompletedTask;
     private ConnectionProfile? _connection;
 
@@ -31,17 +36,24 @@ internal sealed partial class VariablesViewModel : ObservableObject
         Func<ConnectionProfile, Variable?, (ModbusArea Area, ModbusAddress Address, AddressBase Base)?, VariableEditorViewModel> createEditor,
         Questions questions,
         OperationMessage message,
+        TimeProvider time,
         Localizer localizer)
     {
-        (_saveVariable, _removeVariable, _observer, _createEditor, _questions, Message, _localizer) = (saveVariable, removeVariable, observer, createEditor, questions, message, localizer);
+        (_saveVariable, _removeVariable, _observer, _createEditor, _questions, Message, _time, _localizer) = (saveVariable, removeVariable, observer, createEditor, questions, message, time, localizer);
+        _dayRefresh = new(FollowDay);
+        Filter = new(localizer);
+        Filter.Changed += (_, _) => Refill();
         var refresh = new PostedRefresh(ShowReadings);
         observer.Changed += (_, _) => refresh.Request();
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(LoadWarning));
+            OnPropertyChanged(nameof(PauseAllText));
             OnPropertyChanged(nameof(EmptyText));
-            foreach (var row in Rows)
+            OnPropertyChanged(nameof(ShownText));
+            foreach (var row in _all.Values)
             {
                 row.Refresh();
             }
@@ -58,8 +70,16 @@ internal sealed partial class VariablesViewModel : ObservableObject
 
     public OperationMessage Message { get; }
 
-    /// <summary>How many requests read what is observed, or null while nothing is.</summary>
-    public string? Summary => _observer.Summary is { } summary ? Texts.ReadSummary(summary.Variables, summary.Requests) : null;
+    /// <summary>How many requests read what is observed and how busy they keep the device, or null while nothing is.</summary>
+    public string? Summary => (_observer.Summary, _observer.Load) switch
+    {
+        (null, _) => null,
+        ({ } summary, null) => Texts.ReadSummary(summary.Variables, summary.Requests),
+        ({ } summary, { } load) => $"{Texts.ReadSummary(summary.Variables, summary.Requests)} · {Texts.Load(load)}",
+    };
+
+    /// <summary>What a high load means for the readings, or null while the device keeps up.</summary>
+    public string? LoadWarning => _observer.Load is { } load ? Texts.LoadWarning(load.Level) : null;
 
     /// <summary>The interval of every variable that has none of its own.</summary>
     public ReadInterval Interval => (_connection?.Reading ?? ReadingOptions.Default).Interval;
@@ -67,8 +87,18 @@ internal sealed partial class VariablesViewModel : ObservableObject
     /// <summary>What a variable is for, while there is none.</summary>
     public string EmptyText => Texts.NoVariableText(Interval.Value);
 
-    /// <summary>Every variable of the connection, by name.</summary>
+    public VariableListFilter Filter { get; }
+
+    /// <summary>The variables that the filter shows, in the order that the user chose.</summary>
     public ObservableCollection<VariableRow> Rows { get; } = [];
+
+    /// <summary>How many variables are shown, or null while all of them are.</summary>
+    public string? ShownText => Rows.Count < _all.Count ? Texts.ShownOf(Rows.Count, _all.Count) : null;
+
+    public bool HasRows => Rows.Count > 0;
+
+    /// <summary>Whether there are variables, and the filter hides every one.</summary>
+    public bool HasNoMatch => HasVariables && !HasRows;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasVariables))]
@@ -84,15 +114,37 @@ internal sealed partial class VariablesViewModel : ObservableObject
     public void Open(ConnectionProfile connection)
     {
         Message.Clear();
-        Rows.Clear();
+        (_connection, IsEmpty) = (null, true);
+        _all.Clear();
+        Filter.Reset();
+        _today = LocalDay(_time.GetUtcNow());
+
+        // A single wait until midnight would be late after the computer slept.
+        _dayWatch?.Dispose();
+        _dayWatch = _time.CreateTimer(_ => _dayRefresh.Request(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         List(connection);
         OnPropertyChanged(nameof(EmptyText));
     }
 
+    /// <summary>The connection is not on screen any more.</summary>
+    public void Close()
+    {
+        _dayWatch?.Dispose();
+        _dayWatch = null;
+    }
+
+    /// <summary>A moment as the clock of the user showed it.</summary>
+    public string Moment(DateTimeOffset at) => Texts.Moment(TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone), LocalDay(at) == _today);
+
     /// <summary>Makes these variables, and no other, stand out from the rest.</summary>
     public void Highlight(IReadOnlyList<Variable> variables)
     {
-        foreach (var row in Rows)
+        if (variables.Any(variable => _all.TryGetValue(variable.Id, out var row) && !Rows.Contains(row)))
+        {
+            Filter.Clear();
+        }
+
+        foreach (var row in _all.Values)
         {
             row.IsHighlighted = variables.Any(variable => variable.Id == row.Variable.Id);
         }
@@ -152,6 +204,49 @@ internal sealed partial class VariablesViewModel : ObservableObject
         _ = ChangeAsync(row, () => _saveVariable.ExecuteAsync(_connection!.Id, row.Variable.WithObserved(isObserved)));
     }
 
+    /// <summary>Stops reading a variable for now, or reads it again.</summary>
+    [RelayCommand]
+    private void TogglePause(VariableRow row)
+    {
+        if (row.IsPaused)
+        {
+            _observer.Resume(row.Variable.Id);
+        }
+        else
+        {
+            _observer.Pause(row.Variable.Id);
+        }
+
+        ShowReadings();
+    }
+
+    private IEnumerable<Variable> Observed => _connection?.Variables.Where(variable => variable.IsObserved) ?? [];
+
+    private bool IsEverythingPaused => Observed.All(variable => _observer.StatusOf(variable.Id).IsPaused);
+
+    private bool CanPauseAll => Observed.Any();
+
+    public string PauseAllText => CanPauseAll && IsEverythingPaused ? Texts.ResumeAll : Texts.PauseAll;
+
+    /// <summary>Pauses every observed variable or, when all of them are paused, resumes them.</summary>
+    [RelayCommand(CanExecute = nameof(CanPauseAll))]
+    private void TogglePauseAll()
+    {
+        if (IsEverythingPaused)
+        {
+            _observer.ResumeAll();
+        }
+        else
+        {
+            _observer.PauseAll();
+        }
+
+        ShowReadings();
+    }
+
+    [RelayCommand]
+    private void ClearFilter() => Filter.Clear();
+
     [RelayCommand]
     private void GoToReading() => ReadingRequested?.Invoke(this, EventArgs.Empty);
 
@@ -174,7 +269,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
 
         // The modal must start from what the change before it stored. Mostly there is none.
         await WhenIdleAsync();
-        if (Editor is not null || (row is not null && !Rows.Contains(row)))
+        if (Editor is not null || (row is not null && !Exists(row)))
         {
             return false;
         }
@@ -203,7 +298,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
             await previous;
 
             // The previous change may have removed it, and storing it again would bring it back.
-            if (!Rows.Contains(row))
+            if (!Exists(row))
             {
                 return;
             }
@@ -229,42 +324,122 @@ internal sealed partial class VariablesViewModel : ObservableObject
         List(connection);
     }
 
-    /// <summary>Shows the variables by name. The row of a variable that is already there stays.</summary>
+    /// <summary>Takes the variables of the connection. The row of a variable that is already there stays.</summary>
     private void List(ConnectionProfile connection)
     {
         _connection = connection;
-        var rows = Rows.ToDictionary(row => row.Variable.Id);
         var ids = connection.Variables.Select(variable => variable.Id).ToHashSet();
-        foreach (var gone in rows.Values.Where(row => !ids.Contains(row.Variable.Id)))
+        foreach (var gone in _all.Keys.Where(id => !ids.Contains(id)).ToList())
         {
-            Rows.Remove(gone);
+            _all.Remove(gone);
         }
 
-        foreach (var (index, variable) in connection.Variables.Index())
+        foreach (var variable in connection.Variables)
         {
-            if (!rows.TryGetValue(variable.Id, out var row))
+            if (!_all.TryGetValue(variable.Id, out var row))
             {
-                row = new(variable, this);
-                Rows.Insert(index, row);
-            }
-            else if (Rows.IndexOf(row) is var current && current != index)
-            {
-                Rows.Move(current, index);
+                _all.Add(variable.Id, row = new(variable, this));
             }
 
-            row.Show(variable, _observer.ReadingOf(variable.Id));
+            row.Show(variable, _observer.StatusOf(variable.Id));
         }
 
-        IsEmpty = Rows.Count == 0;
+        IsEmpty = _all.Count == 0;
+        Arrange();
+        ShowPause();
         Changed?.Invoke(this, connection);
+    }
+
+    /// <summary>Shows what the filter asks for. A row that was on screen and still is does not lose the focus.</summary>
+    private void Arrange()
+    {
+        var shown = VariableSelection.Select(_connection?.Variables ?? [], id => _all[id].Status, Filter.Value).Select(variable => _all[variable.Id]).ToList();
+        if (!shown.SequenceEqual(Rows))
+        {
+            var kept = shown.ToHashSet();
+            for (var index = Rows.Count - 1; index >= 0; index--)
+            {
+                if (!kept.Contains(Rows[index]))
+                {
+                    Rows.RemoveAt(index);
+                }
+            }
+
+            foreach (var (index, row) in shown.Index())
+            {
+                if (index < Rows.Count && Rows[index] == row)
+                {
+                    continue;
+                }
+
+                if (Rows.IndexOf(row) is var current and >= 0)
+                {
+                    Rows.Move(current, index);
+                }
+                else
+                {
+                    Rows.Insert(index, row);
+                }
+            }
+        }
+
+        ShowCount();
+    }
+
+    // Moving hundreds of rows one by one is slower than showing them again, and here the focus is not in a row.
+    private void Refill()
+    {
+        Rows.Clear();
+        Arrange();
+    }
+
+    private void ShowCount()
+    {
+        OnPropertyChanged(nameof(ShownText));
+        OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(HasNoMatch));
+    }
+
+    private bool Exists(VariableRow row) => _all.ContainsKey(row.Variable.Id);
+
+    private DateOnly LocalDay(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone).DateTime);
+
+    /// <summary>Gives every row its date when the day of the user changes, also the ones that nothing else refreshes.</summary>
+    private void FollowDay()
+    {
+        var today = LocalDay(_time.GetUtcNow());
+        if (today == _today)
+        {
+            return;
+        }
+
+        _today = today;
+        foreach (var row in _all.Values)
+        {
+            row.Refresh();
+        }
+    }
+
+    private void ShowPause()
+    {
+        OnPropertyChanged(nameof(PauseAllText));
+        TogglePauseAllCommand.NotifyCanExecuteChanged();
     }
 
     private void ShowReadings()
     {
+        FollowDay();
         OnPropertyChanged(nameof(Summary));
-        foreach (var row in Rows)
+        OnPropertyChanged(nameof(LoadWarning));
+        ShowPause();
+        foreach (var row in _all.Values)
         {
-            row.Show(row.Variable, _observer.ReadingOf(row.Variable.Id));
+            row.Show(row.Variable, _observer.StatusOf(row.Variable.Id));
+        }
+
+        if (Filter.FollowsState)
+        {
+            Arrange();
         }
     }
 }

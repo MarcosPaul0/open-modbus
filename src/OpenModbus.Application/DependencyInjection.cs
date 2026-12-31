@@ -11,6 +11,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services) =>
         services
             .AddSingleton<DeviceSession>()
+            .AddSingleton<Reconnector>()
             .AddSingleton<VariableObserver>()
             .AddSingleton<Workspace>()
             .AddSingleton<LoadConfiguration>()

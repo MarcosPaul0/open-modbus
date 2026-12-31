@@ -10,7 +10,7 @@ public sealed class DeviceSessionTests
     private readonly FakeConnector _connector = new();
     private readonly DeviceSession _session;
 
-    public DeviceSessionTests() => _session = new DeviceSession(_connector);
+    public DeviceSessionTests() => _session = new DeviceSession(_connector, TimeProvider.System);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -139,9 +139,9 @@ public sealed class DeviceSessionTests
         var answer = new TaskCompletionSource<ReadOutcome>();
         _connector.Answer = _ => answer.Task;
         await _session.ConnectAsync(Settings(), Token);
-        var pending = _session.ReadIfOpenAsync(Range(0), isUser: false, Token);
-        var observed = _session.ReadIfOpenAsync(Range(1), isUser: false, Token);
-        var tested = _session.ReadIfOpenAsync(Range(2), isUser: true, Token);
+        var pending = _session.ObserveAsync(Range(0), Token);
+        var observed = _session.ObserveAsync(Range(1), Token);
+        var tested = _session.ReadIfOpenAsync(Range(2), Token);
         var read = _session.ReadAsync(Settings(), Range(3), Token);
 
         answer.SetResult(new ReadOutcome.Values([1]));
@@ -156,15 +156,15 @@ public sealed class DeviceSessionTests
         var answer = new TaskCompletionSource<ReadOutcome>();
         _connector.Answer = _ => answer.Task;
         await _session.ConnectAsync(Settings(), Token);
-        var pending = _session.ReadIfOpenAsync(Range(), isUser: false, Token);
+        var pending = _session.ObserveAsync(Range(), Token);
         using var stop = new CancellationTokenSource();
-        var waiting = _session.ReadIfOpenAsync(Range(2), isUser: true, stop.Token);
+        var waiting = _session.ReadIfOpenAsync(Range(2), stop.Token);
 
         await stop.CancelAsync();
 
         Assert.Equal(new ReadOutcome.Failed(ConnectionFailure.Cancelled), await waiting);
         answer.SetResult(new ReadOutcome.Values([1]));
-        Assert.IsType<ReadOutcome.Values>(await pending);
+        Assert.IsType<ReadOutcome.Values>((await pending)?.Outcome);
         Assert.True(_session.IsConnected);
         Assert.Single(_connector.Connections[0].Reads);
     }
@@ -174,7 +174,7 @@ public sealed class DeviceSessionTests
     {
         _connector.Answer = _ => new TaskCompletionSource<ReadOutcome>().Task;
         await _session.ConnectAsync(Settings(), Token);
-        var pending = _session.ReadIfOpenAsync(Range(), isUser: false, Token);
+        var pending = _session.ObserveAsync(Range(), Token);
         using var stop = new CancellationTokenSource();
         var waiting = _session.ReadAsync(Settings(), Range(2), stop.Token);
 

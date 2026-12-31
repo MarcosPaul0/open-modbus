@@ -1,6 +1,7 @@
 using System.Globalization;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -12,12 +13,16 @@ internal abstract class Texts
 {
     public abstract string Connections { get; }
     public abstract string Language { get; }
+    public abstract string OpenLogFolder { get; }
+    public abstract string LogFolderHint { get; }
+    public abstract string FolderNotOpened(string path);
     public abstract string Settings { get; }
     public abstract string Host { get; }
     public abstract string Port { get; }
     public abstract string UnitId { get; }
     public abstract string Timeout { get; }
     public abstract string Connected { get; }
+    public abstract string Reconnecting { get; }
     public abstract string Disconnected { get; }
     public abstract string Disconnect { get; }
     public abstract string Connect { get; }
@@ -116,8 +121,34 @@ internal abstract class Texts
     public abstract string PickFromReading { get; }
     public abstract string WaitingForValue { get; }
     public abstract string OutOfDate { get; }
+    public abstract string LastValueAt(string time);
+    public abstract string Paused { get; }
+    public abstract string Pause { get; }
+    public abstract string Resume { get; }
+    public abstract string PauseAll { get; }
+    public abstract string ResumeAll { get; }
+    public abstract string SearchVariables { get; }
+
+    /// <summary>What the selector of states is for.</summary>
+    public abstract string ShowVariables { get; }
+    public abstract string StateFilter(VariableState state);
+    public abstract string ShownOf(int shown, int all);
+    public abstract string NoMatchTitle { get; }
+    public abstract string NoMatchText { get; }
+    public abstract string ClearFilter { get; }
+
+    /// <summary>The header of the column that the table is sorted by.</summary>
+    public abstract string SortedHeader(string header, bool isDescending);
+
+    /// <summary>A moment in the zone of the user, with its date when that is not today.</summary>
+    public string Moment(DateTimeOffset local, bool isToday) => local.ToString(isToday ? "HH:mm:ss" : $"{DateFormat} HH:mm:ss", CultureInfo.InvariantCulture);
+
+    protected abstract string DateFormat { get; }
     public abstract string Reconnect { get; }
     public abstract string NotReconnected(string reason);
+    public abstract string NextAttempt(int attempt, int limit, int seconds);
+    public abstract string RunningAttempt(int attempt, int limit);
+    public abstract string AttemptsOver(int attempts, string reason);
     public abstract string Dropped(string reason);
     public abstract string DroppedBy(string variable, string reason);
 
@@ -129,6 +160,12 @@ internal abstract class Texts
 
     /// <summary>How many requests read the observed variables.</summary>
     public abstract string ReadSummary(int variables, int requests);
+
+    /// <summary>The part of the time that the device spends on those requests.</summary>
+    public abstract string Load(EstimatedLoad load);
+
+    /// <summary>What a high load means for the readings, or null while it is fine.</summary>
+    public abstract string? LoadWarning(LoadLevel level);
     public abstract string NotObserved { get; }
     public abstract string Observed { get; }
     public abstract string Observe { get; }

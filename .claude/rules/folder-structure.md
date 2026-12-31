@@ -17,13 +17,15 @@ src/
     Connections/                  connection profiles and transport settings
       Entities/
       ValueObjects/
+      Services/
     Variables/                    variable, address, interpretation of its registers, value, quality
       Entities/
       ValueObjects/
       Enums/
       Services/
-    Reading/                      range of a request, read plan and its grouping; planned: estimated load
+    Reading/                      range of a request, read plan and its grouping, estimated load
       ValueObjects/
+      Enums/
       Services/
     Alerts/                       planned: rules, conditions, alert events
   OpenModbus.Application/         use cases and the ports they need
@@ -35,13 +37,18 @@ src/
       Outcomes/
       Models/
       Enums/
-    Connections/                  session with a device and its ports, one request at a time
+    Connections/                  session with a device and its ports, one request at a time; reconnection after a drop
       Services/
       Ports/
       Outcomes/
+      Models/
       Enums/
-    Reading/                      observation: reads what is due in the background, a batch at a time
+    Reading/                      observation: reads what is due in the background, a batch at a time; which variables the list shows
       Services/
+      Models/
+      Enums/
+    Diagnostics/                  what goes to the error log, and the port to write it
+      Ports/
       Models/
     Alerts/                       planned: same context as in Domain
   OpenModbus.Infrastructure/      adapters that implement the ports
@@ -54,12 +61,14 @@ src/
       Sqlite/                     versioned database of the configuration
       Json/                       file of exported profiles
     Notifications/                planned: operating system notifications
-    Logging/                      planned: rotating error log
+    Logging/                      error log in a few files of limited size
+      Adapters/
+      Format/                     each entry as text
   OpenModbus.Desktop/             Avalonia interface
     Program.cs                    entry point
     App.axaml                     theme and main window creation
     Composition/                  composition root, the only user of Infrastructure
-    Shell/                        main window: which screen it shows, questions and the file picker
+    Shell/                        main window: which screen it shows, questions, the file picker and the folder opener
       OpenConnection/             frame of the open connection, around its screens
     Interaction/                  what several screens use to talk to the user: fields, messages and questions
     Localization/                 every text, in pt-BR and en-US

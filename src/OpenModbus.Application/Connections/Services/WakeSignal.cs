@@ -1,6 +1,6 @@
-namespace OpenModbus.Application.Reading;
+namespace OpenModbus.Application.Connections;
 
-/// <summary>Ends the wait of the observation when something changes.</summary>
+/// <summary>Ends a wait in the background when something changes.</summary>
 internal sealed class WakeSignal(TimeProvider time)
 {
     private readonly Lock _gate = new();

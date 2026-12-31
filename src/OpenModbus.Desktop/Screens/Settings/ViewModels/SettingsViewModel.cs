@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 
@@ -10,14 +11,16 @@ namespace OpenModbus.Desktop.Screens.Settings;
 internal sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly SetLanguage _setLanguage;
+    private readonly IErrorLog _log;
+    private readonly IFolderOpener _folders;
     private readonly Localizer _localizer;
 
     // Whether the last choice was stored, once it ends.
     private Task<bool> _remembering = Task.FromResult(true);
 
-    public SettingsViewModel(SetLanguage setLanguage, OperationMessage message, Localizer localizer)
+    public SettingsViewModel(SetLanguage setLanguage, IErrorLog log, IFolderOpener folders, OperationMessage message, Localizer localizer)
     {
-        (_setLanguage, Message, _localizer) = (setLanguage, message, localizer);
+        (_setLanguage, _log, _folders, Message, _localizer) = (setLanguage, log, folders, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -65,6 +68,17 @@ internal sealed partial class SettingsViewModel : ObservableObject
         if (IsIdle || await _remembering)
         {
             Left?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Shows the folder of the log in the program of the system or, when that is not possible, where it is.</summary>
+    [RelayCommand]
+    private async Task OpenLogFolderAsync()
+    {
+        Message.Clear();
+        if (!await Task.Run(_log.CreateFolder) || !await _folders.OpenAsync(_log.Folder))
+        {
+            Message.ShowFailure(texts => texts.FolderNotOpened(_log.Folder));
         }
     }
 

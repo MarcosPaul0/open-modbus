@@ -18,11 +18,11 @@ public sealed class GroupedReadingScreenTests
         Assert.Empty(run.TextsOf("VariablesSummary"));
 
         await run.CreateVariableAsync("Level", "7");
-        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [var text] && text == one);
+        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [{ } text] && text.Split(" · ")[0] == one);
         await run.CreateVariableAsync("Pump", "9");
-        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [var text] && text == two);
+        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [{ } text] && text.Split(" · ")[0] == two);
         await run.CreateVariableAsync("Far", "150");
-        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [var text] && text == three);
+        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [{ } text] && text.Split(" · ")[0] == three);
         Assert.Single(run.TextsOf("VariablesMessage"));
     }
 
@@ -48,7 +48,7 @@ public sealed class GroupedReadingScreenTests
 
         await run.Time.NextCycleAsync(Token);
 
-        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is ["3 variables in 3 requests"]);
+        await run.UntilAsync(() => run.TextsOf("VariablesSummary") is [{ } text] && text.StartsWith("3 variables in 3 requests", StringComparison.Ordinal));
         Assert.Contains(run.Server.Requests, request => (request.Address, request.Quantity) == (307, 4));
         await run.UntilAsync(() => run.StateOf("Bad") == "Exception 02: Illegal data address");
         await run.UntilAsync(() => run.ValueOf("Left") is not null && run.ValueOf("Right") is not null);

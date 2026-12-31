@@ -1,3 +1,4 @@
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Application.Configuration;
@@ -6,7 +7,7 @@ namespace OpenModbus.Application.Configuration;
 /// The configuration of the user, in memory as it is stored. The use cases change it, one at a time. A change
 /// reaches the memory only after the store confirms it, so that the list never shows what would be missing after reopening.
 /// </summary>
-public sealed class Workspace(IConfigurationStore store) : IDisposable
+public sealed class Workspace(IConfigurationStore store, IErrorLog log) : IDisposable
 {
     private readonly SemaphoreSlim _oneWrite = new(1, 1);
 
@@ -49,8 +50,19 @@ public sealed class Workspace(IConfigurationStore store) : IDisposable
     }
 
     // A write is short and must not stop halfway, so it takes no cancellation.
-    internal async Task<StorageFailure?> WriteAsync(ConfigurationChange change) =>
-        Startup is LoadOutcome.Blocked(var failure) ? failure : await store.WriteAsync(change, CancellationToken.None).ConfigureAwait(false);
+    internal async Task<StorageFailure?> WriteAsync(ConfigurationChange change)
+    {
+        var failure = Startup is LoadOutcome.Blocked(var known) ? known : await store.WriteAsync(change, CancellationToken.None).ConfigureAwait(false);
+
+        // A name in use is something to correct in the form, and not an error.
+        if (failure is { } reason and not StorageFailure.NameInUse)
+        {
+            // While the store is blocked this is still the thread of the interface.
+            await Task.Run(() => log.Write(new LogEntry.ConfigurationNotStored(reason))).ConfigureAwait(false);
+        }
+
+        return failure;
+    }
 
     /// <summary>Writes a change and then shows the profile that it stored.</summary>
     internal async Task<SaveOutcome> PutAsync(ConnectionProfile profile, ConfigurationChange change)

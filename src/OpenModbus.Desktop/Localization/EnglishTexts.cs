@@ -1,4 +1,6 @@
 using System.Globalization;
+using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Localization;
@@ -7,12 +9,16 @@ internal sealed class EnglishTexts : Texts
 {
     public override string Connections => "Connections";
     public override string Language => "Language";
+    public override string OpenLogFolder => "Open log folder";
+    public override string LogFolderHint => "Drops of the connection, refused variables and other errors, without the values read";
+    public override string FolderNotOpened(string path) => $"The folder could not be opened. It is at {path}";
     public override string Settings => "Settings";
     public override string Host => "Host";
     public override string Port => "Port";
     public override string UnitId => "Unit ID";
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Connected";
+    public override string Reconnecting => "Reconnecting";
     public override string Disconnected => "Disconnected";
     public override string Disconnect => "Disconnect";
     public override string Connect => "Connect";
@@ -98,12 +104,43 @@ internal sealed class EnglishTexts : Texts
     public override string PickFromReading => "Look for addresses in a one-off reading";
     public override string WaitingForValue => "Waiting for the first value…";
     public override string OutOfDate => "Out of date";
+    public override string LastValueAt(string time) => $"Last value at {time}";
+    public override string Paused => "Paused";
+    public override string Pause => "Pause";
+    public override string Resume => "Resume";
+    public override string PauseAll => "Pause all";
+    public override string ResumeAll => "Resume all";
+    public override string SearchVariables => "Search by name, description or address";
+    public override string ShowVariables => "Variables to show";
+    public override string StateFilter(VariableState state) => state switch
+    {
+        VariableState.Observed => "Observed",
+        VariableState.WithProblem => "With a problem",
+        VariableState.Paused => "Paused",
+        _ => "All",
+    };
+    public override string ShownOf(int shown, int all) => $"{shown} of {all}";
+    public override string NoMatchTitle => "No variable to show";
+    public override string NoMatchText => "No variable matches the search and the selected state.";
+    public override string ClearFilter => "Clear filter";
+    public override string SortedHeader(string header, bool isDescending) => $"{header}, {(isDescending ? "descending order" : "ascending order")}";
+    protected override string DateFormat => "MM/dd/yyyy";
     public override string Reconnect => "Reconnect";
     public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";
+    public override string NextAttempt(int attempt, int limit, int seconds) => $"Attempt {attempt} of {limit} in {seconds} s";
+    public override string RunningAttempt(int attempt, int limit) => $"Attempt {attempt} of {limit}: waiting for the server…";
+    public override string AttemptsOver(int attempts, string reason) => $"{attempts} attempts were made. The last one failed: {reason}.";
     public override string Dropped(string reason) => $"The connection was closed. {reason}.";
     public override string DroppedBy(string variable, string reason) => $"The connection dropped while \"{variable}\" was being read. {reason}.";
     public override string DroppedByGroup(string addresses, string reason) => $"The connection dropped while {addresses} were being read. {reason}.";
     public override string ReadSummary(int variables, int requests) => $"{variables} {(variables == 1 ? "variable" : "variables")} in {requests} {(requests == 1 ? "request" : "requests")}";
+    public override string Load(EstimatedLoad load) => load.Share < 0.01m ? "load below 1%" : $"load {load.Percent}%";
+    public override string? LoadWarning(LoadLevel level) => level switch
+    {
+        LoadLevel.MayBeLate => "Readings may be late: the device is busy almost all the time.",
+        LoadLevel.Impossible => "The device cannot meet the intervals. Make them longer or pause variables.",
+        _ => null,
+    };
     protected override string AddressesOf(string area, int first, int last) => first == last ? $"{area} {first}" : $"{area} {first} to {last}";
     public override string NotObserved => "Not observed";
     public override string Observed => "Observed";

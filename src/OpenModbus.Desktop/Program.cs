@@ -1,6 +1,7 @@
 using Avalonia;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Desktop.Composition;
 
 namespace OpenModbus.Desktop;
@@ -11,10 +12,21 @@ internal static class Program
     public static int Main(string[] args)
     {
         using var services = CreateServices();
+        var log = services.GetRequiredService<IErrorLog>();
+        AppDomain.CurrentDomain.UnhandledException += (_, crash) => Tell(log, crash);
 
         // No window exists yet, so nothing freezes while the configuration is read.
         services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         return CreateAppBuilder(services).UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+    }
+
+    /// <summary>Leaves the cause of the end in the log, which is all that can still be done.</summary>
+    internal static void Tell(IErrorLog log, UnhandledExceptionEventArgs crash)
+    {
+        if (crash.ExceptionObject is Exception error)
+        {
+            log.Write(new LogEntry.Crashed(error));
+        }
     }
 
     private static ServiceProvider CreateServices() =>

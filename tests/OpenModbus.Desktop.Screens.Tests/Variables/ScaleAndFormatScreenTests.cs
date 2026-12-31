@@ -109,8 +109,8 @@ public sealed class ScaleAndFormatScreenTests
         await run.ConnectStoredAsync();
         await run.UntilValueAsync("Pressure", "123,456");
 
-        // The names that the user gave, and the ones of the protocol, are the same in both languages.
-        string[] same = ["Boiler", run.TextsOf("Server")[0]!, "Pressure", "300", "float32 · ABCD", "Holding registers (FC03)"];
+        // The names that the user gave, the ones of the protocol, and the time of today are the same in both languages.
+        string[] same = ["Boiler", run.TextsOf("Server")[0]!, "Pressure", "300", "float32 · ABCD", "Holding registers (FC03)", run.TextOf("Pressure", "VariableTime")!];
         Assert.Equal(same.Order(), english.Intersect(TextsNow(run)).Order());
         run.PickVariable("Edit", "Pressure");
         var modal = run.TextsIn("VariableModal");

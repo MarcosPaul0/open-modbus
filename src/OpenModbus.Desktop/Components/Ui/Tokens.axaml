@@ -14,7 +14,11 @@
       <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#003ecc" />
       <SolidColorBrush x:Key="OnPrimaryBrush" Color="#ffffff" />
       <SolidColorBrush x:Key="SuccessBrush" Color="#047a48" />
+      <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#e3f5ec" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#805300" />
+      <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#fdf1d8" />
       <SolidColorBrush x:Key="ErrorBrush" Color="#cf202f" />
+      <SolidColorBrush x:Key="ErrorSurfaceBrush" Color="#fdebec" />
       <SolidColorBrush x:Key="ScrimBrush" Color="#800a0b0d" />
 
       <!-- The template of a selector ignores styles for these, so the names of the theme point to ours. -->
@@ -34,7 +38,11 @@
       <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#003ecc" />
       <SolidColorBrush x:Key="OnPrimaryBrush" Color="#ffffff" />
       <SolidColorBrush x:Key="SuccessBrush" Color="#05b169" />
+      <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#0d2a1e" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#f0b429" />
+      <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33270a" />
       <SolidColorBrush x:Key="ErrorBrush" Color="#f0616d" />
+      <SolidColorBrush x:Key="ErrorSurfaceBrush" Color="#3a1619" />
       <SolidColorBrush x:Key="ScrimBrush" Color="#b30a0b0d" />
 
       <!-- The template of a selector ignores styles for these, so the names of the theme point to ours. -->

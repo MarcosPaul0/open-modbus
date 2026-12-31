@@ -9,7 +9,7 @@ namespace OpenModbus.Application.Connections;
 /// Owns the connection to one device, keeps it open between reads and runs one operation at a time.
 /// A second one waits for its turn, and what the user asks for goes before what repeats by itself.
 /// </summary>
-public sealed class DeviceSession(IModbusConnector connector) : IDisposable
+public sealed class DeviceSession(IModbusConnector connector, TimeProvider time) : IDisposable
 {
     private const byte GatewayPathUnavailable = 0x0A;
     private const byte GatewayTargetFailed = 0x0B;
@@ -24,6 +24,7 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
     private IModbusConnection? _connection;
     private readonly Turns _turns = new();
     private TcpSettings? _settings;
+    private bool _hasAnswered;
 
     /// <summary>A connection was opened or closed. It may come from any thread.</summary>
     public event EventHandler? ConnectionChanged;
@@ -32,6 +33,12 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
     /// <summary>Why the connection closed by itself. Null while it is open, and after the user closed it.</summary>
     public ConnectionFailure? Drop { get; private set; }
+
+    /// <summary>How many connections were opened so far.</summary>
+    public int Opened { get; private set; }
+
+    /// <summary>Over how many of them the device answered at least once, also by refusing a request.</summary>
+    public int Answered { get; private set; }
 
     /// <summary>Closes any open connection and opens a new one. It sends no request.</summary>
     /// <returns>Why the connection did not open, or null when it did.</returns>
@@ -43,6 +50,16 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
                 Close(null);
                 return OpenAsync(settings, token);
             },
+            () => ConnectionFailure.Cancelled,
+            cancellationToken);
+
+    /// <summary>Opens a connection, unless one is open already when the turn comes.</summary>
+    /// <param name="isUser">Whether the user waits for it.</param>
+    /// <returns>Why there is no open connection, or null when there is one.</returns>
+    public Task<ConnectionFailure?> OpenIfClosedAsync(TcpSettings settings, bool isUser, CancellationToken cancellationToken) =>
+        RunAloneAsync(
+            isUser,
+            token => _connection is null ? OpenAsync(settings, token) : Task.FromResult<ConnectionFailure?>(null),
             () => ConnectionFailure.Cancelled,
             cancellationToken);
 
@@ -59,14 +76,26 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
             },
             cancellationToken);
 
-    /// <summary>Reads over the open connection and never opens one.</summary>
-    /// <param name="isUser">Whether the user waits for it, and not only the observation.</param>
+    /// <summary>Reads for the user over the open connection, and never opens one.</summary>
     /// <returns>Null when no connection is open, or when something else closed it during the read.</returns>
-    public Task<ReadOutcome?> ReadIfOpenAsync(ReadRange range, bool isUser, CancellationToken cancellationToken) =>
+    public Task<ReadOutcome?> ReadIfOpenAsync(ReadRange range, CancellationToken cancellationToken) =>
         RunAloneAsync(
-            isUser,
+            isUser: true,
             token => ReadIfOpenCoreAsync(range, token),
             () => new ReadOutcome.Failed(ConnectionFailure.Cancelled),
+            cancellationToken);
+
+    /// <summary>The same for the observation, which gives its turn to the user and wants to know how long the device takes.</summary>
+    public Task<TimedOutcome?> ObserveAsync(ReadRange range, CancellationToken cancellationToken) =>
+        RunAloneAsync(
+            isUser: false,
+            async token =>
+            {
+                var sent = time.GetTimestamp();
+                var outcome = await ReadIfOpenCoreAsync(range, token).ConfigureAwait(false);
+                return outcome is null ? null : new TimedOutcome(outcome, time.GetElapsedTime(sent));
+            },
+            () => new TimedOutcome(new ReadOutcome.Failed(ConnectionFailure.Cancelled), TimeSpan.Zero),
             cancellationToken);
 
     /// <summary>Opens a new connection, reads one register to prove that the device answers, and closes it.</summary>
@@ -116,9 +145,13 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
 
     private async Task<ReadOutcome> ReadCoreAsync(TcpSettings settings, ReadRange range, CancellationToken cancellationToken)
     {
-        if (_settings?.Endpoint != settings.Endpoint || _connection is { HasUnexpectedData: true })
+        if (_settings?.Endpoint != settings.Endpoint)
         {
             Close(null);
+        }
+        else if (_connection is { HasUnexpectedData: true })
+        {
+            Close(ConnectionFailure.MalformedResponse);
         }
 
         if (_connection is null && await OpenAsync(settings, cancellationToken).ConfigureAwait(false) is { } refused)
@@ -137,6 +170,10 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
         {
             // A late response would otherwise become the answer to the next request.
             Close(failure);
+        }
+        else
+        {
+            CountAnswer();
         }
 
         return outcome;
@@ -161,6 +198,7 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
             : await connection.ReadAsync(settings.Unit, range, settings.Timeout, cancellationToken).ConfigureAwait(false);
         if (outcome is not ReadOutcome.Failed(var failure))
         {
+            CountAnswer();
             return outcome;
         }
 
@@ -209,10 +247,22 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
             }
 
             (_connection, _settings, Drop) = (connection, settings, null);
+            (Opened, _hasAnswered) = (Opened + 1, false);
         }
 
         ConnectionChanged?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    private void CountAnswer()
+    {
+        lock (_gate)
+        {
+            if (!_hasAnswered)
+            {
+                (Answered, _hasAnswered) = (Answered + 1, true);
+            }
+        }
     }
 
     /// <param name="cause">Why the connection is of no use any more, or null when nothing went wrong with it.</param>

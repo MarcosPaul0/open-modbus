@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Diagnostics;
+using OpenModbus.Infrastructure.Logging;
 using OpenModbus.Infrastructure.Modbus;
 using OpenModbus.Infrastructure.Persistence;
 
@@ -12,6 +14,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, ConfigurationFolder configurationFolder) =>
         services
             .AddSingleton(configurationFolder)
+            .AddSingleton<IErrorLog, FileErrorLog>()
             .AddSingleton<IConfigurationStore, SqliteConfigurationStore>()
             .AddSingleton<IProfileFile, JsonProfileFile>()
             .AddSingleton<IModbusConnector, FluentModbusConnector>();

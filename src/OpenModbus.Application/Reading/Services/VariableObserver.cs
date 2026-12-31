@@ -1,4 +1,5 @@
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Diagnostics;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -16,16 +17,18 @@ public sealed class VariableObserver : IDisposable
 
     private readonly DeviceSession _session;
     private readonly WakeSignal _signal;
+    private readonly IErrorLog _log;
 
     private readonly Lock _gate = new();
     private readonly ObservedVariables _observed;
     private object? _counting;
+    private IReadOnlyList<ReadInterval> _intervals = [];
     private CancellationTokenSource? _stop;
     private Task _loop = Task.CompletedTask;
 
-    public VariableObserver(DeviceSession session, TimeProvider time)
+    public VariableObserver(DeviceSession session, TimeProvider time, IErrorLog log)
     {
-        (_session, _signal, _observed) = (session, new(time), new(time));
+        (_session, _log, _signal, _observed) = (session, log, new(time), new(time));
         session.ConnectionChanged += OnConnectionChanged;
     }
 
@@ -35,8 +38,11 @@ public sealed class VariableObserver : IDisposable
     /// <summary>The request of the observation that made the connection drop, or null.</summary>
     public PlannedRequest? DroppedBy { get; private set; }
 
-    /// <summary>Null while nothing is observed, and until it is counted, which happens in the background.</summary>
+    /// <summary>Null while there is nothing to read, and until it is counted, which happens in the background.</summary>
     public ReadSummary? Summary { get; private set; }
+
+    /// <summary>How busy the summary keeps the device, or null without a summary and until a request is answered.</summary>
+    public EstimatedLoad? Load { get; private set; }
 
     /// <summary>What the variable gave last, or null while it waits for the first answer.</summary>
     public VariableReading? ReadingOf(VariableId id)
@@ -44,6 +50,15 @@ public sealed class VariableObserver : IDisposable
         lock (_gate)
         {
             return _observed.ReadingOf(id);
+        }
+    }
+
+    /// <summary>The reading together with what else is known, all of the same moment.</summary>
+    public VariableStatus StatusOf(VariableId id)
+    {
+        lock (_gate)
+        {
+            return _observed.StatusOf(id);
         }
     }
 
@@ -80,6 +95,17 @@ public sealed class VariableObserver : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Stops reading a variable, which keeps its last value.</summary>
+    public void Pause(VariableId id) => SetPaused(id, isPaused: true);
+
+    /// <summary>Reads a paused variable again, at once.</summary>
+    public void Resume(VariableId id) => SetPaused(id, isPaused: false);
+
+    /// <summary>Pauses everything that is observed. The connection stays open.</summary>
+    public void PauseAll() => SetPaused(null, isPaused: true);
+
+    public void ResumeAll() => SetPaused(null, isPaused: false);
+
     /// <summary>Stops reading and forgets every value.</summary>
     public async Task StopAsync()
     {
@@ -96,12 +122,24 @@ public sealed class VariableObserver : IDisposable
         _stop?.Cancel();
     }
 
+    private void SetPaused(VariableId? only, bool isPaused)
+    {
+        lock (_gate)
+        {
+            _observed.SetPaused(only, isPaused);
+        }
+
+        Count();
+        _signal.Wake();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     private void Clear()
     {
         lock (_gate)
         {
             _observed.Clear();
-            (DroppedBy, Summary, _counting) = (null, null, null);
+            (DroppedBy, Summary, Load, _counting) = (null, null, null, null);
         }
     }
 
@@ -110,9 +148,9 @@ public sealed class VariableObserver : IDisposable
     {
         lock (_gate)
         {
-            if (_observed.IsEmpty)
+            if (_observed.IsIdle)
             {
-                (Summary, _counting) = (null, null);
+                (Summary, Load, _counting) = (null, null, null);
                 return;
             }
 
@@ -120,7 +158,7 @@ public sealed class VariableObserver : IDisposable
             var count = _observed.Counting();
             _ = Task.Run(() =>
             {
-                var summary = count();
+                var counted = count();
                 lock (_gate)
                 {
                     if (_counting != counting)
@@ -128,13 +166,16 @@ public sealed class VariableObserver : IDisposable
                         return;
                     }
 
-                    Summary = summary;
+                    (Summary, _intervals) = (counted.Summary, counted.Intervals);
+                    Estimate();
                 }
 
                 Changed?.Invoke(this, EventArgs.Empty);
             });
         }
     }
+
+    private void Estimate() => Load = Summary is not null && _observed.MeanTime is { } mean ? EstimatedLoad.Of(_intervals, mean) : null;
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -174,12 +215,11 @@ public sealed class VariableObserver : IDisposable
         }
     }
 
-    /// <summary>Reads everything of a batch once, unless the connection drops or is another one.</summary>
+    /// <summary>Reads everything of a batch, unless the connection drops or is another one.</summary>
     private async Task ReadAllAsync(Batch batch, CancellationToken cancellationToken)
     {
         object? plannedFor = null;
         Stack<PlannedRequest> requests = new();
-        IEnumerable<VariableId> unread = batch.Asked.Keys;
         while (true)
         {
             lock (_gate)
@@ -190,9 +230,13 @@ public sealed class VariableObserver : IDisposable
                     return;
                 }
 
-                if (_observed.Revision != plannedFor)
+                // Growing on a slow device would leave something without a reading for ever.
+                var grew = batch.Grows;
+                batch.Grows = Load is { Level: not LoadLevel.Impossible };
+                var isLarger = batch.Grows && _observed.Grow(batch);
+                if (isLarger || batch.Grows != grew || _observed.Revision != plannedFor)
                 {
-                    requests = new(_observed.Plan(batch, unread).Reverse());
+                    requests = new(_observed.Plan(batch).Reverse());
                     plannedFor = _observed.Revision;
                 }
 
@@ -204,13 +248,18 @@ public sealed class VariableObserver : IDisposable
             }
 
             var request = requests.Pop();
-            unread = requests.SelectMany(waiting => waiting.Variables).Select(variable => variable.Id);
-            var outcome = await _session.ReadIfOpenAsync(request.Range, isUser: false, cancellationToken).ConfigureAwait(false);
+            var answer = await _session.ObserveAsync(request.Range, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
+            var (outcome, took) = (answer?.Outcome, answer?.Time ?? TimeSpan.Zero);
+            if (outcome is ReadOutcome.Values or ReadOutcome.DeviceException)
+            {
+                Measure(batch, took);
+            }
+
             switch (outcome)
             {
                 case ReadOutcome.Values(var items):
-                    Keep(batch, request, variable => new VariableReading.Value(variable.Interpretation.Decode(request.ItemsOf(variable, items)), IsStale: !_session.IsConnected));
+                    Keep(batch, request, variable => new VariableReading.Value(variable.Interpretation.Decode(request.ItemsOf(variable, items)), IsStale: !_session.IsConnected), took);
                     break;
                 case ReadOutcome.DeviceException(var code) when _refusals.Contains(code) && request.Halves() is var (left, right):
                     lock (_gate)
@@ -227,7 +276,7 @@ public sealed class VariableObserver : IDisposable
                     Count();
                     break;
                 case ReadOutcome.DeviceException(var code):
-                    Keep(batch, request, _ => new VariableReading.Refused(code));
+                    Keep(batch, request, _ => new VariableReading.Refused(code), took);
                     break;
                 case ReadOutcome.Failed:
                     lock (_gate)
@@ -244,15 +293,32 @@ public sealed class VariableObserver : IDisposable
         }
     }
 
-    // The readings are made under the lock, so that a connection that drops meanwhile cannot leave them looking fresh.
-    private void Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading)
+    private void Measure(Batch batch, TimeSpan took)
     {
         lock (_gate)
         {
-            _observed.Keep(batch, request, reading);
+            if (_observed.IsOpenFor(batch))
+            {
+                _observed.Measure(took);
+                Estimate();
+            }
+        }
+    }
+
+    // The readings are made under the lock, so that a connection that drops meanwhile cannot leave them looking fresh.
+    private void Keep(Batch batch, PlannedRequest request, Func<Variable, VariableReading> reading, TimeSpan took)
+    {
+        IReadOnlyList<LogEntry> entries;
+        lock (_gate)
+        {
+            entries = _observed.Keep(batch, request, reading, took);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+        foreach (var entry in entries)
+        {
+            _log.Write(entry);
+        }
     }
 
     private void OnConnectionChanged(object? sender, EventArgs e)
@@ -263,6 +329,7 @@ public sealed class VariableObserver : IDisposable
             {
                 DroppedBy = null;
                 _observed.Reopen();
+                Estimate();
             }
             else
             {
