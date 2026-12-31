@@ -21,7 +21,7 @@ public sealed class StorageFailureTests : StoreTestBase
             connection.Open();
             Run(connection, "PRAGMA cache_size = 1");
             using var transaction = connection.BeginTransaction();
-            Run(connection, "UPDATE profile SET host = replace(host, 'a', 'b')");
+            Run(connection, "UPDATE tcp_server SET host = replace(host, 'a', 'b')");
 
             // The files as they are now are what a process that ends here leaves behind.
             foreach (var file in Directory.GetFiles(Folder.Path))
@@ -99,17 +99,18 @@ public sealed class StorageFailureTests : StoreTestBase
     }
 
     [Theory(DisplayName = "PROF-26 a damaged configuration is kept under another name, and the application starts from nothing")]
-    [InlineData("UPDATE profile SET port = 0")]
-    [InlineData("UPDATE profile SET port = 9999999999")]
+    [InlineData("UPDATE tcp_server SET port = 0")]
+    [InlineData("UPDATE tcp_server SET port = 9999999999")]
     [InlineData("UPDATE profile SET unit_id = 256")]
     [InlineData("UPDATE profile SET timeout_ms = 1")]
-    [InlineData("UPDATE profile SET host = ' '")]
+    [InlineData("UPDATE tcp_server SET host = ' '")]
     [InlineData("UPDATE profile SET name = ''")]
     [InlineData("UPDATE profile SET type = 'other'")]
     [InlineData("UPDATE profile SET id = 'x'")]
     [InlineData("INSERT INTO preference (id, language) VALUES (1, 'fr-FR') ON CONFLICT (id) DO UPDATE SET language = excluded.language")]
     [InlineData("DROP TABLE profile")]
     [InlineData("DROP TABLE variable")]
+    [InlineData("DELETE FROM tcp_server")]
     [InlineData("DROP TABLE profile; CREATE TABLE profile (id TEXT, name TEXT, type TEXT, host TEXT, port INTEGER, unit_id INTEGER, timeout_ms INTEGER); INSERT INTO profile (port) VALUES (1)")]
     [InlineData("PRAGMA user_version = 0")]
     [InlineData("PRAGMA user_version = -1")]
@@ -155,7 +156,7 @@ public sealed class StorageFailureTests : StoreTestBase
     public async Task LeavesNewerVersion()
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
-        Query("DROP TABLE profile; PRAGMA user_version = 4");
+        Query("DROP TABLE profile; PRAGMA user_version = 5");
         var content = await File.ReadAllBytesAsync(DatabasePath, Token);
 
         var outcome = await Create().LoadAsync(Token);
@@ -170,7 +171,7 @@ public sealed class StorageFailureTests : StoreTestBase
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
         var store = Open();
-        Query("PRAGMA user_version = 4");
+        Query("PRAGMA user_version = 5");
         var content = await File.ReadAllBytesAsync(DatabasePath, Token);
 
         Assert.Equal(StorageFailure.NewerVersion, await store.WriteAsync(new() { Put = [Profile("Mill")] }, Token));

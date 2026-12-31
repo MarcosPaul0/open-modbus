@@ -187,7 +187,7 @@ public sealed class ExportAndImportScreenTests
     [AvaloniaTheory(DisplayName = "PROF-36 a file that cannot be used imports nothing and shows its own reason")]
     [InlineData(null, "The file could not be opened")]
     [InlineData("{}", "This is not a file of OpenModbus connections")]
-    [InlineData("""{ "format": "openmodbus-profiles", "version": 4 }""", "A newer version of the application exported this file")]
+    [InlineData("""{ "format": "openmodbus-profiles", "version": 5 }""", "A newer version of the application exported this file")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [] }""", "The file has no connection")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "name": "Pump", "type": "tcp" }] }""", "Connection 1 of the file, \"Pump\", is invalid")]
     [InlineData("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [{ "type": "tcp" }] }""", "Connection 1 of the file is invalid")]

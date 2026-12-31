@@ -5,9 +5,11 @@ namespace OpenModbus.Infrastructure.Persistence;
 /// <summary>The tables of the database, as each version of the format left them.</summary>
 internal static class SqliteSchema
 {
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
     public const int FirstVersion = 1;
     public const int VariablesVersion = 2;
+    public const int ReadPlanVersion = 3;
+    public const int SerialVersion = 4;
 
     // What each version added, in order. A new database goes through all of them, so that it is equal to an upgraded one.
     // Each statement is alone: the library reports the error of the first one in a command, and may hide the ones after it.
@@ -51,6 +53,23 @@ internal static class SqliteSchema
 
             // Null while the variable follows the interval of its profile.
             "ALTER TABLE variable ADD COLUMN interval_ms INTEGER",
+        ],
+        [
+            // A profile has one row in the table of its type.
+            """
+            CREATE TABLE tcp_server (
+              profile_id TEXT PRIMARY KEY REFERENCES profile (id) ON DELETE CASCADE,
+              host TEXT NOT NULL, port INTEGER NOT NULL) STRICT
+            """,
+            """
+            CREATE TABLE serial_line (
+              profile_id TEXT PRIMARY KEY REFERENCES profile (id) ON DELETE CASCADE,
+              port TEXT NOT NULL, baud_rate INTEGER NOT NULL,
+              parity TEXT NOT NULL, stop_bits INTEGER NOT NULL) STRICT
+            """,
+            "INSERT INTO tcp_server SELECT id, host, port FROM profile",
+            "ALTER TABLE profile DROP COLUMN host",
+            "ALTER TABLE profile DROP COLUMN port",
         ],
     ];
 

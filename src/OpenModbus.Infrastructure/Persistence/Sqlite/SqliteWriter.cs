@@ -43,11 +43,11 @@ internal static class SqliteWriter
         var settings = StoredConnection.Of(profile.Settings);
         connection.Execute(
             """
-            INSERT INTO profile (id, name, name_key, type, host, port, unit_id, timeout_ms, interval_ms, is_grouped, largest_gap, max_registers, max_bits)
-            VALUES ($id, $name, $key, $type, $host, $port, $unit, $timeout, $interval, $grouped, $gap, $registers, $bits)
+            INSERT INTO profile (id, name, name_key, type, unit_id, timeout_ms, interval_ms, is_grouped, largest_gap, max_registers, max_bits)
+            VALUES ($id, $name, $key, $type, $unit, $timeout, $interval, $grouped, $gap, $registers, $bits)
             ON CONFLICT (id) DO UPDATE SET
-              name = excluded.name, name_key = excluded.name_key, type = excluded.type, host = excluded.host,
-              port = excluded.port, unit_id = excluded.unit_id, timeout_ms = excluded.timeout_ms,
+              name = excluded.name, name_key = excluded.name_key, type = excluded.type,
+              unit_id = excluded.unit_id, timeout_ms = excluded.timeout_ms,
               interval_ms = excluded.interval_ms, is_grouped = excluded.is_grouped, largest_gap = excluded.largest_gap,
               max_registers = excluded.max_registers, max_bits = excluded.max_bits
             """,
@@ -55,8 +55,6 @@ internal static class SqliteWriter
             ("$name", profile.Name.Value),
             ("$key", profile.Name.Key),
             ("$type", settings.Type),
-            ("$host", settings.Host),
-            ("$port", settings.Port),
             ("$unit", settings.Unit),
             ("$timeout", settings.TimeoutMs),
             ("$interval", profile.Reading.Interval.Value),
@@ -64,6 +62,29 @@ internal static class SqliteWriter
             ("$gap", profile.Reading.Grouping.LargestGap),
             ("$registers", profile.Reading.Grouping.MaxRegisters),
             ("$bits", profile.Reading.Grouping.MaxBits));
+        PutTarget(connection, profile.Id, settings);
+    }
+
+    /// <summary>Stores where the device is, in the table of the type. What another type had is of no use any more.</summary>
+    private static void PutTarget(SqliteConnection connection, ProfileId profile, StoredConnection settings)
+    {
+        var id = StoredTexts.Of(profile);
+        connection.Execute("DELETE FROM tcp_server WHERE profile_id = $id", ("$id", id));
+        connection.Execute("DELETE FROM serial_line WHERE profile_id = $id", ("$id", id));
+        if (settings.Type == StoredConnection.Tcp)
+        {
+            connection.Execute("INSERT INTO tcp_server (profile_id, host, port) VALUES ($id, $host, $port)", ("$id", id), ("$host", settings.Host), ("$port", settings.Port));
+        }
+        else
+        {
+            connection.Execute(
+                "INSERT INTO serial_line (profile_id, port, baud_rate, parity, stop_bits) VALUES ($id, $port, $speed, $parity, $stop)",
+                ("$id", id),
+                ("$port", settings.SerialPort),
+                ("$speed", settings.BaudRate),
+                ("$parity", settings.Parity),
+                ("$stop", settings.StopBits));
+        }
     }
 
     private static void Put(SqliteConnection connection, ProfileId owner, Variable variable)

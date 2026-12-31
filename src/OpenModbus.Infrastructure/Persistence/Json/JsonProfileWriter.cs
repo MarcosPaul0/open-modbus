@@ -20,6 +20,10 @@ internal static class JsonProfileWriter
             Write(writer, "type", settings.Type);
             Write(writer, "host", settings.Host);
             Write(writer, "port", settings.Port);
+            Write(writer, "serialPort", settings.SerialPort);
+            Write(writer, "baudRate", settings.BaudRate);
+            Write(writer, "parity", settings.Parity);
+            Write(writer, "stopBits", settings.StopBits);
             Write(writer, "unitId", settings.Unit);
             Write(writer, "timeoutMs", settings.TimeoutMs);
             writer.WriteNumber("intervalMs", profile.Reading.Interval.Value);

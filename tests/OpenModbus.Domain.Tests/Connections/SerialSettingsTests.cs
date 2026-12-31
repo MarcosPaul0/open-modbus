@@ -54,6 +54,20 @@ public sealed class SerialSettingsTests
     public void WritesFormat() =>
         Assert.Equal(["8E1", "8O2", "8N1"], [Line().Format, Line(9600, SerialParity.Odd, StopBits.Two).Format, Line(9600, SerialParity.None).Format]);
 
+    [Fact(DisplayName = "RTU-53 a duplicated serial connection has the same settings")]
+    public void Duplicates()
+    {
+        var meter = new ConnectionProfile(
+            ProfileId.New(),
+            ProfileName.Create("Meter").Value!,
+            RtuSettings.Create(Line(9600, SerialParity.None, StopBits.Two), UnitId.Create(17).Value!, ResponseTimeout.Create(300).Value!).Value!);
+
+        var copy = meter.Copy(ProfileName.Create("Meter (copy)").Value!);
+
+        Assert.Equal(meter.Settings, copy.Settings);
+        Assert.NotEqual(meter.Id, copy.Id);
+    }
+
     private static SerialLine Line(int speed = 19200, SerialParity parity = SerialParity.Even, StopBits stop = StopBits.One) =>
         new(SerialPortName.Create("COM3").Value!, BaudRate.Create(speed).Value!, parity, stop);
 }

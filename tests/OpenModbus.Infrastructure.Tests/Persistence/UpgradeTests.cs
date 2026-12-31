@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure.Persistence;
 
@@ -43,9 +44,22 @@ public sealed class UpgradeTests : StoreTestBase
         PRAGMA user_version = 2;
         """;
 
+    // Nothing here has its default value, so that a value that is not read shows.
+    private const string ThirdVersion = SecondVersion + """
+        ALTER TABLE profile ADD COLUMN interval_ms INTEGER NOT NULL DEFAULT 1000;
+        ALTER TABLE profile ADD COLUMN is_grouped INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE profile ADD COLUMN largest_gap INTEGER NOT NULL DEFAULT 50;
+        ALTER TABLE profile ADD COLUMN max_registers INTEGER NOT NULL DEFAULT 125;
+        ALTER TABLE profile ADD COLUMN max_bits INTEGER NOT NULL DEFAULT 2000;
+        ALTER TABLE variable ADD COLUMN interval_ms INTEGER;
+        UPDATE profile SET interval_ms = 250, is_grouped = 0, largest_gap = 7, max_registers = 60, max_bits = 800;
+        UPDATE variable SET interval_ms = 5000 WHERE name = 'Nível';
+        PRAGMA user_version = 3;
+        """;
+
     private string CopyPath => CopyOf(1);
 
-    [Fact(DisplayName = "VAR-61 PLAN-51 PLAN-52 a configuration of version 1 becomes version 3 with every connection and the language, and a copy of it stays")]
+    [Fact(DisplayName = "VAR-61 PLAN-51 PLAN-52 a configuration of version 1 becomes version 4 with every connection and the language, and a copy of it stays")]
     public async Task Upgrades()
     {
         Query(FirstVersion);
@@ -53,7 +67,7 @@ public sealed class UpgradeTests : StoreTestBase
 
         AssertComplete(await store.LoadAsync(Token));
 
-        Assert.Equal(3L, Query("PRAGMA user_version"));
+        Assert.Equal(4L, Query("PRAGMA user_version"));
         Assert.Equal([DatabasePath, CopyPath], Directory.GetFiles(Folder.Path).Order());
         Assert.Equal("1 2 1 pt-BR", In(CopyPath, "SELECT (SELECT user_version FROM pragma_user_version) || ' ' || (SELECT count(*) FROM profile) || ' ' || (SELECT count(*) FROM preference) || ' ' || (SELECT language FROM preference)"));
 
@@ -66,14 +80,14 @@ public sealed class UpgradeTests : StoreTestBase
         Assert.Equal(2, Directory.GetFiles(Folder.Path).Length);
     }
 
-    [Fact(DisplayName = "PLAN-51 PLAN-52 a configuration of version 2 becomes version 3 with every connection, variable and the language, read every 1000 ms and grouped, and a copy of it stays")]
+    [Fact(DisplayName = "PLAN-51 PLAN-52 a configuration of version 2 becomes version 4 with every connection, variable and the language, read every 1000 ms and grouped, and a copy of it stays")]
     public async Task UpgradesSecondVersion()
     {
         Query(SecondVersion);
 
         AssertSecond(await Create().LoadAsync(Token));
 
-        Assert.Equal(3L, Query("PRAGMA user_version"));
+        Assert.Equal(4L, Query("PRAGMA user_version"));
         Assert.Equal([DatabasePath, CopyOf(2)], Directory.GetFiles(Folder.Path).Order());
         Assert.Equal("2 2 2", In(CopyOf(2), "SELECT (SELECT user_version FROM pragma_user_version) || ' ' || (SELECT count(*) FROM profile) || ' ' || (SELECT count(*) FROM variable)"));
 
@@ -82,9 +96,41 @@ public sealed class UpgradeTests : StoreTestBase
         Assert.Equal(2, Directory.GetFiles(Folder.Path).Length);
     }
 
-    [Theory(DisplayName = "PLAN-51 an upgraded configuration has the same tables as a new one")]
+    [Fact(DisplayName = "RTU-51 a configuration of version 3 becomes version 4 with every connection, variable, interval, option and the language, and a copy of it stays")]
+    public async Task UpgradesThirdVersion()
+    {
+        Query(ThirdVersion);
+
+        AssertThird(await Create().LoadAsync(Token));
+
+        Assert.Equal(4L, Query("PRAGMA user_version"));
+        Assert.Equal([DatabasePath, CopyOf(3)], Directory.GetFiles(Folder.Path).Order());
+        Assert.Equal("3 2 2 250", In(CopyOf(3), "SELECT (SELECT user_version FROM pragma_user_version) || ' ' || (SELECT count(host) FROM profile) || ' ' || (SELECT count(*) FROM variable) || ' ' || (SELECT max(interval_ms) FROM profile)"));
+
+        AssertThird(await Create().LoadAsync(Token));
+        Assert.Equal(2, Directory.GetFiles(Folder.Path).Length);
+    }
+
+    [Fact(DisplayName = "RTU-52 when the upgrade of version 3 fails at its end the configuration stays as it was, and no copy is left")]
+    public async Task ReportsFailedThirdUpgrade()
+    {
+        Query(ThirdVersion);
+
+        // The last statement removes this column, and an index on it forbids that.
+        Query("CREATE INDEX by_port ON profile (port)");
+
+        Assert.IsType<LoadOutcome.Blocked>(await Create().LoadAsync(Token));
+
+        Assert.Equal(3L, Query("PRAGMA user_version"));
+        Assert.Equal(2L, Query("SELECT count(host) FROM profile"));
+        Assert.Equal(0L, Query("SELECT count(*) FROM sqlite_schema WHERE name IN ('tcp_server', 'serial_line')"));
+        Assert.Equal([DatabasePath], Directory.GetFiles(Folder.Path));
+    }
+
+    [Theory(DisplayName = "PLAN-51 RTU-51 an upgraded configuration has the same tables as a new one")]
     [InlineData(FirstVersion)]
     [InlineData(SecondVersion)]
+    [InlineData(ThirdVersion)]
     public async Task HasTheTablesOfNewOne(string version)
     {
         const string Columns = "SELECT group_concat(t.name || '.' || c.name || ' ' || c.type || ' ' || c.\"notnull\" || ' ' || coalesce(c.dflt_value, '')) FROM sqlite_schema t, pragma_table_info(t.name) c WHERE t.type = 'table' AND c.name <> 'selected_profile'";
@@ -100,12 +146,13 @@ public sealed class UpgradeTests : StoreTestBase
             $"{Query(Columns)}".Split(',').Order());
     }
 
-    [Theory(DisplayName = "VAR-61 PLAN-51 what a crash leaves in the middle of the upgrade opens as the complete previous configuration")]
+    [Theory(DisplayName = "VAR-61 PLAN-51 RTU-51 what a crash leaves in the middle of the upgrade opens as the complete previous configuration")]
     [InlineData(1)]
     [InlineData(2)]
+    [InlineData(3)]
     public async Task SurvivesCrash(int version)
     {
-        Query(version == 1 ? FirstVersion : SecondVersion);
+        Query(OfVersion(version));
         using var crashed = new TemporaryFolder();
         using (var connection = new SqliteConnection($"Data Source={DatabasePath};Pooling=False"))
         {
@@ -114,7 +161,7 @@ public sealed class UpgradeTests : StoreTestBase
             using var transaction = connection.BeginTransaction();
 
             // Enough of it to leave the memory, so that the file itself is half changed.
-            Run(connection, "CREATE TABLE half (text TEXT); ALTER TABLE profile ADD COLUMN interval_ms INTEGER NOT NULL DEFAULT 5; PRAGMA user_version = 3; INSERT INTO half SELECT hex(randomblob(2000)) FROM pragma_function_list");
+            Run(connection, "CREATE TABLE half (text TEXT); ALTER TABLE profile ADD COLUMN half INTEGER NOT NULL DEFAULT 5; PRAGMA user_version = 4; INSERT INTO half SELECT hex(randomblob(2000)) FROM pragma_function_list");
 
             // The files as they are now are what a process that ends here leaves behind.
             foreach (var file in Directory.GetFiles(Folder.Path))
@@ -126,22 +173,17 @@ public sealed class UpgradeTests : StoreTestBase
         Assert.True(File.Exists(Path.Combine(crashed.Path, "openmodbus.db-journal")));
 
         var outcome = await new SqliteConfigurationStore(new(crashed.Path), Time).LoadAsync(Token);
-        if (version == 1)
-        {
-            AssertComplete(outcome);
-        }
-        else
-        {
-            AssertSecond(outcome);
-        }
+        Action<LoadOutcome> assert = version switch { 1 => AssertComplete, 2 => AssertSecond, _ => AssertThird };
+        assert(outcome);
     }
 
-    [Theory(DisplayName = "VAR-62 PLAN-57 when the copy cannot be made the configuration stays as it was, and the reason is given")]
+    [Theory(DisplayName = "VAR-62 PLAN-57 RTU-52 when the copy cannot be made the configuration stays as it was, and the reason is given")]
     [InlineData(1)]
     [InlineData(2)]
+    [InlineData(3)]
     public async Task NeedsCopy(int version)
     {
-        Query(version == 1 ? FirstVersion : SecondVersion);
+        Query(OfVersion(version));
         Directory.CreateDirectory(CopyOf(version) + ".tmp");
 
         var outcome = await Create().LoadAsync(Token);
@@ -185,6 +227,25 @@ public sealed class UpgradeTests : StoreTestBase
 
     private string CopyOf(int version) => Path.Combine(Folder.Path, $"openmodbus.version{version}-20261229-150405.db");
 
+    private static string OfVersion(int version) => version switch { 1 => FirstVersion, 2 => SecondVersion, _ => ThirdVersion };
+
+    private static void AssertThird(LoadOutcome outcome)
+    {
+        var loaded = Assert.IsType<LoadOutcome.Loaded>(outcome);
+        Assert.Equal(Language.BrazilianPortuguese, loaded.Language);
+        Assert.Equal(
+            ["Bomba plc.local 502 1 1000 0", "Caldeira 10.0.0.5 1502 7 2500 2"],
+            loaded.Profiles.Select(Describe).Order());
+        Assert.All(loaded.Profiles, profile => Assert.Equal(new(ReadInterval.Create(250).Value!, Grouping.Create(false, 7, 60, 800).Value!), profile.Reading));
+        Assert.Equal(["Nível 5000", "Válvula "], loaded.Profiles.SelectMany(profile => profile.Variables).Select(variable => $"{variable.Name.Value} {variable.Interval?.Value}").Order());
+    }
+
+    private static string Describe(ConnectionProfile profile)
+    {
+        var server = ((TcpSettings)profile.Settings).Endpoint;
+        return $"{profile.Name.Value} {server.Host.Value} {server.Port.Value} {profile.Settings.Unit.Value} {profile.Settings.Timeout.Value} {profile.Variables.Count}";
+    }
+
     private static void AssertSecond(LoadOutcome outcome)
     {
         var loaded = Assert.IsType<LoadOutcome.Loaded>(outcome);
@@ -212,7 +273,7 @@ public sealed class UpgradeTests : StoreTestBase
         Assert.All(loaded.Profiles, AssertDefaults);
         Assert.Equal(
             ["Bomba plc.local 502 1 1000 0", "Caldeira 10.0.0.5 1502 7 2500 0"],
-            loaded.Profiles.Select(profile => $"{profile.Name.Value} {((TcpSettings)profile.Settings).Endpoint.Host.Value} {((TcpSettings)profile.Settings).Endpoint.Port.Value} {profile.Settings.Unit.Value} {profile.Settings.Timeout.Value} {profile.Variables.Count}").Order());
+            loaded.Profiles.Select(Describe).Order());
     }
 
     private static object? In(string path, string sql)

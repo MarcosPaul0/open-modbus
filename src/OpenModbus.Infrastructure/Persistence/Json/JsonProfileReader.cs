@@ -43,19 +43,26 @@ internal static class JsonProfileReader
 
     private static ImportedProfile? ReadProfile(JsonElement element, int version) =>
         ProfileName.Create(Text(element, "name")).Value is { } name
-        && ReadSettings(element) is { } settings
+        && ReadSettings(element, version) is { } settings
         && (version > JsonProfileFormat.SecondVersion ? ReadReading(element) : ReadingOptions.Default) is { } reading
         && (version > JsonProfileFormat.FirstVersion ? ReadVariables(element, version) : []) is { } variables
         && variables.All(variable => reading.Grouping.Allows(variable.Range))
             ? new(name, settings, reading, variables)
             : null;
 
-    private static ConnectionSettings? ReadSettings(JsonElement profile) => new StoredConnection(
-        Text(profile, "type"),
-        Text(profile, "host"),
-        Number(profile, "port"),
-        Number(profile, "unitId"),
-        Number(profile, "timeoutMs")).ToSettings();
+    private static ConnectionSettings? ReadSettings(JsonElement profile, int version)
+    {
+        var stored = new StoredConnection(Text(profile, "type"), Number(profile, "unitId"), Number(profile, "timeoutMs"))
+        {
+            Host = Text(profile, "host"),
+            Port = Number(profile, "port"),
+            SerialPort = Text(profile, "serialPort"),
+            BaudRate = Number(profile, "baudRate"),
+            Parity = Text(profile, "parity"),
+            StopBits = Number(profile, "stopBits"),
+        };
+        return version > JsonProfileFormat.ThirdVersion || stored.Type == StoredConnection.Tcp ? stored.ToSettings() : null;
+    }
 
     private static ReadingOptions? ReadReading(JsonElement profile) =>
         Valid(profile, "intervalMs", ReadInterval.Create) is { } interval
