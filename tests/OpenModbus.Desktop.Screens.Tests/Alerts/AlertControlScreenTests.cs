@@ -154,6 +154,34 @@ public sealed class AlertControlScreenTests
         Assert.Empty(run.Events);
     }
 
+    [AvaloniaFact(DisplayName = "ALERT-56 a silence that ends in months, because the clock was set back, is shown and still ends by itself")]
+    public async Task EndsFarSilence()
+    {
+        using var folder = new TemporaryFolder();
+
+        // Open until the end, because its server is the one of the connection.
+        using var first = await OpenAsync(folder);
+        await first.LeaveAsync();
+        first.Time.Advance(TimeSpan.FromDays(60));
+        await first.ConnectStoredAsync();
+        first.ShowAlerts();
+        first.PickCommunication("Silence/OneHour");
+        await first.SettleAsync();
+
+        using var run = new ScreenRun(folder: folder);
+        await run.ConnectStoredAsync();
+        run.ShowAlerts();
+        Assert.Single(run.CommunicationTexts("AlertSilence"));
+
+        foreach (var _ in Enumerable.Range(0, 61))
+        {
+            run.Time.Advance(TimeSpan.FromDays(1));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        await run.UntilAsync(() => run.CommunicationTexts("AlertSilence").Count == 0);
+    }
+
     [AvaloniaFact(DisplayName = "ALERT-76 a silence that cannot be stored says why, and the alert stays as it was")]
     public async Task TellsFailure()
     {

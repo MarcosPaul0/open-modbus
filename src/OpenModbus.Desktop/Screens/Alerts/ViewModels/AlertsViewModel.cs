@@ -14,6 +14,7 @@ namespace OpenModbus.Desktop.Screens.Alerts;
 /// <summary>The alerts of the open connection, beside what triggered in this session.</summary>
 internal sealed partial class AlertsViewModel : ObservableObject
 {
+    private static readonly TimeSpan _longestWait = TimeSpan.FromDays(1);
     private readonly AlertChanges _alertChanges;
     private readonly AlertEngine _engine;
     private readonly Workspace _workspace;
@@ -235,9 +236,9 @@ internal sealed partial class AlertsViewModel : ObservableObject
         var now = _time.GetUtcNow();
         List<DateTimeOffset?> ends = [Communication.Show(new(_engine.CommunicationState, []), now), .. Rows.Select(row => row.Show(_engine.StatusOf(row.Alert.Id), now))];
 
-        // Nothing else may happen when the first silence ends.
+        // Nothing else may happen when the first silence ends. A clock that was set back may leave it months away, which no timer accepts.
         _silenceWatch?.Dispose();
-        _silenceWatch = ends.Min() is { } end ? _time.CreateTimer(_ => _refresh.Request(), null, end - now, Timeout.InfiniteTimeSpan) : null;
+        _silenceWatch = ends.Min() is { } end ? _time.CreateTimer(_ => _refresh.Request(), null, end - now < _longestWait ? end - now : _longestWait, Timeout.InfiniteTimeSpan) : null;
     }
 
     /// <summary>Shows and evaluates what is stored now, which may be more than the last change.</summary>

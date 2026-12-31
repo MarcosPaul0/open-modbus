@@ -54,6 +54,20 @@ public sealed class SessionScreenTests
         Assert.False(run.IsShown("UnseenAlerts"));
     }
 
+    [AvaloniaFact(DisplayName = "ALERT-66 what triggers at the first answer counts as not seen, also when the connection was left from Alerts")]
+    public async Task CountsAfterLeavingFromAlerts()
+    {
+        using var run = await OpenAsync();
+        run.ShowAlerts();
+        run.OpenNewAlert("Pump on", variable: 0);
+        await run.SaveAlertAsync();
+        run.Server.Set(Coils, 1, 1);
+        await ReopenAsync(run);
+        await run.UntilAsync(() => run.Alerts.Session.Rows.Count == 1);
+
+        Assert.Equal(["1"], run.TextsOf("UnseenAlerts"));
+    }
+
     [AvaloniaFact(DisplayName = "ALERT-62 ALERT-63 the list shows the last 1000 events but draws only those in sight, and Clear empties it without another trigger")]
     public async Task ShowsLastAndClears()
     {

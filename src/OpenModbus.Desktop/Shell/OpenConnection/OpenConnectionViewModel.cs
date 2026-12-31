@@ -181,10 +181,12 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         Reading.Open(connection);
         Variables.Open(connection);
         Alerts.Open(connection);
+
+        // Before anything can trigger, because what happens while the alerts are not on screen counts as not seen.
+        Screen = Variables;
         _engine.Start(connection);
         _observer.Start(connection);
         _reconnector.Start(connection);
-        Screen = Variables;
         Refresh();
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Server));
