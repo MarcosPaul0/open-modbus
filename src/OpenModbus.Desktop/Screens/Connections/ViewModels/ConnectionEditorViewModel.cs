@@ -111,7 +111,7 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
         IsTesting = true;
         try
         {
-            Show(await _session.TestAsync(settings, cancellationToken), settings.Unit.Value, settings.Timeout.Value);
+            Show(await _session.TestAsync(settings, cancellationToken), settings);
         }
         finally
         {
@@ -161,7 +161,7 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
             ButtonVariant.Destructive)) == Answer.Confirm;
     }
 
-    private void Show(TestOutcome outcome, int unit, int timeout)
+    private void Show(TestOutcome outcome, ConnectionSettings settings)
     {
         if (outcome is TestOutcome.Succeeded)
         {
@@ -172,8 +172,8 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
         Message.ShowFailure(outcome switch
         {
             TestOutcome.GatewayFailed(var code) => texts => texts.TestFailed(texts.DeviceException(code)),
-            TestOutcome.NoAnswer => texts => texts.TestNoAnswer(unit, timeout),
-            TestOutcome.Failed(var failure) => texts => texts.Failure(failure, timeout),
+            TestOutcome.NoAnswer => texts => texts.TestNoAnswer(settings.Unit.Value, settings.Timeout.Value),
+            TestOutcome.Failed(var failure) => texts => texts.Failure(failure, settings),
             _ => throw new UnreachableException(),
         });
     }

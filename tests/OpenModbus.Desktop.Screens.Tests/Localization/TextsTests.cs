@@ -1,21 +1,28 @@
 using OpenModbus.Application.Connections;
 using OpenModbus.Desktop.Localization;
+using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Desktop.Screens.Tests.Localization;
 
 public sealed class TextsTests
 {
+    private static readonly ResponseTimeout _timeout = ResponseTimeout.Create(250).Value!;
+    private static readonly UnitId _unit = UnitId.Create(1).Value!;
+    private static readonly TcpSettings _server = new(new(ServerHost.Create("plc").Value!, TcpPort.Create(502).Value!), _unit, _timeout);
+    private static readonly RtuSettings _serial = RtuSettings.Create(new(SerialPortName.Create("COM7").Value!, BaudRate.Create(9600).Value!, SerialParity.Even, StopBits.One), _unit, _timeout).Value!;
+
     public static TheoryData<string> Languages => ["en", "pt"];
 
-    [Theory(DisplayName = "TCP-25 every cause of a failure has its own message in each language")]
+    [Theory(DisplayName = "TCP-25 RTU-12 RTU-38 every cause of a failure has its own message in each language")]
     [MemberData(nameof(Languages))]
     public void FailuresDiffer(string language)
     {
         var texts = TextsOf(language);
 
-        var messages = Enum.GetValues<ConnectionFailure>().Select(failure => texts.Failure(failure, 1000)).ToList();
+        var messages = Enum.GetValues<ConnectionFailure>().Select(failure => texts.Failure(failure, _serial)).ToList();
 
-        Assert.Equal(9, messages.Distinct().Count());
+        Assert.Equal(messages.Count, messages.Distinct().Count());
+        Assert.Equal(4, messages.Count(message => message.Contains("COM7", StringComparison.Ordinal)));
     }
 
     [Theory(DisplayName = "TCP-24 a connection that does not open and a device that does not answer have different messages with the timeout")]
@@ -25,8 +32,8 @@ public sealed class TextsTests
     {
         var texts = TextsOf(language);
 
-        Assert.Equal(connect, texts.Failure(ConnectionFailure.ConnectTimeout, 250));
-        Assert.Equal(response, texts.Failure(ConnectionFailure.ResponseTimeout, 250));
+        Assert.Equal(connect, texts.Failure(ConnectionFailure.ConnectTimeout, _server));
+        Assert.Equal(response, texts.Failure(ConnectionFailure.ResponseTimeout, _server));
     }
 
     [Theory(DisplayName = "TCP-33 no text is empty in any language")]
@@ -65,6 +72,12 @@ public sealed class TextsTests
     [InlineData(0x0B, "Exceção 0B: O dispositivo atrás do gateway não respondeu")]
     [InlineData(0x07, "Exceção 07: Exceção desconhecida")]
     public void DescribesInPortuguese(byte code, string message) => Assert.Equal(message, new PortugueseTexts().DeviceException(code));
+
+    [Theory(DisplayName = "RTU-39 on Linux a missing permission also tells about the group that owns the port")]
+    [InlineData("en", "There is no permission to use the serial port COM7. On Linux, your user must belong to the group that owns the port")]
+    [InlineData("pt", "Sem permissão para usar a porta serial COM7. No Linux, seu usuário precisa pertencer ao grupo dono da porta")]
+    public void TellsGroup(string language, string message) =>
+        Assert.Equal(OperatingSystem.IsLinux() ? message : message[..message.IndexOf('.')], TextsOf(language).Failure(ConnectionFailure.PortDenied, _serial));
 
     private static Texts TextsOf(string language) => language == "pt" ? new PortugueseTexts() : new EnglishTexts();
 }

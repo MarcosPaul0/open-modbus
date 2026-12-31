@@ -237,11 +237,24 @@ internal sealed class ScreenRun : IDisposable
             endpoint,
             UnitId.Create(int.Parse(unit, CultureInfo.InvariantCulture)).Value!,
             ResponseTimeout.Create(int.Parse(timeout, CultureInfo.InvariantCulture)).Value!);
-        var stored = await _services.GetRequiredService<SaveProfile>().ExecuteAsync(null, ProfileName.Create(name).Value!, settings, reading ?? ReadingOptions.Default);
-        Assert.IsType<SaveOutcome.Saved>(stored);
-        ViewModel.Refresh();
+        await StoreAsync(name, settings, reading ?? ReadingOptions.Default);
         await ConnectStoredAsync(name);
         ShowReading();
+    }
+
+    /// <summary>Stores a connection to a serial port at 19200 8E1, without typing it, and shows it on the list.</summary>
+    public Task StoreSerialAsync(string port, string name = "Meter", int timeout = 60_000)
+    {
+        Time.SkipsSilence = true;
+        var line = new SerialLine(SerialPortName.Create(port).Value!, BaudRate.Create(19200).Value!, SerialParity.Even, StopBits.One);
+        return StoreAsync(name, RtuSettings.Create(line, UnitId.Create(1).Value!, ResponseTimeout.Create(timeout).Value!).Value!, ReadingOptions.Default);
+    }
+
+    private async Task StoreAsync(string name, ConnectionSettings settings, ReadingOptions reading)
+    {
+        Assert.IsType<SaveOutcome.Saved>(await _services.GetRequiredService<SaveProfile>().ExecuteAsync(null, ProfileName.Create(name).Value!, settings, reading));
+        ViewModel.Refresh();
+        Dispatcher.UIThread.RunJobs();
     }
 
     public void ShowReading() => Pick("ShowReading");

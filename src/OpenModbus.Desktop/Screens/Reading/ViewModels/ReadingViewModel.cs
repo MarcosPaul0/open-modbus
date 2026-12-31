@@ -156,7 +156,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
                     break;
                 case ReadOutcome.Failed(var failure):
                     HasDropped = true;
-                    Message.ShowFailure(texts => texts.Failure(failure, settings.Timeout.Value));
+                    Message.ShowFailure(texts => texts.Failure(failure, settings));
                     break;
             }
         });

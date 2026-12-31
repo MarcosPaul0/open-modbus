@@ -323,7 +323,28 @@ internal abstract class Texts
         _ => FileFailed,
     };
 
-    public string Failure(ConnectionFailure failure, int timeout) => failure switch
+    /// <summary>What a gateway says instead of the device.</summary>
+    public abstract string DeviceUnreachable { get; }
+    public abstract string PortNotFound(string port);
+    public abstract string PortInUse(string port);
+    public abstract string PortDenied(string port);
+    public abstract string PortLost(string port);
+
+    /// <summary>What a user of Linux has to do to be allowed to use a serial port.</summary>
+    protected abstract string PortGroup { get; }
+
+    public string Failure(ConnectionFailure failure, ConnectionSettings settings) => settings is RtuSettings { Line.Port.Value: var port }
+        ? failure switch
+        {
+            ConnectionFailure.PortNotFound => PortNotFound(port),
+            ConnectionFailure.PortInUse => PortInUse(port),
+            ConnectionFailure.PortDenied => OperatingSystem.IsLinux() ? $"{PortDenied(port)}. {PortGroup}" : PortDenied(port),
+            ConnectionFailure.PortLost => PortLost(port),
+            _ => Failure(failure, settings.Timeout.Value),
+        }
+        : Failure(failure, settings.Timeout.Value);
+
+    private string Failure(ConnectionFailure failure, int timeout) => failure switch
     {
         ConnectionFailure.HostNotFound => HostNotFound,
         ConnectionFailure.Refused => Refused,
@@ -332,6 +353,7 @@ internal abstract class Texts
         ConnectionFailure.ResponseTimeout => ResponseTimeout(timeout),
         ConnectionFailure.ClosedByServer => ClosedByServer,
         ConnectionFailure.MalformedResponse => MalformedResponse,
+        ConnectionFailure.DeviceUnreachable => DeviceUnreachable,
         ConnectionFailure.Cancelled => Cancelled,
         _ => ConnectionFailed,
     };

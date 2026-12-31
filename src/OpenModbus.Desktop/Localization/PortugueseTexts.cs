@@ -231,6 +231,12 @@ internal sealed class PortugueseTexts : Texts
     public override string ResponseTimeout(int milliseconds) => $"O dispositivo não respondeu em {milliseconds} ms";
     public override string ClosedByServer => "O servidor fechou a conexão";
     public override string MalformedResponse => "A resposta do dispositivo está malformada";
+    public override string DeviceUnreachable => "O gateway não alcançou o dispositivo";
+    public override string PortNotFound(string port) => $"A porta serial {port} não existe";
+    public override string PortInUse(string port) => $"A porta serial {port} está em uso por outro programa";
+    public override string PortDenied(string port) => $"Sem permissão para usar a porta serial {port}";
+    public override string PortLost(string port) => $"A porta serial {port} desapareceu";
+    protected override string PortGroup => "No Linux, seu usuário precisa pertencer ao grupo dono da porta";
     public override string Cancelled => "Cancelado";
     public override string ConnectionFailed => "A conexão falhou";
 
