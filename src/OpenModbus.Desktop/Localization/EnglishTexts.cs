@@ -185,6 +185,7 @@ internal sealed class EnglishTexts : Texts
     {
         ComparisonKind.ChangesToTrue => "Changes to true",
         ComparisonKind.ChangesToFalse => "Changes to false",
+        ComparisonKind.AnyChange => "Any change",
         ComparisonKind.Greater => "Greater than",
         ComparisonKind.Less => "Less than",
         ComparisonKind.Equal => "Equal to",
@@ -193,6 +194,13 @@ internal sealed class EnglishTexts : Texts
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    public override string AddCondition => "Add condition";
+    public override string AddGroup => "Add group";
+    public override string RemoveCondition => "Remove condition";
+    public override string AnyChangeHint => "An alert on any change has a single condition.";
+    public override string GroupLabel => "How the conditions of this group are joined";
+    public override string GroupsLabel => "How the groups are joined";
+    public override string JoiningName(Joining joining) => joining == Joining.All ? "AND: all must be true" : "OR: one is enough";
     public override string UpperLimit => "To";
     public override string Hysteresis => "Hysteresis";
     public override string HysteresisHint => "How far the value must go back before the condition ends";

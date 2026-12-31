@@ -39,6 +39,9 @@ public enum InputError
     ConditionsOutOfRange,
     AlertTimeOutOfRange,
 
+    /// <summary>A change is over at once, so it cannot be true together with something else.</summary>
+    AnyChangeNotAlone,
+
     /// <summary>A limit is missing, or is too large.</summary>
     LimitInvalid,
 

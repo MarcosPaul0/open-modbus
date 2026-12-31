@@ -9,6 +9,9 @@ public enum ComparisonKind
     /// <summary>True while the value is false.</summary>
     ChangesToFalse,
 
+    /// <summary>The value is not the one before. It is about a moment, so no other condition can join it.</summary>
+    AnyChange,
+
     Greater,
     Less,
     Equal,

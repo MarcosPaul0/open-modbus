@@ -8,6 +8,7 @@ public sealed class AlertWatch(AlertRule rule)
     // By its place, because one alert may have two equal conditions. A value that is not current changes nothing here.
     private readonly bool[][] _wasTrue = [.. rule.Groups.Select(group => new bool[group.Conditions.Count])];
     private bool _hasTriggered;
+    private VariableValue? _reference;
 
     public AlertRule Rule => rule;
 
@@ -19,6 +20,11 @@ public sealed class AlertWatch(AlertRule rule)
     /// <returns>Whether the alert triggers.</returns>
     public bool Look(Func<VariableId, CurrentValue?> read)
     {
+        if (rule.IsAnyChange)
+        {
+            return LookForChange(rule.Groups[0].Conditions[0], read(rule.Variables[0]));
+        }
+
         // Two conditions on one variable must see the same value.
         var values = rule.Variables.ToDictionary(variable => variable, read);
         Results = [.. rule.Groups.Zip(_wasTrue, (group, wasTrue) => (IReadOnlyList<ConditionResult>)[.. group.Conditions.Select((condition, place) => Judge(condition, values[condition.Variable], ref wasTrue[place]))])];
@@ -27,6 +33,15 @@ public sealed class AlertWatch(AlertRule rule)
         // While it is unknown, what was known before still holds.
         var triggers = result == true && !_hasTriggered;
         _hasTriggered = result ?? _hasTriggered;
+        return triggers;
+    }
+
+    /// <summary>The first value is the reference, and each other one that comes takes its place.</summary>
+    private bool LookForChange(AlertCondition condition, CurrentValue? value)
+    {
+        var triggers = value is not null && _reference is not null && value.Value != _reference;
+        _reference = value?.Value ?? _reference;
+        Results = [[new(condition, value, value is null ? null : triggers)]];
         return triggers;
     }
 

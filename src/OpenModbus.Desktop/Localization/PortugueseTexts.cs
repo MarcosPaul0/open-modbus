@@ -185,6 +185,7 @@ internal sealed class PortugueseTexts : Texts
     {
         ComparisonKind.ChangesToTrue => "Muda para verdadeiro",
         ComparisonKind.ChangesToFalse => "Muda para falso",
+        ComparisonKind.AnyChange => "Qualquer mudança",
         ComparisonKind.Greater => "Maior que",
         ComparisonKind.Less => "Menor que",
         ComparisonKind.Equal => "Igual a",
@@ -193,6 +194,13 @@ internal sealed class PortugueseTexts : Texts
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    public override string AddCondition => "Adicionar condição";
+    public override string AddGroup => "Adicionar grupo";
+    public override string RemoveCondition => "Remover condição";
+    public override string AnyChangeHint => "Um alerta de qualquer mudança tem uma única condição.";
+    public override string GroupLabel => "Como as condições deste grupo se combinam";
+    public override string GroupsLabel => "Como os grupos se combinam";
+    public override string JoiningName(Joining joining) => joining == Joining.All ? "E: tudo precisa ser verdadeiro" : "OU: basta um ser verdadeiro";
     public override string UpperLimit => "Até";
     public override string Hysteresis => "Histerese";
     public override string HysteresisHint => "Quanto o valor precisa voltar para a condição terminar";

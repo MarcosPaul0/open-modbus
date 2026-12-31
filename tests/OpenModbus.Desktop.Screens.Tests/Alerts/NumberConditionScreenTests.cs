@@ -24,12 +24,12 @@ public sealed class NumberConditionScreenTests
         Assert.Equal(["Pump", "Temperature"], run.Find<ComboBox>("ConditionVariable").Items.Cast<Variable>().Select(variable => variable.Name.Value));
 
         Pick(run, "ConditionVariable", Pump);
-        Assert.Equal(["Changes to true", "Changes to false"], Comparisons());
+        Assert.Equal(["Changes to true", "Changes to false", "Any change"], Comparisons());
         Assert.False(run.IsShown("ConditionLow"));
         Assert.False(run.IsShown("ConditionHysteresis"));
 
         Pick(run, "ConditionVariable", Temperature);
-        Assert.Equal(["Greater than", "Less than", "Equal to", "Inside the range", "Outside the range"], Comparisons());
+        Assert.Equal(["Greater than", "Less than", "Equal to", "Inside the range", "Outside the range", "Any change"], Comparisons());
         Assert.Equal((true, false), (run.IsShown("ConditionLow"), run.IsShown("ConditionHigh")));
         Assert.Equal(("", "0"), (run.Find<TextBox>("ConditionLow").Text, run.Find<TextBox>("ConditionHysteresis").Text));
         Pick(run, "ConditionComparison", 3);

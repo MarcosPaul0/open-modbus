@@ -32,9 +32,14 @@ public sealed record AlertRule
 
     public IEnumerable<AlertCondition> Conditions => Groups.SelectMany(group => group.Conditions);
 
+    /// <summary>Whether it tells each change of one variable, and not a situation that begins and ends.</summary>
+    public bool IsAnyChange => Groups[0].Conditions[0].Comparison is Comparison.OfChange;
+
     public static Result<AlertRule> Create(AlertId id, AlertName name, Joining joined, IReadOnlyList<ConditionGroup> groups, AlertTiming timing, bool isEnabled) =>
         groups.Any(group => group.Conditions.Count == 0) || groups.Sum(group => group.Conditions.Count) is < 1 or > MaxConditions
             ? InputError.ConditionsOutOfRange
+            : groups.Sum(group => group.Conditions.Count) > 1 && groups.Any(group => group.Conditions.Any(condition => condition.Comparison is Comparison.OfChange))
+            ? InputError.AnyChangeNotAlone
             : new AlertRule(id, name, joined, groups, timing, isEnabled);
 
     /// <summary>Whether each condition has a variable among these, with a kind of value that it can compare.</summary>

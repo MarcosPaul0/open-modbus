@@ -202,6 +202,13 @@ internal abstract class Texts
     public abstract string VariableLabel { get; }
     public abstract string VariableRequired { get; }
     public abstract string ComparisonLabel { get; }
+    public abstract string AddCondition { get; }
+    public abstract string AddGroup { get; }
+    public abstract string RemoveCondition { get; }
+    public abstract string AnyChangeHint { get; }
+    public abstract string GroupLabel { get; }
+    public abstract string GroupsLabel { get; }
+    public abstract string JoiningName(Joining joining);
     public abstract string UpperLimit { get; }
     public abstract string Hysteresis { get; }
     public abstract string HysteresisHint { get; }

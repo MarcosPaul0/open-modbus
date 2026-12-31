@@ -73,6 +73,19 @@ public sealed class AlertRuleTests
         static InputError? Create(params ConditionGroup[] groups) => AlertRule.Create(AlertId.New(), AlertName.Create("Alert").Value!, Joining.All, groups, AlertTiming.None, isEnabled: true).Error;
     }
 
+    [Fact(DisplayName = "ALERT-15 any change is accepted only as the single condition, on a state or a number and never on a text")]
+    public void KeepsChangeAlone()
+    {
+        var (number, text) = (Register("Number", 7), Register("Text", 5, new Interpretation.Text(TextLength.Create(1).Value!, SwapsBytes: false)));
+
+        Assert.Equal(InputError.AnyChangeNotAlone, Create(All(Changes(_pump), ToTrue(_valve))).Error);
+        Assert.Equal(InputError.AnyChangeNotAlone, Create(All(ToTrue(_valve)), All(Changes(_pump))).Error);
+        Assert.All([_pump, number], variable => Assert.True(Profile(variable).With(Create(All(Changes(variable))).Value!).IsValid));
+        Assert.Equal(InputError.ConditionMismatch, Profile(text).With(Create(All(Changes(text))).Value!).Error);
+
+        static Result<AlertRule> Create(params ConditionGroup[] groups) => AlertRule.Create(AlertId.New(), AlertName.Create("Alert").Value!, Joining.Any, groups, AlertTiming.None, isEnabled: true);
+    }
+
     [Theory(DisplayName = "ALERT-05 each time goes from 0 to 86400 seconds")]
     [InlineData(0, 0, true)]
     [InlineData(86400, 86400, true)]

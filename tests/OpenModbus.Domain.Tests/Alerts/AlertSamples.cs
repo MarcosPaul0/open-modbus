@@ -19,6 +19,8 @@ internal static class AlertSamples
     public static AlertCondition Than(Variable variable, ComparisonKind kind, decimal low, decimal? high = null, decimal hysteresis = 0) =>
         new(variable.Id, Comparison.Create(kind, low, high, hysteresis).Value!);
 
+    public static AlertCondition Changes(Variable variable) => new(variable.Id, new Comparison.OfChange());
+
     public static CurrentValue Number(decimal number, int? decimals = null) => new(new VariableValue.Exact(number), NumberDisplay.Create(decimals, "").Value);
 
     public static ConditionGroup All(params AlertCondition[] conditions) => new(Joining.All, conditions);

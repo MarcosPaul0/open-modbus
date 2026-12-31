@@ -15,7 +15,8 @@
       <TextBlock Text="{Binding Name.Value}" TextTrimming="CharacterEllipsis" />
     </DataTemplate>
   </UserControl.DataTemplates>
-  <ui:Dialog Title="{Binding Title}" CardWidth="722" HorizontalContentAlignment="Stretch">
+  <!-- Leaves the fields a width that both two and three columns divide: a rounded one would cut a border. -->
+  <ui:Dialog Title="{Binding Title}" CardWidth="726" HorizontalContentAlignment="Stretch">
     <Grid RowDefinitions="*,Auto,Auto">
       <!-- The scroll bar stands outside the fields. -->
       <ScrollViewer Name="AlertEditScroll" Margin="0,0,-16,0" IsEnabled="{Binding CanType}">
@@ -25,38 +26,76 @@
             <TextBox Name="AlertEditName" Text="{Binding Name.Text}" />
           </ui:Field>
           <TextBlock Name="NoComparableVariable" Classes="caption warning" Text="{Binding Texts.NoComparableVariable}" TextWrapping="Wrap" IsVisible="{Binding HasNoVariable}" />
+          <ui:Field Label="{Binding Texts.GroupsLabel}" IsVisible="{Binding IsJoined}">
+            <ComboBox Name="GroupsJoining" HorizontalAlignment="Stretch" ItemsSource="{Binding Joinings}" SelectedItem="{Binding SelectedJoining}" />
+          </ui:Field>
           <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="12" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="screen:GroupForm">
-                <ItemsControl ItemsSource="{Binding Conditions}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="screen:ConditionForm">
-                      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12">
-                        <ui:Field Label="{Binding Texts.VariableLabel}" Error="{Binding VariableError}">
-                          <ComboBox Name="ConditionVariable" HorizontalAlignment="Stretch" ItemsSource="{Binding Variables}" SelectedItem="{Binding SelectedVariable}" />
-                        </ui:Field>
-                        <ui:Field Grid.Column="1" Label="{Binding Texts.ComparisonLabel}">
-                          <ComboBox Name="ConditionComparison" HorizontalAlignment="Stretch" ItemsSource="{Binding Comparisons}" SelectedItem="{Binding SelectedComparison}" />
-                        </ui:Field>
-                        <!-- What is not visible leaves no gap. -->
-                        <UniformGrid Grid.Row="1" Grid.ColumnSpan="2" Rows="1" ColumnSpacing="12" IsVisible="{Binding IsNumber}">
-                          <ui:Field Label="{Binding LimitLabel}" Error="{Binding Low.Error}" Hint="{Binding LimitHint}">
-                            <TextBox Name="ConditionLow" Text="{Binding Low.Text}" />
-                          </ui:Field>
-                          <ui:Field Label="{Binding Texts.UpperLimit}" Error="{Binding High.Error}" IsVisible="{Binding HasRange}">
-                            <TextBox Name="ConditionHigh" Text="{Binding High.Text}" />
-                          </ui:Field>
-                          <ui:Field Label="{Binding Texts.Hysteresis}" Error="{Binding Hysteresis.Error}" Hint="{Binding Texts.HysteresisHint}">
-                            <TextBox Name="ConditionHysteresis" Text="{Binding Hysteresis.Text}" />
-                          </ui:Field>
-                        </UniformGrid>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ui:Card Name="ConditionGroup">
+                  <StackPanel Spacing="16">
+                    <ui:Field Label="{Binding Texts.GroupLabel}" IsVisible="{Binding IsJoined}">
+                      <ComboBox Name="GroupJoining" HorizontalAlignment="Stretch" ItemsSource="{Binding Joinings}" SelectedItem="{Binding SelectedJoining}" />
+                    </ui:Field>
+                    <ItemsControl ItemsSource="{Binding Conditions}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="16" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="screen:ConditionForm">
+                          <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12">
+                            <ui:Field Label="{Binding Texts.VariableLabel}" Error="{Binding VariableError}">
+                              <ComboBox Name="ConditionVariable" Loaded="OnVariableLoaded" HorizontalAlignment="Stretch" ItemsSource="{Binding Variables}" SelectedItem="{Binding SelectedVariable}" />
+                            </ui:Field>
+                            <ui:Field Grid.Column="1" Label="{Binding Texts.ComparisonLabel}">
+                              <ComboBox Name="ConditionComparison" HorizontalAlignment="Stretch" ItemsSource="{Binding Comparisons}" SelectedItem="{Binding SelectedComparison}" />
+                            </ui:Field>
+                            <ui:Button Grid.Column="2"
+                                       Name="RemoveCondition"
+                                       Variant="Outline"
+                                       Width="36"
+                                       Padding="0"
+                                       Margin="0,20,0,0"
+                                       HorizontalContentAlignment="Center"
+                                       VerticalAlignment="Top"
+                                       IsVisible="{Binding CanRemove}"
+                                       Command="{Binding Form.RemoveConditionCommand}"
+                                       CommandParameter="{Binding}"
+                                       ToolTip.Tip="{Binding Texts.RemoveCondition}"
+                                       AutomationProperties.Name="{Binding Texts.RemoveCondition}">
+                              <PathIcon Width="12" Height="12" Data="M1,0 L6,5 L11,0 L12,1 L7,6 L12,11 L11,12 L6,7 L1,12 L0,11 L5,6 L0,1 Z" />
+                            </ui:Button>
+                            <!-- What is not visible leaves no gap. -->
+                            <UniformGrid Grid.Row="1" Grid.ColumnSpan="3" Rows="1" ColumnSpacing="12" IsVisible="{Binding IsNumber}">
+                              <ui:Field Label="{Binding LimitLabel}" Error="{Binding Low.Error}" Hint="{Binding LimitHint}">
+                                <TextBox Name="ConditionLow" Text="{Binding Low.Text}" />
+                              </ui:Field>
+                              <ui:Field Label="{Binding Texts.UpperLimit}" Error="{Binding High.Error}" IsVisible="{Binding HasRange}">
+                                <TextBox Name="ConditionHigh" Text="{Binding High.Text}" />
+                              </ui:Field>
+                              <ui:Field Label="{Binding Texts.Hysteresis}" Error="{Binding Hysteresis.Error}" Hint="{Binding Texts.HysteresisHint}">
+                                <TextBox Name="ConditionHysteresis" Text="{Binding Hysteresis.Text}" />
+                              </ui:Field>
+                            </UniformGrid>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ui:Button Name="AddCondition" Variant="Outline" Content="{Binding Texts.AddCondition}" Command="{Binding Form.AddConditionCommand}" CommandParameter="{Binding}" />
+                  </StackPanel>
+                </ui:Card>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock Name="AnyChangeHint" Classes="caption" Text="{Binding Texts.AnyChangeHint}" TextWrapping="Wrap" IsVisible="{Binding IsAnyChange}" />
+          <ui:Button Name="AddGroup" Variant="Outline" Content="{Binding Texts.AddGroup}" Command="{Binding AddGroupCommand}" />
         </StackPanel>
       </ScrollViewer>
       <Panel Grid.Row="1" MinHeight="36" Margin="0,12,0,0">

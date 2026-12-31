@@ -44,6 +44,22 @@ public sealed class AlertEngineTests : AlertTestBase
             Assert.Single(Assert.Single(cause.Groups).Conditions));
     }
 
+    [Fact(DisplayName = "ALERT-28 ALERT-60 conditions of variables read in different requests use the last value of each, and the event has the moment of the newest")]
+    public async Task JoinsRequests()
+    {
+        var valve = Coil("Valve", 9);
+        Open(Of(Ungrouped, _pump, valve) with { Alerts = [Alert("Both", ToTrue(_pump), ToTrue(valve))] });
+
+        await GiveAsync(_pump, true);
+        Assert.Empty(Alerts.Events);
+        Time.Advance(TimeSpan.FromMilliseconds(300));
+        await GiveAsync(valve, true);
+
+        var alert = Assert.Single(Alerts.Events);
+        Assert.Equal(Time.GetUtcNow(), alert.At);
+        Assert.Equal(["Pump", "Valve"], Assert.Single(((AlertCause.Conditions)alert.Cause).Groups).Conditions.Select(condition => condition.Variable));
+    }
+
     [Fact(DisplayName = "ALERT-61 an event keeps the names of its moment after the variable and the alert are renamed and removed")]
     public async Task KeepsNames()
     {

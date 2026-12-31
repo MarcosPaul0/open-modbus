@@ -17,6 +17,7 @@ public sealed class StoredAlertsTests : StoreTestBase
         AlertRule[] alerts =
         [
             Alert("A one", Joining.All, AlertTiming.None, true, new ConditionGroup(Joining.All, [ToTrue(_pump)])),
+            Alert("A two", Joining.Any, AlertTiming.None, true, new ConditionGroup(Joining.Any, [new(_pump.Id, new Comparison.OfChange())])),
             Alert("B many", Joining.Any, AlertTiming.Create(10, 86400).Value!, false, new ConditionGroup(Joining.All, [ToTrue(_pump), ToFalse(_valve), ToFalse(_pump)]), new ConditionGroup(Joining.Any, [ToFalse(_valve), ToTrue(_valve)])),
         ];
 
@@ -115,6 +116,7 @@ public sealed class StoredAlertsTests : StoreTestBase
     [InlineData("UPDATE alert_condition SET comparison = 'close-to'")]
     [InlineData("UPDATE alert_condition SET comparison = 'greater', low = '80', hysteresis = '0'")]
     [InlineData("UPDATE alert_condition SET comparison = 'greater', hysteresis = '0'")]
+    [InlineData("UPDATE alert_condition SET comparison = 'any-change'; INSERT INTO alert_condition SELECT alert_id, 0, 1, variable_id, 'changes-to-true', NULL, NULL, NULL FROM alert_condition")]
     [InlineData("DELETE FROM alert_condition")]
     [InlineData("DELETE FROM alert_group")]
     [InlineData("UPDATE variable SET area = 'holding-registers', interpretation = 'text', registers = 1, swaps_bytes = 0")]

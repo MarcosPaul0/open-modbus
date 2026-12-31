@@ -10,19 +10,18 @@ namespace OpenModbus.Desktop.Screens.Alerts;
 /// <summary>What is chosen about one condition of an alert.</summary>
 internal sealed partial class ConditionForm : ObservableObject
 {
-    private readonly Localizer _localizer;
     private bool _isVariableMissing;
 
-    /// <param name="variables">The ones that a condition can compare.</param>
     /// <param name="stored">The condition that it starts from, or null for a new one.</param>
-    public ConditionForm(Localizer localizer, IReadOnlyList<Variable> variables, AlertCondition? stored)
+    public ConditionForm(AlertForm form, AlertCondition? stored)
     {
-        (_localizer, Variables) = (localizer, variables);
+        Form = form;
+        var localizer = form.Localizer;
         var number = stored?.Comparison as Comparison.OfNumber;
         Low = new(localizer, number is null ? "" : Texts.Typed(number.Low));
         High = new(localizer, number?.High is { } high ? Texts.Typed(high) : "");
         Hysteresis = new(localizer, Texts.Typed(number?.Hysteresis ?? 0));
-        SelectedVariable = variables.FirstOrDefault(variable => variable.Id == stored?.Variable);
+        SelectedVariable = Variables.FirstOrDefault(variable => variable.Id == stored?.Variable);
         SelectedComparison = Comparisons.FirstOrDefault(option => option.Value == stored?.Comparison.Kind) ?? SelectedComparison;
         localizer.PropertyChanged += (_, _) =>
         {
@@ -33,9 +32,21 @@ internal sealed partial class ConditionForm : ObservableObject
         };
     }
 
-    public Texts Texts => _localizer.Texts;
+    public AlertForm Form { get; }
 
-    public IReadOnlyList<Variable> Variables { get; }
+    public Texts Texts => Form.Texts;
+
+    public IReadOnlyList<Variable> Variables => Form.Variables;
+
+    /// <summary>Whether the user just added it, and goes on in it.</summary>
+    public bool IsAdded { get; set; }
+
+    /// <summary>Whether the alert has no other condition.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemove))]
+    public partial bool IsAlone { get; set; } = true;
+
+    public bool CanRemove => !IsAlone;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LimitLabel), nameof(LimitHint))]
@@ -86,7 +97,7 @@ internal sealed partial class ConditionForm : ObservableObject
     {
         if (!kind.IsOfNumber())
         {
-            return new Comparison.OfState(kind);
+            return kind == ComparisonKind.AnyChange ? new Comparison.OfChange() : new Comparison.OfState(kind);
         }
 
         // Each field is checked alone first, so that every wrong one is marked at once.
@@ -124,10 +135,19 @@ internal sealed partial class ConditionForm : ObservableObject
     partial void OnSelectedVariableChanged(Variable? value)
     {
         MarkVariable(isMissing: false);
+        Offer();
+    }
 
+    partial void OnIsAloneChanged(bool value) => Offer();
+
+    partial void OnSelectedComparisonChanged(LocalizedOption<ComparisonKind>? value) => Form.Arrange();
+
+    /// <summary>Offers what fits the variable, and keeps the choice where it still does.</summary>
+    private void Offer()
+    {
         // The selector forgets its choice together with the old options.
         var chosen = SelectedComparison?.Value;
-        Comparisons = value is null ? [] : [.. ConditionOptions.For(value.Interpretation).Select(kind => new LocalizedOption<ComparisonKind>(kind, _localizer, texts => texts.ComparisonName(kind)))];
+        Comparisons = SelectedVariable is not { } variable ? [] : [.. ConditionOptions.For(variable.Interpretation, IsAlone).Select(kind => new LocalizedOption<ComparisonKind>(kind, Form.Localizer, texts => texts.ComparisonName(kind)))];
         SelectedComparison = Comparisons.FirstOrDefault(option => option.Value == chosen) ?? Comparisons.FirstOrDefault();
     }
 }

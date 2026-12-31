@@ -47,6 +47,15 @@ public abstract record Comparison(ComparisonKind Kind)
             value.Value is VariableValue.Flag(var isOn) && isOn == (Kind == ComparisonKind.ChangesToTrue);
     }
 
+    /// <summary>Any value that is not the one before, of a state or of a number.</summary>
+    public sealed record OfChange() : Comparison(ComparisonKind.AnyChange)
+    {
+        public override bool Suits(Interpretation interpretation) => interpretation is not Interpretation.Text;
+
+        // Only who remembers the value before can tell a change, and that is the watch.
+        internal override bool Evaluate(CurrentValue value, bool wasTrue) => false;
+    }
+
     /// <summary>A comparison of a number. Only <see cref="Create"/> makes one.</summary>
     public sealed record OfNumber : Comparison
     {

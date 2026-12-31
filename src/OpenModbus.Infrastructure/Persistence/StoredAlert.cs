@@ -16,6 +16,7 @@ internal sealed record StoredAlert(string? Name, string? JoinedBy, int? SecondsI
     {
         [ComparisonKind.ChangesToTrue] = "changes-to-true",
         [ComparisonKind.ChangesToFalse] = "changes-to-false",
+        [ComparisonKind.AnyChange] = "any-change",
         [ComparisonKind.Greater] = "greater",
         [ComparisonKind.Less] = "less",
         [ComparisonKind.Equal] = "equal",
@@ -66,6 +67,7 @@ internal sealed record StoredAlert(string? Name, string? JoinedBy, int? SecondsI
     {
         null => null,
         { } kind when kind.IsOfNumber() => Comparison.Create(kind, DecimalInput.Parse(stored.Low), DecimalInput.Parse(stored.High), DecimalInput.Parse(stored.Hysteresis)).Value,
+        ComparisonKind.AnyChange => new Comparison.OfChange(),
         { } kind => new Comparison.OfState(kind),
     };
 

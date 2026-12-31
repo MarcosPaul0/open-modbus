@@ -202,7 +202,13 @@ internal sealed class ScreenRun : IDisposable
         Click(Find<Control>(name));
     }
 
-    public void Click(Control control) => ClickAt(control, control.Bounds.Width / 2);
+    /// <summary>Scrolls to the control when it is out of sight, as the user has to, and clicks it.</summary>
+    public void Click(Control control)
+    {
+        control.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        ClickAt(control, control.Bounds.Width / 2);
+    }
 
     private void ClickAt(Control control, double x)
     {
@@ -211,10 +217,21 @@ internal sealed class ScreenRun : IDisposable
         Window.MouseUp(center, MouseButton.Left);
     }
 
-    /// <summary>Picks an item of a selector by its position, with the arrow keys.</summary>
-    public void Choose(string selector, int index)
+    /// <summary>Every control on screen with that name, from top to bottom.</summary>
+    public IReadOnlyList<T> All<T>(string name)
+        where T : Control
     {
-        var box = Find<ComboBox>(selector);
+        Dispatcher.UIThread.RunJobs();
+        return [.. Window.GetVisualDescendants().OfType<T>()
+            .Where(control => control.Name == name && control.IsEffectivelyVisible)
+            .OrderBy(control => control.TranslatePoint(default, Window)!.Value.Y)];
+    }
+
+    /// <summary>Picks an item of a selector by its position, with the arrow keys.</summary>
+    /// <param name="place">Which one of several selectors with that name, counted from the top.</param>
+    public void Choose(string selector, int index, int place = 0)
+    {
+        var box = All<ComboBox>(selector)[place];
         box.Focus();
         while (box.SelectedIndex != index)
         {
@@ -536,9 +553,12 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>Waits until the observation makes the screen show something.</summary>
     public async Task UntilAsync(Func<bool> isShown)
     {
+        // This may hear of a change before the screen does, and then no other signal comes: it looks again by itself, too.
+        var started = Stopwatch.GetTimestamp();
         for (Dispatcher.UIThread.RunJobs(); !isShown(); Dispatcher.UIThread.RunJobs())
         {
-            Assert.True(await _observed.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "The screen never showed it.");
+            Assert.True(Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(20), "The screen never showed it.");
+            await _observed.WaitAsync(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
         }
     }
 

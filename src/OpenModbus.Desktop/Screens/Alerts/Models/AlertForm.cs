@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Alerts;
@@ -8,9 +9,8 @@ using OpenModbus.Domain.Variables;
 namespace OpenModbus.Desktop.Screens.Alerts;
 
 /// <summary>What is typed about an alert.</summary>
-internal sealed class AlertForm : ObservableObject
+internal sealed partial class AlertForm : ObservableObject
 {
-    private readonly Localizer _localizer;
     private readonly AlertRule? _stored;
     private readonly string _initial;
 
@@ -18,30 +18,103 @@ internal sealed class AlertForm : ObservableObject
     /// <param name="stored">The alert that it starts from, or null for a new one.</param>
     public AlertForm(Localizer localizer, IReadOnlyList<Variable> variables, AlertRule? stored)
     {
-        (_localizer, _stored) = (localizer, stored);
-        var comparable = ConditionOptions.Comparable(variables);
-        HasNoVariable = comparable.Count == 0;
+        (Localizer, _stored) = (localizer, stored);
+        Variables = ConditionOptions.Comparable(variables);
         Name = new(localizer, stored?.Name.Value ?? "");
-        Groups = stored is null
-            ? [new(localizer, comparable, null)]
-            : [.. stored.Groups.Select(group => new GroupForm(localizer, comparable, group))];
+        Joinings = ConditionOptions.Joinings(localizer);
+        SelectedJoining = Joinings.Single(option => option.Value == (stored?.Joined ?? Joining.All));
+        Groups = stored is null ? [new(this, null)] : [.. stored.Groups.Select(group => new GroupForm(this, group))];
+        Arrange();
         _initial = Typed;
         localizer.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Texts));
     }
 
-    public Texts Texts => _localizer.Texts;
+    public Localizer Localizer { get; }
+
+    public Texts Texts => Localizer.Texts;
 
     public InputField Name { get; }
 
+    /// <summary>The ones that a condition can compare.</summary>
+    public IReadOnlyList<Variable> Variables { get; }
+
+    public bool HasNoVariable => Variables.Count == 0;
+
     public ObservableCollection<GroupForm> Groups { get; }
 
-    /// <summary>Whether the connection has nothing that a condition can compare.</summary>
-    public bool HasNoVariable { get; }
+    /// <summary>Whether there are groups to join.</summary>
+    public bool IsJoined => Groups.Count > 1;
+
+    public IReadOnlyList<LocalizedOption<Joining>> Joinings { get; }
+
+    /// <summary>How the groups are joined.</summary>
+    [ObservableProperty]
+    public partial LocalizedOption<Joining> SelectedJoining { get; set; }
+
+    /// <summary>Whether its only condition is about any change, which no other one can join.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddConditionCommand), nameof(AddGroupCommand))]
+    public partial bool IsAnyChange { get; private set; }
 
     /// <summary>Whether something typed would be lost with the form.</summary>
     public bool IsChanged => Typed != _initial;
 
-    private string Typed => $"{Name.Text.Trim()}|{string.Join('|', Groups.Select(group => group.Typed))}";
+    private IReadOnlyList<ConditionForm> Conditions => [.. Groups.SelectMany(group => group.Conditions)];
+
+    private bool CanAdd => !IsAnyChange && Conditions.Count < AlertRule.MaxConditions;
+
+    private string Typed => $"{Name.Text.Trim()}|{(IsJoined ? SelectedJoining.Value : null)}|{string.Join('|', Groups.Select(group => group.Typed))}";
+
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private void AddCondition(GroupForm group)
+    {
+        group.Conditions.Add(new(this, null) { IsAdded = true });
+        Arrange();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private void AddGroup()
+    {
+        var group = new GroupForm(this, null);
+        group.Conditions[0].IsAdded = true;
+        Groups.Add(group);
+        Arrange();
+    }
+
+    /// <summary>Takes a condition away, and its group with the last one.</summary>
+    [RelayCommand]
+    private void RemoveCondition(ConditionForm condition)
+    {
+        var group = Groups.Single(group => group.Conditions.Contains(condition));
+        group.Conditions.Remove(condition);
+        if (group.Conditions.Count == 0)
+        {
+            Groups.Remove(group);
+        }
+
+        Arrange();
+    }
+
+    /// <summary>Shows what depends on how many conditions there are and on what they compare.</summary>
+    public void Arrange()
+    {
+        // A condition tells what it compares while the first ones are still being made.
+        if (Groups is null)
+        {
+            return;
+        }
+
+        var conditions = Conditions;
+        foreach (var condition in conditions)
+        {
+            condition.IsAlone = conditions.Count == 1;
+        }
+
+        IsAnyChange = conditions.Any(condition => condition.SelectedComparison?.Value == ComparisonKind.AnyChange);
+        OnPropertyChanged(nameof(IsJoined));
+        AddConditionCommand.NotifyCanExecuteChanged();
+        AddGroupCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>The alert as it is typed, or null after marking every wrong field.</summary>
     public AlertRule? Create()
@@ -50,6 +123,6 @@ internal sealed class AlertForm : ObservableObject
         List<ConditionGroup> groups = [.. Groups.Select(group => group.Create()).ToList().OfType<ConditionGroup>()];
         return name is null || groups.Count != Groups.Count
             ? null
-            : AlertRule.Create(_stored?.Id ?? AlertId.New(), name, _stored?.Joined ?? Joining.All, groups, _stored?.Timing ?? AlertTiming.None, _stored?.IsEnabled ?? true).Value;
+            : AlertRule.Create(_stored?.Id ?? AlertId.New(), name, SelectedJoining.Value, groups, _stored?.Timing ?? AlertTiming.None, _stored?.IsEnabled ?? true).Value;
     }
 }
