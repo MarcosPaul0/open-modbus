@@ -213,6 +213,37 @@ internal sealed class EnglishTexts : Texts
     public override string TimeInConditionHint => "The alert triggers only after being true for this long";
     public override string TimeBetween => "Time between notifications (s)";
     public override string TimeBetweenHint => "A trigger within this time is only listed";
+    public override string AlertStateName(AlertState state) => state switch
+    {
+        AlertState.Disabled => "Disabled",
+        AlertState.Waiting => "Waiting",
+        AlertState.Normal => "Normal",
+        AlertState.Active => "Active",
+        _ => throw new ArgumentOutOfRangeException(nameof(state)),
+    };
+
+    public override string SilenceAlert => "Silence";
+    public override string SilenceFifteenMinutes => "For 15 minutes";
+    public override string SilenceOneHour => "For 1 hour";
+    public override string SilenceEightHours => "For 8 hours";
+    public override string SilenceOneDay => "For 24 hours";
+    public override string EndSilence => "End silence";
+    public override string SilencedUntil(string moment) => $"Silenced until {moment}";
+    public override string Enable => "Enable";
+    public override string Disable => "Disable";
+    protected override string Reason(Unavailability reason) => reason switch
+    {
+        Unavailability.NotObserved => "not observed",
+        Unavailability.Paused => "paused",
+        Unavailability.Waiting => "waiting for the first value",
+        Unavailability.OutOfDate => "out of date",
+        Unavailability.Refused => "the device answers with an exception",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason)),
+    };
+
+    protected override string InAlerts(string names) => $"In alerts: {names}";
+    protected override string ActiveAlerts(string names) => $"Active: {names}";
+
     public override string CommunicationAlert => "Communication";
     public override string EditCommunicationAlert => "Edit communication alert";
     public override string NewsLabel => "What to tell";
@@ -231,6 +262,7 @@ internal sealed class EnglishTexts : Texts
     public override string? NotDelivered(Delivery delivery) => delivery switch
     {
         Delivery.Notified => null,
+        Delivery.Silenced => "Silenced",
         Delivery.TooSoon => "Not notified",
         _ => throw new ArgumentOutOfRangeException(nameof(delivery)),
     };

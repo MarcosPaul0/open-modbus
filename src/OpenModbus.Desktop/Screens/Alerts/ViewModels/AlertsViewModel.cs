@@ -14,18 +14,21 @@ namespace OpenModbus.Desktop.Screens.Alerts;
 /// <summary>The alerts of the open connection, beside what triggered in this session.</summary>
 internal sealed partial class AlertsViewModel : ObservableObject
 {
-    private readonly RemoveAlert _removeAlert;
+    private readonly AlertChanges _alertChanges;
     private readonly AlertEngine _engine;
     private readonly Workspace _workspace;
     private readonly Func<ConnectionProfile, AlertRule?, AlertEditorViewModel> _createEditor;
     private readonly Func<ConnectionProfile, CommunicationEditorViewModel> _createCommunicationEditor;
     private readonly Questions _questions;
+    private readonly TimeProvider _time;
     private readonly Localizer _localizer;
+    private readonly PostedRefresh _refresh;
     private readonly ChangeQueue _changes = new();
     private ConnectionProfile? _connection;
+    private ITimer? _silenceWatch;
 
     public AlertsViewModel(
-        RemoveAlert removeAlert,
+        AlertChanges alertChanges,
         AlertEngine engine,
         Workspace workspace,
         Func<ConnectionProfile, AlertRule?, AlertEditorViewModel> createEditor,
@@ -33,10 +36,14 @@ internal sealed partial class AlertsViewModel : ObservableObject
         SessionViewModel session,
         Questions questions,
         OperationMessage message,
+        TimeProvider time,
         Localizer localizer)
     {
-        (_removeAlert, _engine, _workspace, _createEditor, _createCommunicationEditor, Session, _questions, Message, _localizer) = (removeAlert, engine, workspace, createEditor, createCommunicationEditor, session, questions, message, localizer);
+        (_alertChanges, _engine, _workspace, _createEditor, _createCommunicationEditor, Session, _questions, Message, _time, _localizer) =
+            (alertChanges, engine, workspace, createEditor, createCommunicationEditor, session, questions, message, time, localizer);
         Communication = new(this);
+        _refresh = new(ShowStatuses);
+        engine.Changed += (_, _) => _refresh.Request();
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -84,7 +91,7 @@ internal sealed partial class AlertsViewModel : ObservableObject
     public void Show(ConnectionProfile connection)
     {
         _connection = connection;
-        Communication.Show(connection.Communication);
+        Communication.Take(connection.Communication);
         var rows = Rows.ToDictionary(row => row.Alert.Id);
         foreach (var gone in Rows.Where(row => !connection.Alerts.Any(alert => alert.Id == row.Alert.Id)).ToList())
         {
@@ -104,9 +111,10 @@ internal sealed partial class AlertsViewModel : ObservableObject
                 Rows.Move(current, index);
             }
 
-            row.Show(alert, connection.Variables);
+            row.Take(alert, connection.Variables);
         }
 
+        ShowStatuses();
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(IsEmpty));
     }
@@ -126,15 +134,28 @@ internal sealed partial class AlertsViewModel : ObservableObject
     private Task NewAsync() => OpenEditorAsync(() => _createEditor(_connection!, null));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task EditAsync(AlertRow row) => OpenEditorAsync(() => Rows.Contains(row) ? _createEditor(_connection!, row.Alert) : null);
-
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task EditCommunicationAsync() => OpenEditorAsync(() => _createCommunicationEditor(_connection!));
+    private Task EditAsync(AlertItem item) => OpenEditorAsync(() => item switch
+    {
+        AlertRow row => Rows.Contains(row) ? _createEditor(_connection!, row.Alert) : null,
+        _ => _createCommunicationEditor(_connection!),
+    });
 
     [RelayCommand]
-    private async Task RemoveAsync(AlertRow row)
+    private Task ToggleAsync(AlertItem item) => StartAsync(item, () => _alertChanges.ToggleAsync(_connection!.Id, item));
+
+    [RelayCommand]
+    private Task ObserveAsync(AlertItem item) => StartAsync(item, () => _alertChanges.ObserveAsync(_connection!.Id, item));
+
+    [RelayCommand]
+    private Task EndSilenceAsync(AlertItem item) => SilenceAsync(item, null);
+
+    /// <param name="period">Null ends the silence.</param>
+    public Task SilenceAsync(AlertItem item, SilencePeriod? period) => StartAsync(item, () => _alertChanges.SilenceAsync(_connection!.Id, item, period));
+
+    [RelayCommand]
+    private async Task RemoveAsync(AlertItem item)
     {
-        if (Editor is not null)
+        if (Editor is not null || item is not AlertRow row)
         {
             return;
         }
@@ -149,7 +170,7 @@ internal sealed partial class AlertsViewModel : ObservableObject
             ButtonVariant.Destructive));
         if (answer == Answer.Confirm)
         {
-            await ChangeAsync(row, () => _removeAlert.ExecuteAsync(_connection!.Id, row.Alert.Id));
+            await ChangeAsync(row, () => _alertChanges.RemoveAsync(_connection!.Id, row));
         }
     }
 
@@ -183,10 +204,16 @@ internal sealed partial class AlertsViewModel : ObservableObject
         Editor = null;
     }
 
-    /// <summary>Makes one change after the other. One about an alert that is gone by then does nothing.</summary>
-    private Task ChangeAsync(AlertRow row, Func<Task<SaveAlertOutcome>> change) => _changes.RunAsync(async () =>
+    private Task StartAsync(AlertItem item, Func<Task<SaveAlertOutcome>> change)
     {
-        if (!Rows.Contains(row))
+        Message.Clear();
+        return ChangeAsync(item, change);
+    }
+
+    /// <summary>Makes one change after the other. One about an alert that is gone by then does nothing.</summary>
+    private Task ChangeAsync(AlertItem item, Func<Task<SaveAlertOutcome>> change) => _changes.RunAsync(async () =>
+    {
+        if (item is AlertRow row && !Rows.Contains(row))
         {
             return;
         }
@@ -201,6 +228,17 @@ internal sealed partial class AlertsViewModel : ObservableObject
                 break;
         }
     });
+
+    /// <summary>Shows what each alert is doing now.</summary>
+    private void ShowStatuses()
+    {
+        var now = _time.GetUtcNow();
+        List<DateTimeOffset?> ends = [Communication.Show(new(_engine.CommunicationState, []), now), .. Rows.Select(row => row.Show(_engine.StatusOf(row.Alert.Id), now))];
+
+        // Nothing else may happen when the first silence ends.
+        _silenceWatch?.Dispose();
+        _silenceWatch = ends.Min() is { } end ? _time.CreateTimer(_ => _refresh.Request(), null, end - now, Timeout.InfiniteTimeSpan) : null;
+    }
 
     /// <summary>Shows and evaluates what is stored now, which may be more than the last change.</summary>
     private void Apply()

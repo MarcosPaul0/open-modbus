@@ -108,16 +108,15 @@ internal static class SqliteReader
         var groups = ReadGroups(connection);
         List<OwnedAlert> alerts = [];
         using var command = connection.Command($"""
-            SELECT id, profile_id, name, joined_by, seconds_in_condition, seconds_between, is_enabled
+            SELECT id, profile_id, name, joined_by, seconds_in_condition, seconds_between, is_enabled, silenced_until
             FROM alert {(only is null ? "" : "WHERE profile_id = $only")}
             """, ("$only", StoredTexts.Of(only)));
         using var row = command.ExecuteReader();
         while (row.Read())
         {
             var stored = new StoredAlert(row.GetString(2), row.GetString(3), row.GetInt32(4), row.GetInt32(5), row.GetInt32(6) != 0, [.. groups[row.GetString(0)]]);
-            alerts.Add(new(
-                new(Guid.Parse(row.GetString(1))),
-                stored.ToAlert(new(Guid.Parse(row.GetString(0))), id => new(Guid.Parse(id!))) ?? throw new FormatException($"Invalid stored alert: {stored.Name}")));
+            var alert = stored.ToAlert(new(Guid.Parse(row.GetString(0))), id => new(Guid.Parse(id!))) ?? throw new FormatException($"Invalid stored alert: {stored.Name}");
+            alerts.Add(new(new(Guid.Parse(row.GetString(1))), alert.WithSilence(StoredTexts.MomentOf(Text(row, 7)))));
         }
 
         return alerts.ToLookup(owned => owned.Owner, owned => owned.Alert);
@@ -127,12 +126,13 @@ internal static class SqliteReader
     private static Dictionary<ProfileId, CommunicationAlert> ReadCommunication(SqliteConnection connection)
     {
         Dictionary<ProfileId, CommunicationAlert> alerts = [];
-        using var command = connection.Command("SELECT profile_id, news, seconds_in_condition, seconds_between, is_enabled FROM communication_alert");
+        using var command = connection.Command("SELECT profile_id, news, seconds_in_condition, seconds_between, is_enabled, silenced_until FROM communication_alert");
         using var row = command.ExecuteReader();
         while (row.Read())
         {
             var stored = new StoredCommunicationAlert(row.GetString(1), row.GetInt32(2), row.GetInt32(3), row.GetInt32(4) != 0);
-            alerts.Add(new(Guid.Parse(row.GetString(0))), stored.ToAlert() ?? throw new FormatException("Invalid stored communication alert"));
+            var alert = stored.ToAlert() ?? throw new FormatException("Invalid stored communication alert");
+            alerts.Add(new(Guid.Parse(row.GetString(0))), alert with { SilencedUntil = StoredTexts.MomentOf(Text(row, 5)) });
         }
 
         return alerts;

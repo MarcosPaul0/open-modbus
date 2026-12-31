@@ -32,8 +32,9 @@ public sealed class CommunicationWatchTests
     public void WaitsForTime()
     {
         var watch = Watch(10);
+        Assert.Equal(AlertState.Normal, watch.State);
         watch.Lose(At(1));
-        Assert.Equal(At(11), watch.Due);
+        Assert.Equal((At(11), AlertState.Waiting), (watch.Due, watch.State));
         Assert.False(watch.Look(At(10.999), isOpen: false));
 
         // Opened without an answer, and still open when the time ends.
@@ -41,7 +42,7 @@ public sealed class CommunicationWatchTests
         watch.Lose(At(15));
 
         Assert.True(watch.Look(At(15), isOpen: false));
-        Assert.Null(watch.Due);
+        Assert.Equal((null, AlertState.Active), (watch.Due, watch.State));
     }
 
     [Fact(DisplayName = "ALERT-42 a communication that returns before the minimum time triggers neither, and the next drop counts from zero")]

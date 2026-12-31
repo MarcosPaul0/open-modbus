@@ -14,10 +14,12 @@ internal sealed class CommunicationMonitor(DeviceSession session, TimeProvider t
     private (TimeSpan Since, ConnectionFailure Reason)? _loss;
     private ITimer? _timer;
 
+    public AlertState State => _watch?.State ?? AlertState.Disabled;
+
     /// <summary>Goes on with this version of the alert. One that changed starts over, and a disabled one tells nothing.</summary>
     public void Follow(CommunicationAlert alert)
     {
-        if (_watch?.Alert == alert)
+        if (_watch?.Alert.EvaluatesTheSameAs(alert) == true)
         {
             return;
         }

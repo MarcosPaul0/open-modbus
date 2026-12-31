@@ -9,6 +9,8 @@ public sealed class CommunicationWatch(CommunicationAlert alert)
 
     public CommunicationAlert Alert => alert;
 
+    public AlertState State => _isLost ? AlertState.Active : _since is null ? AlertState.Normal : AlertState.Waiting;
+
     /// <summary>When a loss that did not last long enough yet will have, or null.</summary>
     public TimeSpan? Due => _isLost ? null : _since + _timeInCondition;
 

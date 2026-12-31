@@ -44,7 +44,7 @@ internal static class SqliteWriter
 
         foreach (var (owner, alert) in change.PutCommunication)
         {
-            Put(connection, owner, StoredCommunicationAlert.Of(alert));
+            Put(connection, owner, alert);
         }
 
         if (change.Language is not null)
@@ -110,11 +110,12 @@ internal static class SqliteWriter
         var (id, stored) = (StoredTexts.Of(alert.Id), StoredAlert.Of(alert, StoredTexts.Of));
         connection.Execute(
             """
-            INSERT INTO alert (id, profile_id, name, name_key, joined_by, seconds_in_condition, seconds_between, is_enabled)
-            VALUES ($id, $owner, $name, $key, $joined, $lasting, $between, $enabled)
+            INSERT INTO alert (id, profile_id, name, name_key, joined_by, seconds_in_condition, seconds_between, is_enabled, silenced_until)
+            VALUES ($id, $owner, $name, $key, $joined, $lasting, $between, $enabled, $silenced)
             ON CONFLICT (id) DO UPDATE SET
               name = excluded.name, name_key = excluded.name_key, joined_by = excluded.joined_by,
-              seconds_in_condition = excluded.seconds_in_condition, seconds_between = excluded.seconds_between, is_enabled = excluded.is_enabled
+              seconds_in_condition = excluded.seconds_in_condition, seconds_between = excluded.seconds_between, is_enabled = excluded.is_enabled,
+              silenced_until = excluded.silenced_until
             """,
             ("$id", id),
             ("$owner", StoredTexts.Of(owner)),
@@ -123,7 +124,8 @@ internal static class SqliteWriter
             ("$joined", stored.JoinedBy),
             ("$lasting", stored.SecondsInCondition),
             ("$between", stored.SecondsBetween),
-            ("$enabled", stored.IsEnabled));
+            ("$enabled", stored.IsEnabled),
+            ("$silenced", StoredTexts.Of(alert.SilencedUntil)));
         connection.Execute("DELETE FROM alert_group WHERE alert_id = $id", ("$id", id));
         foreach (var (group, (joinedBy, conditions)) in stored.Groups.Index())
         {
@@ -144,18 +146,24 @@ internal static class SqliteWriter
         }
     }
 
-    private static void Put(SqliteConnection connection, ProfileId owner, StoredCommunicationAlert alert) => connection.Execute(
-        """
-        INSERT INTO communication_alert (profile_id, news, seconds_in_condition, seconds_between, is_enabled)
-        VALUES ($owner, $news, $lasting, $between, $enabled)
-        ON CONFLICT (profile_id) DO UPDATE SET
-          news = excluded.news, seconds_in_condition = excluded.seconds_in_condition, seconds_between = excluded.seconds_between, is_enabled = excluded.is_enabled
-        """,
-        ("$owner", StoredTexts.Of(owner)),
-        ("$news", alert.News),
-        ("$lasting", alert.SecondsInCondition),
-        ("$between", alert.SecondsBetween),
-        ("$enabled", alert.IsEnabled));
+    private static void Put(SqliteConnection connection, ProfileId owner, CommunicationAlert alert)
+    {
+        var stored = StoredCommunicationAlert.Of(alert);
+        connection.Execute(
+            """
+            INSERT INTO communication_alert (profile_id, news, seconds_in_condition, seconds_between, is_enabled, silenced_until)
+            VALUES ($owner, $news, $lasting, $between, $enabled, $silenced)
+            ON CONFLICT (profile_id) DO UPDATE SET
+              news = excluded.news, seconds_in_condition = excluded.seconds_in_condition, seconds_between = excluded.seconds_between,
+              is_enabled = excluded.is_enabled, silenced_until = excluded.silenced_until
+            """,
+            ("$owner", StoredTexts.Of(owner)),
+            ("$news", stored.News),
+            ("$lasting", stored.SecondsInCondition),
+            ("$between", stored.SecondsBetween),
+            ("$enabled", stored.IsEnabled),
+            ("$silenced", StoredTexts.Of(alert.SilencedUntil)));
+    }
 
     private static void Put(SqliteConnection connection, ProfileId owner, Variable variable)
     {

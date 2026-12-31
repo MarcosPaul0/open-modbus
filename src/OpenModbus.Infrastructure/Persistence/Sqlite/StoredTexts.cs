@@ -9,7 +9,6 @@ namespace OpenModbus.Infrastructure.Persistence;
 /// <summary>How the database writes what is neither a number nor a text of the user.</summary>
 internal static class StoredTexts
 {
-
     private const string Portuguese = "pt-BR";
     private const string English = "en-US";
 
@@ -31,6 +30,11 @@ internal static class StoredTexts
     public static string? Of(ProfileId? id) => id?.Value.ToString("D", CultureInfo.InvariantCulture);
 
     public static string Of(VariableId id) => id.Value.ToString("D", CultureInfo.InvariantCulture);
+
+    /// <summary>A moment in UTC, whatever the zone that it comes in.</summary>
+    public static string? Of(DateTimeOffset? moment) => moment?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+
+    public static DateTimeOffset? MomentOf(string? stored) => stored is null ? null : DateTimeOffset.ParseExact(stored, "O", CultureInfo.InvariantCulture);
 
     public static string Of(AlertId id) => id.Value.ToString("D", CultureInfo.InvariantCulture);
 }

@@ -77,6 +77,32 @@ public sealed class AlertTimeTests
         Assert.Equal([true, false, false, false], new CurrentValue?[] { Number(81), null, Number(79), Number(81) }.Select(value => watch.Look(_ => value, default)).ToList());
     }
 
+    [Fact(DisplayName = "ALERT-51 an alert waits until its first result and during its minimum time, is active from the trigger until false, and unknown leaves it as it was")]
+    public void TellsState()
+    {
+        var watch = new AlertWatch(Lasting(10, All(ToTrue(_pump))));
+        Assert.Equal(AlertState.Waiting, watch.State);
+
+        Assert.Equal(
+            [AlertState.Waiting, AlertState.Normal, AlertState.Waiting, AlertState.Waiting, AlertState.Active, AlertState.Active, AlertState.Active, AlertState.Normal],
+            StatesOf(watch, (0, null), (1, false), (2, true), (11, true), (12, true), (13, null), (14, true), (15, false)));
+    }
+
+    [Fact(DisplayName = "ALERT-51 an alert of any change waits for its first value and during its minimum time, is normal otherwise, and is never active")]
+    public void TellsStateOfChange()
+    {
+        Assert.Equal([AlertState.Waiting, AlertState.Normal, AlertState.Normal], StatesOf(new(Alert("Pump", All(Changes(_pump)))), (0, null), (1, true), (2, false)));
+        Assert.Equal(
+            [AlertState.Normal, AlertState.Waiting, AlertState.Waiting, AlertState.Normal],
+            StatesOf(new(Lasting(10, All(Changes(_pump)))), (0, true), (1, false), (5, null), (6, true)));
+    }
+
+    private static List<AlertState> StatesOf(AlertWatch watch, params (double At, bool? Value)[] steps) => [.. steps.Select(step =>
+    {
+        Look(watch, step);
+        return watch.State;
+    })];
+
     private static List<bool> Look(AlertWatch watch, params (double At, bool? Value)[] steps) =>
         [.. steps.Select(step => watch.Look(_ => step.Value is { } value ? Flag(value) : null, TimeSpan.FromSeconds(step.At)))];
 }

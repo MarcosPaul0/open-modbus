@@ -19,6 +19,9 @@ public sealed class AlertWatch(AlertRule rule)
 
     public AlertRule Rule => rule;
 
+    /// <summary>What the alert is doing. An unknown result leaves it as it was.</summary>
+    public AlertState State { get; private set; } = AlertState.Waiting;
+
     /// <summary>What the last evaluation found, in the shape of the groups.</summary>
     public IReadOnlyList<IReadOnlyList<ConditionResult>> Results { get; private set; } = [];
 
@@ -41,6 +44,12 @@ public sealed class AlertWatch(AlertRule rule)
         // While it is unknown, what was known before still holds.
         var triggers = Lasts(result == true, now) && !_hasTriggered;
         _hasTriggered = triggers || (_hasTriggered && result != false);
+        State = result switch
+        {
+            null => State,
+            false => AlertState.Normal,
+            true => _hasTriggered ? AlertState.Active : AlertState.Waiting,
+        };
         return triggers;
     }
 
@@ -60,6 +69,8 @@ public sealed class AlertWatch(AlertRule rule)
             (_reference, _pending, _since) = (other, null, null);
         }
 
+        // A change is over as soon as it is told, so this alert is never active.
+        State = value is null ? State : _pending is null ? AlertState.Normal : AlertState.Waiting;
         Results = [[new(condition, value, value is null ? null : triggers)]];
         return triggers;
     }

@@ -20,6 +20,17 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
     /// <summary>What the row shows, all of the same moment.</summary>
     public VariableStatus Status { get; private set; } = VariableStatus.Unknown;
 
+    /// <summary>The alerts that use it.</summary>
+    public VariableAlerts Alerts { get; private set; } = VariableAlerts.None;
+
+    public bool HasBell => Alerts.Bell != BellState.None;
+
+    public bool IsBellActive => Alerts.Bell == BellState.Active;
+
+    public bool IsBellDimmed => Alerts.Bell == BellState.Dimmed;
+
+    public string? BellText => HasBell ? Texts.InAlerts(Alerts.Names, Alerts.Active) : null;
+
     public string Name => Variable.Name.Value;
 
     public string? Description => Variable.Description.Value is { Length: > 0 } text ? text : null;
@@ -106,14 +117,14 @@ internal sealed class VariableRow(Variable variable, VariablesViewModel table) :
 
     private Texts Texts => table.Texts;
 
-    public void Show(Variable variable, VariableStatus status)
+    public void Show(Variable variable, VariableStatus status, VariableAlerts alerts)
     {
-        if (variable == Variable && status == Status)
+        if (variable == Variable && status == Status && alerts == Alerts)
         {
             return;
         }
 
-        (Variable, Status) = (variable, status);
+        (Variable, Status, Alerts) = (variable, status, alerts);
         Refresh();
     }
 

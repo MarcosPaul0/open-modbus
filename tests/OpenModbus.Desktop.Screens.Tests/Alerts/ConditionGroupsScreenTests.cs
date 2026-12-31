@@ -39,7 +39,7 @@ public sealed class ConditionGroupsScreenTests
         Choose(run, "GroupsJoining", Any);
         await run.SaveAlertAsync();
 
-        Assert.Equal(["(Pump: changes to true AND Temperature: greater than 80 °C) OR Valve: changes to true"], run.TextsOf("AlertConditions"));
+        Assert.Equal(["(Pump: changes to true AND Temperature: greater than 80 °C) OR Valve: changes to true"], run.AlertTexts("AlertConditions"));
         var stored = Assert.Single(run.Stored[0].Alerts);
         Assert.Equal((Joining.Any, Joining.All, 2, 1), (stored.Joined, stored.Groups[0].Joined, stored.Groups[0].Conditions.Count, stored.Groups[1].Conditions.Count));
 
@@ -69,7 +69,7 @@ public sealed class ConditionGroupsScreenTests
         Assert.Empty(run.All<Control>("RemoveCondition"));
 
         await run.SaveAlertAsync();
-        Assert.Equal(["Valve: changes to true"], run.TextsOf("AlertConditions"));
+        Assert.Equal(["Valve: changes to true"], run.AlertTexts("AlertConditions"));
     }
 
     [AvaloniaFact(DisplayName = "ALERT-15 any change is not offered with several conditions, and with it no other condition can be added")]
@@ -91,7 +91,7 @@ public sealed class ConditionGroupsScreenTests
         run.Click(run.All<Control>("RemoveCondition")[1]);
         Choose(run, "ConditionComparison", 2);
         await run.SaveAlertAsync();
-        Assert.Equal(["Pump: any change"], run.TextsOf("AlertConditions"));
+        Assert.Equal(["Pump: any change"], run.AlertTexts("AlertConditions"));
     }
 
     [AvaloniaFact(DisplayName = "ALERT-05 every wrong field is marked at once with its reason, and nothing is stored")]
@@ -132,7 +132,7 @@ public sealed class ConditionGroupsScreenTests
         run.PickAlert("Edit", "Alert");
         run.Type("AlertEditName", "ALERT");
         await run.SaveAlertAsync();
-        Assert.Equal(["ALERT"], run.TextsOf("AlertName"));
+        Assert.Equal(["ALERT"], run.AlertTexts("AlertName"));
     }
 
     [AvaloniaFact(DisplayName = "ALERT-02 an alert takes up to 20 conditions, over all of its groups")]

@@ -56,6 +56,11 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             reading.Update(connection);
             alerts.Show(connection);
         };
+        alerts.Changed += (_, connection) =>
+        {
+            reading.Update(connection);
+            variables.Show(connection);
+        };
         variables.PropertyChanged += OnModalChanged;
         alerts.PropertyChanged += OnModalChanged;
         reading.ObservedRequested += (_, observed) =>

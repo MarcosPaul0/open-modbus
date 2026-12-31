@@ -86,6 +86,22 @@ public sealed class AlertRuleTests
         static Result<AlertRule> Create(params ConditionGroup[] groups) => AlertRule.Create(AlertId.New(), AlertName.Create("Alert").Value!, Joining.Any, groups, AlertTiming.None, isEnabled: true);
     }
 
+    [Fact(DisplayName = "ALERT-27 ALERT-54 a silence makes another alert, which goes on with what the first one remembers, and any other change does not")]
+    public void ComparesWithoutSilence()
+    {
+        var alert = Alert("Pump", All(ToTrue(_pump)));
+        var silenced = alert.WithSilence(DateTimeOffset.UnixEpoch);
+
+        Assert.NotEqual(alert, silenced);
+        Assert.True(alert.EvaluatesTheSameAs(silenced));
+        Assert.Equal(alert, silenced.WithSilence(null));
+        Assert.False(alert.EvaluatesTheSameAs(silenced.WithEnabled(false)));
+
+        var communication = CommunicationAlert.Default with { SilencedUntil = DateTimeOffset.UnixEpoch };
+        Assert.True(communication.EvaluatesTheSameAs(CommunicationAlert.Default));
+        Assert.False(communication.EvaluatesTheSameAs(CommunicationAlert.Default with { News = CommunicationNews.Loss }));
+    }
+
     [Theory(DisplayName = "ALERT-05 each time goes from 0 to 86400 seconds")]
     [InlineData(0, 0, true)]
     [InlineData(86400, 86400, true)]

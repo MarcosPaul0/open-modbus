@@ -221,6 +221,26 @@ internal abstract class Texts
     public abstract string TimeBetween { get; }
     public abstract string TimeBetweenHint { get; }
 
+    public abstract string AlertStateName(AlertState state);
+    public abstract string SilenceAlert { get; }
+    public abstract string SilenceFifteenMinutes { get; }
+    public abstract string SilenceOneHour { get; }
+    public abstract string SilenceEightHours { get; }
+    public abstract string SilenceOneDay { get; }
+    public abstract string EndSilence { get; }
+    public abstract string SilencedUntil(string moment);
+    public abstract string Enable { get; }
+    public abstract string Disable { get; }
+    protected abstract string Reason(Unavailability reason);
+    protected abstract string InAlerts(string names);
+    protected abstract string ActiveAlerts(string names);
+
+    /// <summary>Why a variable of an alert has nothing to compare.</summary>
+    public string Unavailable(UnavailableVariable variable) => $"{variable.Name}: {Reason(variable.Reason)}";
+
+    /// <summary>The alerts of a variable, and which of them are active, if any is.</summary>
+    public string InAlerts(string names, string active) => active.Length == 0 ? InAlerts(names) : $"{InAlerts(names)}. {ActiveAlerts(active)}";
+
     /// <summary>The name of the alert that every connection has.</summary>
     public abstract string CommunicationAlert { get; }
     public abstract string EditCommunicationAlert { get; }

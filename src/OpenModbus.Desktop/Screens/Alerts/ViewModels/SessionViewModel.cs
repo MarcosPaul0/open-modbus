@@ -37,6 +37,9 @@ internal sealed class SessionViewModel : ObservableObject
 
     public bool IsEmpty => !HasRows;
 
+    /// <summary>A moment with its date, as the clock of the user showed it.</summary>
+    public string Moment(DateTimeOffset at) => Texts.Moment(TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone), isToday: false);
+
     /// <summary>Adds what is new, and leaves the other rows where they are.</summary>
     private void Show()
     {

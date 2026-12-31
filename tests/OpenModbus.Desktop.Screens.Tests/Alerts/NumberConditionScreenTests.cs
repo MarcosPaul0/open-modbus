@@ -46,7 +46,7 @@ public sealed class NumberConditionScreenTests
         run.Type("ConditionLow", "80,5");
         run.Type("ConditionHysteresis", "2");
         await run.SaveAlertAsync();
-        Assert.Equal(["Temperature: greater than 80.5 °C, hysteresis 2"], run.TextsOf("AlertConditions"));
+        Assert.Equal(["Temperature: greater than 80.5 °C, hysteresis 2"], run.AlertTexts("AlertConditions"));
 
         foreach (var value in new ushort[] { 810, 790, 810, 785, 810, 810 })
         {

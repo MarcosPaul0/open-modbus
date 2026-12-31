@@ -5,6 +5,9 @@ public enum Delivery
 {
     Notified,
 
+    /// <summary>The user silenced the alert.</summary>
+    Silenced,
+
     /// <summary>The last notification of the same alert is too recent, and this one is not made up for later.</summary>
     TooSoon,
 }

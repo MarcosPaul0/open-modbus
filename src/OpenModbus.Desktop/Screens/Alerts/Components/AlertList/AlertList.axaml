@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Alerts.Components"
              xmlns:screen="using:OpenModbus.Desktop.Screens.Alerts"
              x:Class="OpenModbus.Desktop.Screens.Alerts.Components.AlertList"
              x:ClassModifier="internal"
@@ -10,30 +11,7 @@
       <Border Classes="row" Padding="16,12,16,8">
         <TextBlock Classes="columnHeader" Text="{Binding Texts.Alerts}" />
       </Border>
-      <Border Grid.Row="1" Classes="row" Padding="16,8" DataContext="{Binding Communication}">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <StackPanel Spacing="4" VerticalAlignment="Center">
-            <TextBlock Name="CommunicationName" Text="{Binding Name}" FontWeight="SemiBold" />
-            <TextBlock Name="CommunicationText" Classes="caption" Text="{Binding News}" TextWrapping="Wrap" />
-          </StackPanel>
-          <ui:Button Grid.Column="1"
-                     Name="CommunicationActions"
-                     Variant="Outline"
-                     Width="36"
-                     Padding="0"
-                     HorizontalContentAlignment="Center"
-                     VerticalAlignment="Top"
-                     ToolTip.Tip="{Binding List.Texts.MoreActions}"
-                     AutomationProperties.Name="{Binding List.Texts.MoreActions}">
-            <ui:Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Name="Edit" Header="{Binding List.Texts.Edit}" Command="{Binding List.EditCommunicationCommand}" />
-              </MenuFlyout>
-            </ui:Button.Flyout>
-            <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
-          </ui:Button>
-        </Grid>
-      </Border>
+      <parts:AlertCard Grid.Row="1" DataContext="{Binding Communication}" />
       <ScrollViewer Grid.Row="2" Name="AlertsScroll" IsVisible="{Binding HasRows}">
         <ItemsControl Name="AlertRows" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemsPanel>
@@ -43,32 +21,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="screen:AlertRow">
-              <Border Classes="row" Padding="16,8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <StackPanel Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Name="AlertName" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                    <TextBlock Name="AlertConditions" Classes="caption" Text="{Binding Conditions}" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Conditions}" />
-                  </StackPanel>
-                  <ui:Button Grid.Column="1"
-                             Name="AlertActions"
-                             Variant="Outline"
-                             Width="36"
-                             Padding="0"
-                             HorizontalContentAlignment="Center"
-                             VerticalAlignment="Top"
-                             ToolTip.Tip="{Binding List.Texts.MoreActions}"
-                             AutomationProperties.Name="{Binding List.Texts.MoreActions}">
-                    <ui:Button.Flyout>
-                      <MenuFlyout Placement="BottomEdgeAlignedRight">
-                        <MenuItem Name="Edit" Header="{Binding List.Texts.Edit}" Command="{Binding List.EditCommand}" CommandParameter="{Binding}" />
-                        <Separator />
-                        <MenuItem Name="Remove" Header="{Binding List.Texts.Remove}" Command="{Binding List.RemoveCommand}" CommandParameter="{Binding}" />
-                      </MenuFlyout>
-                    </ui:Button.Flyout>
-                    <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
-                  </ui:Button>
-                </Grid>
-              </Border>
+              <parts:AlertCard />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

@@ -4,11 +4,14 @@ using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Application.Alerts;
 
-/// <summary>Changes what a connection tells about its communication.</summary>
+/// <summary>Changes what a connection tells about its communication. It stays silenced for as long as it was.</summary>
 public sealed class SaveCommunicationAlert(Workspace workspace)
 {
     public Task<SaveAlertOutcome> ExecuteAsync(ProfileId owner, CommunicationAlert alert) =>
-        workspace.RunAloneAsync(() => workspace.PutAlertsAsync(
-            workspace.Profiles.Single(profile => profile.Id == owner) with { Communication = alert },
-            new() { PutCommunication = [new(owner, alert)] }));
+        workspace.RunAloneAsync(() =>
+        {
+            var stored = workspace.Profiles.Single(profile => profile.Id == owner);
+            var saved = alert with { SilencedUntil = stored.Communication.SilencedUntil };
+            return workspace.PutAlertsAsync(stored with { Communication = saved }, new() { PutCommunication = [new(owner, saved)] });
+        });
 }

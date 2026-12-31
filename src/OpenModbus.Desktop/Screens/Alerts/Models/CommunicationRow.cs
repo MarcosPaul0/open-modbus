@@ -1,29 +1,27 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Alerts;
 
 namespace OpenModbus.Desktop.Screens.Alerts;
 
 /// <summary>The communication alert at the top of the list, where every connection has one.</summary>
-internal sealed class CommunicationRow(AlertsViewModel list) : ObservableObject
+internal sealed class CommunicationRow(AlertsViewModel list) : AlertItem(list)
 {
-    public AlertsViewModel List => list;
-
     public CommunicationAlert Alert { get; private set; } = CommunicationAlert.Default;
 
-    public string Name => Texts.CommunicationAlert;
+    public override AlertId? Id => null;
 
-    /// <summary>What it tells.</summary>
-    public string News => Texts.NewsName(Alert.News);
+    public override string Name => Texts.CommunicationAlert;
 
-    private Texts Texts => list.Texts;
+    public override string Conditions => Texts.NewsName(Alert.News);
 
-    public void Show(CommunicationAlert alert)
+    public override bool IsEnabled => Alert.IsEnabled;
+
+    public override bool CanRemove => false;
+
+    protected override DateTimeOffset? SilencedUntil => Alert.SilencedUntil;
+
+    public void Take(CommunicationAlert alert)
     {
         Alert = alert;
         Refresh();
     }
-
-    /// <summary>Shows everything again, as after a change of language.</summary>
-    public void Refresh() => OnPropertyChanged(string.Empty);
 }

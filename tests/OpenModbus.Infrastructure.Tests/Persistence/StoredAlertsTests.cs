@@ -107,6 +107,23 @@ public sealed class StoredAlertsTests : StoreTestBase
         Assert.Contains(_pump, stored.Variables);
     }
 
+    [Fact(DisplayName = "ALERT-56 a silence ends at the same moment after reopening, whatever the zone in which it was made, and can be ended")]
+    public async Task KeepsSilence()
+    {
+        var until = new DateTimeOffset(2026, 12, 31, 23, 59, 59, 123, TimeSpan.FromHours(-3)).AddTicks(4567);
+        var alert = Alert("Pump", ToTrue(_pump)).WithSilence(until);
+        await StoreAsync(alert);
+        Assert.Null(await Open().WriteAsync(new() { PutCommunication = [new(_boiler.Id, CommunicationAlert.Default with { SilencedUntil = until })] }, Token));
+        var stored = await LoadedAsync();
+        Assert.Equal(until, Assert.Single(stored.Alerts).SilencedUntil);
+        Assert.Equal(until, stored.Communication.SilencedUntil);
+
+        Assert.Null(await Open().WriteAsync(new() { PutAlerts = [new(_boiler.Id, alert.WithSilence(null))], PutCommunication = [new(_boiler.Id, CommunicationAlert.Default)] }, Token));
+        stored = await LoadedAsync();
+        Assert.Null(Assert.Single(stored.Alerts).SilencedUntil);
+        Assert.Null(stored.Communication.SilencedUntil);
+    }
+
     [Theory(DisplayName = "ALERT-70 PROF-26 a stored alert that makes no sense counts as a damaged configuration, which is put aside")]
     [InlineData("UPDATE alert SET name = ' '")]
     [InlineData("UPDATE alert SET joined_by = 'none'")]
@@ -117,6 +134,7 @@ public sealed class StoredAlertsTests : StoreTestBase
     [InlineData("UPDATE alert_condition SET comparison = 'greater', low = '80', hysteresis = '0'")]
     [InlineData("UPDATE alert_condition SET comparison = 'greater', hysteresis = '0'")]
     [InlineData("UPDATE alert_condition SET comparison = 'any-change'; INSERT INTO alert_condition SELECT alert_id, 0, 1, variable_id, 'changes-to-true', NULL, NULL, NULL FROM alert_condition")]
+    [InlineData("UPDATE alert SET silenced_until = 'tomorrow'")]
     [InlineData("DELETE FROM alert_condition")]
     [InlineData("DELETE FROM alert_group")]
     [InlineData("UPDATE variable SET area = 'holding-registers', interpretation = 'text', registers = 1, swaps_bytes = 0")]

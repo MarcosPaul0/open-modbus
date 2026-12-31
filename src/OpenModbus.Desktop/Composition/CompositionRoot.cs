@@ -68,6 +68,7 @@ internal static class CompositionRoot
                 services.GetRequiredService<SaveCommunicationAlert>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
+            .AddSingleton<AlertChanges>()
             .AddSingleton<AlertsViewModel>()
             .AddSingleton<OpenConnectionViewModel>()
             .AddSingleton<ReadingViewModel>()

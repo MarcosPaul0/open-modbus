@@ -25,7 +25,10 @@ public sealed record AlertRule
 
     public AlertTiming Timing { get; }
 
-    public bool IsEnabled { get; }
+    public bool IsEnabled { get; private init; }
+
+    /// <summary>Until when it triggers without calling the user, or null.</summary>
+    public DateTimeOffset? SilencedUntil { get; private init; }
 
     /// <summary>The variables of its conditions, each one once.</summary>
     public IReadOnlyList<VariableId> Variables => [.. Conditions.Select(condition => condition.Variable).Distinct()];
@@ -42,13 +45,21 @@ public sealed record AlertRule
             ? InputError.AnyChangeNotAlone
             : new AlertRule(id, name, joined, groups, timing, isEnabled);
 
+    public AlertRule WithEnabled(bool isEnabled) => this with { IsEnabled = isEnabled };
+
+    /// <param name="until">Null ends the silence.</param>
+    public AlertRule WithSilence(DateTimeOffset? until) => this with { SilencedUntil = until };
+
+    /// <summary>Whether what one remembers is good for the other, which only a silence does not change.</summary>
+    public bool EvaluatesTheSameAs(AlertRule other) => WithSilence(null) == other.WithSilence(null);
+
     /// <summary>Whether each condition has a variable among these, with a kind of value that it can compare.</summary>
     public bool Suits(IReadOnlyList<Variable> variables) => Conditions.All(condition =>
         variables.FirstOrDefault(variable => variable.Id == condition.Variable) is { } variable && condition.Comparison.Suits(variable.Interpretation));
 
     // A list is equal only to itself, and two alerts are the same when their groups are.
     public bool Equals(AlertRule? other) =>
-        other is not null && (Id, Name, Joined, Timing, IsEnabled) == (other.Id, other.Name, other.Joined, other.Timing, other.IsEnabled) && Groups.SequenceEqual(other.Groups);
+        other is not null && (Id, Name, Joined, Timing, IsEnabled, SilencedUntil) == (other.Id, other.Name, other.Joined, other.Timing, other.IsEnabled, other.SilencedUntil) && Groups.SequenceEqual(other.Groups);
 
-    public override int GetHashCode() => HashCode.Combine(Id, Name, Joined, Groups.Count, Timing, IsEnabled);
+    public override int GetHashCode() => HashCode.Combine(Id, Name, Joined, Groups.Count, Timing, IsEnabled, SilencedUntil);
 }

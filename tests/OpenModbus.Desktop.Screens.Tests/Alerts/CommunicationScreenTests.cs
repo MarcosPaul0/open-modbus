@@ -16,9 +16,9 @@ public sealed class CommunicationScreenTests
     public async Task Edits()
     {
         using var run = await OpenAsync();
-        Assert.Equal(["Communication"], run.TextsOf("CommunicationName"));
-        Assert.Equal(["Loss and return"], run.TextsOf("CommunicationText"));
-        Assert.Equal(["Edit"], run.ActionsOf(run.Find<Avalonia.Controls.Button>("CommunicationActions")));
+        Assert.Equal(["Communication"], run.CommunicationTexts("AlertName"));
+        Assert.Equal(["Loss and return"], run.CommunicationTexts("AlertConditions"));
+        Assert.Equal(["Edit", "Silence", "Toggle"], run.ActionsOf(run.CommunicationMenu));
 
         run.PickCommunication("Edit");
         Assert.True(run.Find<Control>("CommunicationNews").IsFocused);
@@ -31,7 +31,7 @@ public sealed class CommunicationScreenTests
         await run.SaveAlertAsync();
 
         Assert.False(run.IsEditingAlert);
-        Assert.Equal(["Only the loss"], run.TextsOf("CommunicationText"));
+        Assert.Equal(["Only the loss"], run.CommunicationTexts("AlertConditions"));
         Assert.Equal(new CommunicationAlert(CommunicationNews.Loss, AlertTiming.Create(10, 60).Value!, IsEnabled: true), run.Stored[0].Communication);
 
         run.PickCommunication("Edit");

@@ -19,8 +19,8 @@ public sealed class AlertScreenTests
             await run.SaveAlertAsync();
             Assert.False(run.IsEditingAlert);
             Assert.Equal(["Alert saved"], run.TextsOf("AlertsMessage"));
-            Assert.Equal(["Pump on"], run.TextsOf("AlertName"));
-            Assert.Equal(["Pump: changes to true"], run.TextsOf("AlertConditions"));
+            Assert.Equal(["Pump on"], run.AlertTexts("AlertName"));
+            Assert.Equal(["Pump: changes to true"], run.AlertTexts("AlertConditions"));
             Assert.Empty(run.Events);
 
             run.Server.Set(Coils, 1, 1);
@@ -58,7 +58,7 @@ public sealed class AlertScreenTests
         var after = Assert.Single(run.Stored[0].Alerts);
         Assert.Equal((before.Id, "Valve closed"), (after.Id, after.Name.Value));
         Assert.Equal(before.Groups, after.Groups);
-        Assert.Equal(["Valve closed"], run.TextsOf("AlertName"));
+        Assert.Equal(["Valve closed"], run.AlertTexts("AlertName"));
     }
 
     [AvaloniaFact(DisplayName = "ALERT-06 ALERT-61 a removed alert is asked about first, and its events stay in the list")]
@@ -79,7 +79,7 @@ public sealed class AlertScreenTests
         await run.AnswerAsync("AnswerConfirm");
 
         Assert.Empty(run.Stored[0].Alerts);
-        Assert.Empty(run.TextsOf("AlertName"));
+        Assert.Empty(run.AlertTexts("AlertName"));
         Assert.True(run.IsShown("NoAlert"));
         Assert.Equal(["Pump on"], run.Events);
     }
@@ -104,7 +104,7 @@ public sealed class AlertScreenTests
         await run.AnswerAsync("AnswerConfirm");
         Assert.Equal(["C"], run.Stored[0].Alerts.Select(alert => alert.Name.Value));
         run.ShowAlerts();
-        Assert.Equal(["C"], run.TextsOf("AlertName"));
+        Assert.Equal(["C"], run.AlertTexts("AlertName"));
 
         run.ShowVariables();
         run.PickVariable("Remove", "Valve");

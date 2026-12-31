@@ -48,9 +48,15 @@ public sealed class StatusBadgeScreenTests
         using var run = new ScreenRun();
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
-            foreach (var tone in Enum.GetNames<BadgeTone>())
+            foreach (var tone in Enum.GetValues<BadgeTone>())
             {
-                Assert.InRange(Contrast(Token(run, $"{tone}Brush", theme), Token(run, $"{tone}SurfaceBrush", theme)), 4.5, 21);
+                var (text, surface) = tone switch
+                {
+                    BadgeTone.Neutral => ("BodyBrush", "SurfaceStrongBrush"),
+                    BadgeTone.Alert => ("ErrorBrush", "ErrorSurfaceBrush"),
+                    _ => ($"{tone}Brush", $"{tone}SurfaceBrush"),
+                };
+                Assert.InRange(Contrast(Token(run, text, theme), Token(run, surface, theme)), 4.5, 21);
             }
         }
     }

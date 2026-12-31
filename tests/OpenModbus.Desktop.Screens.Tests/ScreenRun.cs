@@ -438,13 +438,26 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <param name="action">The name of the action or, when it is in a menu of the menu, both names with a slash between them.</param>
     private void PickItem(Avalonia.Controls.Button menu, string action)
     {
-        var item = OpenMenu(menu).Single(item => item.Name == action);
-        var popup = TopLevel.GetTopLevel(item)!;
-        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
-        popup.MouseDown(center, MouseButton.Left);
-        popup.MouseUp(center, MouseButton.Left);
+        var items = OpenMenu(menu);
+        foreach (var name in action.Split('/'))
+        {
+            var item = items.Single(item => item.Name == name);
+
+            // The pointer that just left another item may still close what this one opens, as it does for a very fast user.
+            for (var tries = 0; tries == 0 || (item.ItemCount > 0 && !item.IsSubMenuOpen && tries < 5); tries++)
+            {
+                var popup = TopLevel.GetTopLevel(item)!;
+                var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+                popup.MouseDown(center, MouseButton.Left);
+                popup.MouseUp(center, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            items = [.. item.Items.OfType<MenuItem>()];
+        }
     }
 
     /// <summary>The actions in the menu of a connection that can be used now.</summary>
@@ -453,7 +466,7 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>The actions in a menu that can be used now.</summary>
     public IReadOnlyList<string?> ActionsOf(Avalonia.Controls.Button menu)
     {
-        IReadOnlyList<string?> names = [.. OpenMenu(menu).Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
+        IReadOnlyList<string?> names = [.. OpenMenu(menu).Where(item => item is { IsEffectivelyEnabled: true, IsVisible: true }).Select(item => item.Name)];
         menu.Flyout!.Hide();
         return names;
     }
@@ -666,14 +679,29 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>Clicks an action in the menu of an alert, without waiting for its end.</summary>
     public void PickAlert(string action, string alert)
     {
-        PickItem(InRow<Avalonia.Controls.Button>("AlertActions", row => (row as AlertRow)?.Name == alert), action);
+        PickItem(AlertMenu(alert), action);
         Dispatcher.UIThread.RunJobs();
     }
+
+    public Avalonia.Controls.Button AlertMenu(string alert) => InRow<Avalonia.Controls.Button>("AlertActions", row => (row as AlertRow)?.Name == alert);
+
+    public Avalonia.Controls.Button CommunicationMenu => InRow<Avalonia.Controls.Button>("AlertActions", row => row is CommunicationRow);
+
+    /// <summary>The texts with that name in the alerts that the user created, from top to bottom.</summary>
+    public IReadOnlyList<string?> AlertTexts(string name) => ItemTexts<AlertRow>(name);
+
+    /// <summary>The same in the communication alert.</summary>
+    public IReadOnlyList<string?> CommunicationTexts(string name) => ItemTexts<CommunicationRow>(name);
+
+    /// <summary>The states of the alerts that the user created, from top to bottom.</summary>
+    public IReadOnlyList<string?> AlertStates => [.. All<Badge>("AlertState").Where(badge => badge.DataContext is AlertRow).Select(badge => badge.Text)];
+
+    private IReadOnlyList<string?> ItemTexts<T>(string name) => [.. All<TextBlock>(name).Where(text => text.DataContext is T).Select(text => text.Text)];
 
     /// <summary>Clicks an action in the menu of the communication alert, without waiting for its end.</summary>
     public void PickCommunication(string action)
     {
-        PickItem(Find<Avalonia.Controls.Button>("CommunicationActions"), action);
+        PickItem(CommunicationMenu, action);
         Dispatcher.UIThread.RunJobs();
     }
 

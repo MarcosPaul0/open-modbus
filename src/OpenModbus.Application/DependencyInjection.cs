@@ -28,5 +28,7 @@ public static class DependencyInjection
             .AddSingleton<RemoveVariable>()
             .AddSingleton<SaveAlert>()
             .AddSingleton<RemoveAlert>()
-            .AddSingleton<SaveCommunicationAlert>();
+            .AddSingleton<SaveCommunicationAlert>()
+            .AddSingleton<SilenceAlert>()
+            .AddSingleton<ObserveVariables>();
 }

@@ -7,6 +7,7 @@ using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -32,6 +33,9 @@ internal sealed partial class VariablesViewModel : ObservableObject
     private DateOnly _today;
     private ConnectionProfile? _connection;
 
+    // By variable, because looking for them in every alert at every answer would be slow.
+    private ILookup<VariableId, AlertRule> _alertsOf = Array.Empty<AlertRule>().ToLookup(_ => VariableId.New());
+
     public VariablesViewModel(
         SaveVariable saveVariable,
         RemoveVariable removeVariable,
@@ -50,6 +54,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         Filter.Changed += (_, _) => Refill();
         var refresh = new PostedRefresh(ShowReadings);
         observer.Changed += (_, _) => refresh.Request();
+        alerts.Changed += (_, _) => refresh.Request();
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -127,7 +132,8 @@ internal sealed partial class VariablesViewModel : ObservableObject
         // A single wait until midnight would be late after the computer slept.
         _dayWatch?.Dispose();
         _dayWatch = _time.CreateTimer(_ => _dayRefresh.Request(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
-        List(connection);
+        Show(connection);
+        Changed?.Invoke(this, connection);
         OnPropertyChanged(nameof(EmptyText));
     }
 
@@ -317,13 +323,15 @@ internal sealed partial class VariablesViewModel : ObservableObject
     {
         var stored = _workspace.Profiles.Single(profile => profile.Id == _connection!.Id);
         _alerts.Update(stored);
-        List(stored);
+        Show(stored);
+        Changed?.Invoke(this, stored);
     }
 
     /// <summary>Takes the variables of the connection. The row of a variable that is already there stays.</summary>
-    private void List(ConnectionProfile connection)
+    public void Show(ConnectionProfile connection)
     {
         _connection = connection;
+        _alertsOf = connection.Alerts.SelectMany(alert => alert.Variables, (alert, id) => (Alert: alert, Variable: id)).ToLookup(pair => pair.Variable, pair => pair.Alert);
         var ids = connection.Variables.Select(variable => variable.Id).ToHashSet();
         foreach (var gone in _all.Keys.Where(id => !ids.Contains(id)).ToList())
         {
@@ -337,13 +345,12 @@ internal sealed partial class VariablesViewModel : ObservableObject
                 _all.Add(variable.Id, row = new(variable, this));
             }
 
-            row.Show(variable, _observer.StatusOf(variable.Id));
+            row.Show(variable, _observer.StatusOf(variable.Id), AlertsOf(variable.Id));
         }
 
         IsEmpty = _all.Count == 0;
         Arrange();
         ShowPause();
-        Changed?.Invoke(this, connection);
     }
 
     /// <summary>Shows what the filter asks for. A row that was on screen and still is does not lose the focus.</summary>
@@ -396,6 +403,21 @@ internal sealed partial class VariablesViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNoMatch));
     }
 
+    private VariableAlerts AlertsOf(VariableId id)
+    {
+        var alerts = _alertsOf[id].ToList();
+        if (alerts.Count == 0)
+        {
+            return VariableAlerts.None;
+        }
+
+        var active = alerts.Where(alert => _alerts.StateOf(alert.Id) == AlertState.Active).ToList();
+        var bell = active.Count > 0 ? BellState.Active : alerts.Exists(alert => alert.IsEnabled) ? BellState.Normal : BellState.Dimmed;
+        return new(bell, Names(alerts), Names(active));
+
+        static string Names(IEnumerable<AlertRule> alerts) => string.Join(", ", alerts.Select(alert => alert.Name.Value));
+    }
+
     private bool Exists(VariableRow row) => _all.ContainsKey(row.Variable.Id);
 
     private DateOnly LocalDay(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone).DateTime);
@@ -430,7 +452,7 @@ internal sealed partial class VariablesViewModel : ObservableObject
         ShowPause();
         foreach (var row in _all.Values)
         {
-            row.Show(row.Variable, _observer.StatusOf(row.Variable.Id));
+            row.Show(row.Variable, _observer.StatusOf(row.Variable.Id), AlertsOf(row.Variable.Id));
         }
 
         if (Filter.FollowsState)

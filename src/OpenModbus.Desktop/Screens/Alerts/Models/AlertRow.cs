@@ -1,36 +1,34 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Variables;
 
 namespace OpenModbus.Desktop.Screens.Alerts;
 
-/// <summary>One alert of the list. The row stays the same while the alert changes, so that the focus stays on it.</summary>
-internal sealed class AlertRow(AlertRule alert, IReadOnlyList<Variable> variables, AlertsViewModel list) : ObservableObject
+/// <summary>An alert that the user created.</summary>
+internal sealed class AlertRow(AlertRule alert, IReadOnlyList<Variable> variables, AlertsViewModel list) : AlertItem(list)
 {
     private IReadOnlyList<Variable> _variables = variables;
 
-    public AlertsViewModel List => list;
-
     public AlertRule Alert { get; private set; } = alert;
 
-    public string Name => Alert.Name.Value;
+    public override AlertId? Id => Alert.Id;
 
-    /// <summary>What makes it trigger, in one text.</summary>
-    public string Conditions => Texts.Joined(
+    public override string Name => Alert.Name.Value;
+
+    public override string Conditions => Texts.Joined(
         Alert.Joined,
         [.. Alert.Groups.Select(group => (group.Joined, (IReadOnlyList<string>)[.. group.Conditions.Select(condition => Text(condition))]))]);
 
-    private Texts Texts => list.Texts;
+    public override bool IsEnabled => Alert.IsEnabled;
 
-    public void Show(AlertRule alert, IReadOnlyList<Variable> variables)
+    public override bool CanRemove => true;
+
+    protected override DateTimeOffset? SilencedUntil => Alert.SilencedUntil;
+
+    public void Take(AlertRule alert, IReadOnlyList<Variable> variables)
     {
         (Alert, _variables) = (alert, variables);
         Refresh();
     }
-
-    /// <summary>Shows everything again, as after a change of language.</summary>
-    public void Refresh() => OnPropertyChanged(string.Empty);
 
     private string Text(AlertCondition condition)
     {

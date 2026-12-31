@@ -17,6 +17,15 @@
       <Setter Property="BorderThickness" Value="2" />
       <Setter Property="Padding" Value="14,6,14,7" />
     </Style>
+    <Style Selector="PathIcon.bell">
+      <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
+    </Style>
+    <Style Selector="PathIcon.bell.active">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="PathIcon.bell.dimmed">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
   </UserControl.Styles>
   <ui:Card Padding="0">
     <Grid RowDefinitions="Auto,*">
@@ -57,7 +66,18 @@
                             ToolTip.Tip="{Binding Table.Texts.Observed}"
                             AutomationProperties.Name="{Binding ObservedLabel}" />
                   <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Name="VariableName" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <Grid ColumnDefinitions="Auto,*">
+                      <ui:Hint Name="VariableBell" Margin="-4,-4,4,-4" VerticalAlignment="Center" IsVisible="{Binding HasBell}" Text="{Binding BellText}">
+                        <PathIcon Name="Bell"
+                                  Classes="bell"
+                                  Classes.active="{Binding IsBellActive}"
+                                  Classes.dimmed="{Binding IsBellDimmed}"
+                                  Width="14"
+                                  Height="14"
+                                  Data="M7,0 A1,1 0 0 1 8,1 L8,1.6 A4.5,4.5 0 0 1 11.5,6 L11.5,9.5 L13,11 L13,12 L1,12 L1,11 L2.5,9.5 L2.5,6 A4.5,4.5 0 0 1 6,1.6 L6,1 A1,1 0 0 1 7,0 Z M5.5,12.8 L8.5,12.8 A1.5,1.5 0 0 1 5.5,12.8 Z" />
+                      </ui:Hint>
+                      <TextBlock Grid.Column="1" Name="VariableName" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    </Grid>
                     <TextBlock Name="VariableDescription"
                                Classes="caption"
                                Text="{Binding Description}"
