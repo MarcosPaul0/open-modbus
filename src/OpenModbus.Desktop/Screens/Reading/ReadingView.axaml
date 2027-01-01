@@ -1,6 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
              xmlns:screen="using:OpenModbus.Desktop.Screens.Reading"
              xmlns:parts="using:OpenModbus.Desktop.Screens.Reading.Components"
              x:Class="OpenModbus.Desktop.Screens.Reading.ReadingView"
@@ -14,7 +13,6 @@
       <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsRunning}">
         <ProgressBar IsIndeterminate="{Binding IsRunning}" Width="120" VerticalAlignment="Center" />
         <TextBlock Name="Running" Text="{Binding Texts.Running}" VerticalAlignment="Center" />
-        <ui:Button Name="Cancel" Variant="Outline" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
       </StackPanel>
     </Panel>
     <parts:ReadResults Grid.Row="2" />

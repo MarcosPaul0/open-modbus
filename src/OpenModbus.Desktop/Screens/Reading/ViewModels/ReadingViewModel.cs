@@ -123,11 +123,14 @@ internal sealed partial class ReadingViewModel : ObservableObject
     /// <summary>The connection is open, so whatever closes it from now on is something else.</summary>
     public void ForgetDrop() => HasDropped = false;
 
+    /// <summary>Cancels the running read, if there is one. The connection stays open.</summary>
+    public void GiveUp() => ReadCommand.Cancel();
+
     /// <summary>Ends the running read, and lets no other one start until the next connection.</summary>
     public async Task StopAsync()
     {
         IsStopped = true;
-        ReadCommand.Cancel();
+        GiveUp();
         await (ReadCommand.ExecutionTask ?? Task.CompletedTask);
     }
 
@@ -189,7 +192,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
     private static ModbusAddress AddressOf(ReadRow row) => ModbusAddress.Create(row.SentAddress, AddressBase.Zero).Value!;
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
-    private void Cancel() => ReadCommand.Cancel();
+    private void Cancel() => GiveUp();
 
     private async Task RunAsync(Func<Task> operation)
     {
