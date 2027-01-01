@@ -59,6 +59,7 @@ public sealed class ConnectionStateScreenTests
         await run.ReadAsync();
         Assert.Equal(10, run.Rows.Count);
 
+        await run.StopReadingAsync();
         var reply = new TaskCompletionSource<SimulatedReply>();
         run.Server.Behavior = _ => reply.Task;
         run.Click("Read");
@@ -74,7 +75,7 @@ public sealed class ConnectionStateScreenTests
         await run.Server.WaitForRequestsAsync(3, Token);
         Assert.Empty(run.TextsOf("Message"));
         reply.SetResult(new SimulatedReply.Normal());
-        await run.Reading.ReadCommand.ExecutionTask!;
+        await run.UntilAnsweredAsync();
         Assert.Equal(10, run.Rows.Count);
     }
 

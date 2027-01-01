@@ -299,10 +299,10 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             Variables.Highlight([]);
         }
 
-        // A one-off read is for who waits for it.
+        // A one-off reading is only for who looks at it.
         if (value != Reading)
         {
-            Reading.GiveUp();
+            Reading.Pause();
         }
 
         Alerts.Session.Watch(value == Alerts);

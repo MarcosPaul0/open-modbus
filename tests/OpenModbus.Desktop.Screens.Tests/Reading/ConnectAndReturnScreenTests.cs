@@ -118,8 +118,7 @@ public sealed class ConnectAndReturnScreenTests
         run.Server.StaySilent();
         run.Click("Read");
         await run.Server.WaitForRequestsAsync(1, Token);
-        run.Click("Cancel");
-        await run.Reading.ReadCommand.ExecutionTask!;
+        await run.StopReadingAsync();
 
         await run.LeaveAsync();
 

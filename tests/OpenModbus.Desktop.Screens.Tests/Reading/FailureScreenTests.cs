@@ -29,63 +29,10 @@ public sealed class FailureScreenTests
         Assert.Equal(0, run.Server.OverlappingRequests);
 
         // Nothing may outlive the window of the test.
-        run.Click("Cancel");
-        await run.Reading.ReadCommand.ExecutionTask!;
+        await run.StopReadingAsync();
     }
 
-    [AvaloniaFact(DisplayName = "ALERT-78 Cancel is always beside Read, and can be used only while a read is running")]
-    public async Task ShowsCancel()
-    {
-        using var run = new ScreenRun();
-        await run.ConnectAsync(timeout: "60000");
-        Assert.True(run.IsShown("Cancel"));
-        Assert.False(run.Find<Control>("Cancel").IsEffectivelyEnabled);
-
-        run.Server.StaySilent();
-        run.Click("Read");
-        await run.Server.WaitForRequestsAsync(1, Token);
-        Assert.True(run.Find<Control>("Cancel").IsEffectivelyEnabled);
-
-        run.Click("Cancel");
-        await run.Reading.ReadCommand.ExecutionTask!;
-        Assert.True(run.IsShown("Cancel"));
-        Assert.False(run.Find<Control>("Cancel").IsEffectivelyEnabled);
-    }
-
-    [AvaloniaTheory(DisplayName = "ALERT-77 going to another screen cancels the running read, keeps the connection, and the way back shows Cancelled and never its answer")]
-    [InlineData("ShowVariables")]
-    [InlineData("ShowAlerts")]
-    public async Task StopsWhenLeavingScreen(string screen)
-    {
-        using var run = new ScreenRun();
-        await run.ConnectAsync(timeout: "60000");
-        var reply = new TaskCompletionSource<SimulatedReply>();
-        run.Server.Behavior = _ => reply.Task;
-        run.Click("Read");
-        await run.Server.WaitForRequestsAsync(1, Token);
-
-        run.Click(screen);
-        await run.Reading.ReadCommand.ExecutionTask!;
-        Assert.False(run.Reading.IsRunning);
-        Assert.Equal("Connected", run.Find<Badge>("ConnectionState").Text);
-        Assert.Empty(run.Alerts.Session.Rows);
-
-        reply.SetResult(new SimulatedReply.Normal());
-        run.ShowReading();
-        Assert.Equal(["Cancelled"], run.TextsOf("Message"));
-        Assert.Empty(run.Rows);
-
-        // A read that ended stays, because there is nothing to stop.
-        run.Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Normal());
-        run.Click("Read");
-        await run.Reading.ReadCommand.ExecutionTask!;
-        run.Click(screen);
-        run.ShowReading();
-        Assert.Equal(10, run.Rows.Count);
-        Assert.Equal(1, run.Server.AcceptedConnections);
-    }
-
-    [AvaloniaFact(DisplayName = "TCP-23 ALERT-46 clicking Cancel stops the read, shows Cancelled and never its answer, and keeps the connection")]
+    [AvaloniaFact(DisplayName = "TCP-23 ALERT-46 clicking Stop before the first answer stops the read, shows Cancelled and never its answer, and keeps the connection")]
     public async Task Cancels()
     {
         using var run = new ScreenRun();
@@ -95,8 +42,7 @@ public sealed class FailureScreenTests
         run.Click("Read");
         await run.Server.WaitForRequestsAsync(1, Token);
 
-        run.Click("Cancel");
-        await run.Reading.ReadCommand.ExecutionTask!;
+        await run.StopReadingAsync();
 
         AssertCancelled();
         Assert.Empty(run.TextsOf("Running"));
@@ -108,7 +54,7 @@ public sealed class FailureScreenTests
         AssertRunning();
         run.Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Normal());
         reply.SetResult(new SimulatedReply.Normal());
-        await run.Reading.ReadCommand.ExecutionTask!;
+        await run.UntilAnsweredAsync();
         Assert.Single(run.Rows);
         Assert.Equal(2, run.Server.Requests.Count);
         Assert.Equal(1, run.Server.AcceptedConnections);

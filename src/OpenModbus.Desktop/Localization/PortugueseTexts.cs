@@ -331,6 +331,9 @@ internal sealed class PortugueseTexts : Texts
     public override string Read => "Ler";
     public override string Cancel => "Cancelar";
     public override string Running => "Aguardando o dispositivo…";
+    public override string Updating(int milliseconds) => $"Atualizando a cada {milliseconds} ms";
+    public override string Stop => "Parar";
+    public override string ReadingPaused => "Pausada. Estes são os últimos valores lidos.";
     public override string NothingRead => "Nada foi lido ainda";
 
     public override string SentAddress => "Endereço enviado";

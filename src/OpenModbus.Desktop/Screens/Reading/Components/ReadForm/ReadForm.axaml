@@ -36,8 +36,8 @@
             <TextBox Name="Quantity" Text="{Binding Quantity.Text}" />
           </ui:Field>
           <ui:Button Grid.Column="4" Name="Read" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Read}" Command="{Binding ReadCommand}" />
-          <!-- Always there, because most reads end before the user could find it. -->
-          <ui:Button Grid.Column="5" Name="Cancel" Variant="Outline" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Cancel}" Command="{Binding CancelCommand}" />
+          <!-- Always there, so that the form does not move when a reading starts. -->
+          <ui:Button Grid.Column="5" Name="Stop" Variant="Outline" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Stop}" Command="{Binding StopCommand}" />
         </Grid>
       </ui:CardContent>
     </StackPanel>

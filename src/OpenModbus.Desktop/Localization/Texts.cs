@@ -427,6 +427,9 @@ internal abstract class Texts
     public abstract string Read { get; }
     public abstract string Cancel { get; }
     public abstract string Running { get; }
+    public abstract string Updating(int milliseconds);
+    public abstract string Stop { get; }
+    public abstract string ReadingPaused { get; }
     public abstract string NothingRead { get; }
 
     public abstract string SentAddress { get; }

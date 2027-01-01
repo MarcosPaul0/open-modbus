@@ -55,6 +55,7 @@ internal sealed class ScreenRun : IDisposable
         _services.GetRequiredService<VariableObserver>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<SessionAlerts>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();
+        Reading.PropertyChanged += (_, _) => _observed.Release();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
     }
@@ -321,10 +322,27 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Stops the reading that goes on, as the user has to, and starts another one, which goes on after its first answer.</summary>
     public async Task ReadAsync()
     {
+        if (Reading.IsRunning)
+        {
+            await StopReadingAsync();
+        }
+
         Click("Read");
-        await (Reading.ReadCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a read."));
+        Assert.NotNull(Reading.ReadCommand.ExecutionTask);
+        await UntilAnsweredAsync();
+    }
+
+    /// <summary>Waits for the first answer of a reading, or for its end.</summary>
+    public Task UntilAnsweredAsync() => UntilAsync(() => !Reading.IsWaiting);
+
+    /// <summary>Clicks Stop and waits for the end of the reading.</summary>
+    public async Task StopReadingAsync()
+    {
+        Click("Stop");
+        await Reading.ReadCommand.ExecutionTask!;
         Dispatcher.UIThread.RunJobs();
     }
 

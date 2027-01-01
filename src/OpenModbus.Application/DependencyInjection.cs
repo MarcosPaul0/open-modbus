@@ -14,6 +14,7 @@ public static class DependencyInjection
             .AddSingleton<DeviceSession>()
             .AddSingleton<Reconnector>()
             .AddSingleton<VariableObserver>()
+            .AddSingleton<RangeReader>()
             .AddSingleton<SessionAlerts>()
             .AddSingleton<AlertEngine>()
             .AddSingleton<Workspace>()

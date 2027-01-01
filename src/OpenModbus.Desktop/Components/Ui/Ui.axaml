@@ -79,6 +79,10 @@
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
   </Style>
 
+  <Style Selector="TextBlock.message.note">
+    <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
+  </Style>
+
   <!-- Something that holds until the user acts on it. -->
   <Style Selector="Border.notice">
     <Setter Property="Padding" Value="16,8,8,8" />
