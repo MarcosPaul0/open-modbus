@@ -1,3 +1,4 @@
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -20,6 +21,9 @@ public abstract record SaveVariableOutcome
 
     /// <summary>Another variable of the connection already gives the same value.</summary>
     public sealed record AlreadyExists(Variable Existing) : SaveVariableOutcome;
+
+    /// <summary>These alerts compare the kind of value that the variable has now, which the change takes away.</summary>
+    public sealed record UsedByAlerts(IReadOnlyList<AlertRule> Alerts) : SaveVariableOutcome;
 
     public sealed record Failed(StorageFailure Failure) : SaveVariableOutcome;
 }

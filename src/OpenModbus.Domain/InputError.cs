@@ -34,4 +34,26 @@ public enum InputError
 
     /// <summary>A bit area has nothing to interpret, and a register always has.</summary>
     InterpretationMismatch,
+
+    /// <summary>An alert has from 1 to 20 conditions, and no empty group.</summary>
+    ConditionsOutOfRange,
+    AlertTimeOutOfRange,
+
+    /// <summary>A change is over at once, so it cannot be true together with something else.</summary>
+    AnyChangeNotAlone,
+
+    /// <summary>A limit is missing, or is too large.</summary>
+    LimitInvalid,
+
+    /// <summary>The lower limit is not less than the upper one.</summary>
+    LimitsReversed,
+
+    /// <summary>It is missing, negative or so large that the condition would never end.</summary>
+    HysteresisInvalid,
+
+    /// <summary>An alert compares another kind of value of the variable.</summary>
+    UsedByAlerts,
+
+    /// <summary>A condition is about a variable that the connection does not have, or that has another kind of value.</summary>
+    ConditionMismatch,
 }

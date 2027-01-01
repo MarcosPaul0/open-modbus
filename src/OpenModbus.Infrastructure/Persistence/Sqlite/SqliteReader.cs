@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Domain;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -22,6 +23,11 @@ internal static class SqliteReader
             throw new FormatException($"A stored variable is larger than the limit of its connection: {invalid.Name.Value}");
         }
 
+        if (profiles.Find(HasUnsuitedAlert) is { } unsuited)
+        {
+            throw new FormatException($"A stored alert does not suit the variables of its connection: {unsuited.Name.Value}");
+        }
+
         using var preferences = connection.Command("SELECT language FROM preference");
         using var preference = preferences.ExecuteReader();
         return new(profiles, preference.Read() && !preference.IsDBNull(0) ? StoredTexts.LanguageOf(preference.GetString(0)) : null);
@@ -30,10 +36,15 @@ internal static class SqliteReader
     /// <summary>Whether a variable does not fit in the largest request of its own connection.</summary>
     public static bool HasVariableTooLarge(ConnectionProfile profile) => profile.LargerThan(profile.Reading.Grouping) is not null;
 
+    /// <summary>Whether an alert compares a variable that its connection does not have, or one with another kind of value.</summary>
+    public static bool HasUnsuitedAlert(ConnectionProfile profile) => profile.Alerts.Any(alert => !alert.Suits(profile.Variables));
+
     /// <param name="only">The profile to read, or null for all of them.</param>
     public static List<ConnectionProfile> ReadProfiles(SqliteConnection connection, long version, ProfileId? only = null)
     {
         var variables = version >= SqliteSchema.VariablesVersion ? ReadVariables(connection, version, only) : Enumerable.Empty<OwnedVariable>().ToLookup(owned => owned.Owner, owned => owned.Variable);
+        var alerts = version >= SqliteSchema.AlertsVersion ? ReadAlerts(connection, only) : Enumerable.Empty<OwnedAlert>().ToLookup(owned => owned.Owner, owned => owned.Alert);
+        var communication = version >= SqliteSchema.AlertsVersion ? ReadCommunication(connection) : [];
         List<ConnectionProfile> profiles = [];
         using var command = connection.Command($"""
             SELECT id, name, type, unit_id, timeout_ms, {(version >= SqliteSchema.ReadPlanVersion ? ReadPlanColumns : "1000, 1, 50, 125, 2000")},
@@ -44,7 +55,13 @@ internal static class SqliteReader
         while (row.Read())
         {
             var id = new ProfileId(Guid.Parse(row.GetString(0)));
-            profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row)) { Reading = ReadReading(row), Variables = [.. variables[id]] });
+            profiles.Add(new(id, Valid(ProfileName.Create(row.GetString(1))), ReadSettings(row))
+            {
+                Reading = ReadReading(row),
+                Variables = [.. variables[id]],
+                Alerts = [.. alerts[id]],
+                Communication = communication.GetValueOrDefault(id, CommunicationAlert.Default),
+            });
         }
 
         return profiles;
@@ -84,6 +101,69 @@ internal static class SqliteReader
         }
 
         return variables.ToLookup(owned => owned.Owner, owned => owned.Variable);
+    }
+
+    private static ILookup<ProfileId, AlertRule> ReadAlerts(SqliteConnection connection, ProfileId? only)
+    {
+        var groups = ReadGroups(connection);
+        List<OwnedAlert> alerts = [];
+        using var command = connection.Command($"""
+            SELECT id, profile_id, name, joined_by, seconds_in_condition, seconds_between, is_enabled, silenced_until
+            FROM alert {(only is null ? "" : "WHERE profile_id = $only")}
+            """, ("$only", StoredTexts.Of(only)));
+        using var row = command.ExecuteReader();
+        while (row.Read())
+        {
+            var stored = new StoredAlert(row.GetString(2), row.GetString(3), row.GetInt32(4), row.GetInt32(5), row.GetInt32(6) != 0, [.. groups[row.GetString(0)]]);
+            var alert = stored.ToAlert(new(Guid.Parse(row.GetString(0))), id => new(Guid.Parse(id!))) ?? throw new FormatException($"Invalid stored alert: {stored.Name}");
+            alerts.Add(new(new(Guid.Parse(row.GetString(1))), alert.WithSilence(StoredTexts.MomentOf(Text(row, 7)))));
+        }
+
+        return alerts.ToLookup(owned => owned.Owner, owned => owned.Alert);
+    }
+
+    /// <summary>The communication alerts that the user changed.</summary>
+    private static Dictionary<ProfileId, CommunicationAlert> ReadCommunication(SqliteConnection connection)
+    {
+        Dictionary<ProfileId, CommunicationAlert> alerts = [];
+        using var command = connection.Command("SELECT profile_id, news, seconds_in_condition, seconds_between, is_enabled, silenced_until FROM communication_alert");
+        using var row = command.ExecuteReader();
+        while (row.Read())
+        {
+            var stored = new StoredCommunicationAlert(row.GetString(1), row.GetInt32(2), row.GetInt32(3), row.GetInt32(4) != 0);
+            var alert = stored.ToAlert() ?? throw new FormatException("Invalid stored communication alert");
+            alerts.Add(new(Guid.Parse(row.GetString(0))), alert with { SilencedUntil = StoredTexts.MomentOf(Text(row, 5)) });
+        }
+
+        return alerts;
+    }
+
+    /// <summary>The groups of every alert, by its ID as it is stored.</summary>
+    private static ILookup<string, StoredGroup> ReadGroups(SqliteConnection connection)
+    {
+        Dictionary<(string Alert, int Position), List<StoredCondition>> conditions = [];
+        using (var command = connection.Command("SELECT alert_id, group_position, variable_id, comparison, low, high, hysteresis FROM alert_condition ORDER BY alert_id, group_position, position"))
+        using (var row = command.ExecuteReader())
+        {
+            while (row.Read())
+            {
+                var group = (row.GetString(0), row.GetInt32(1));
+                conditions.TryAdd(group, []);
+                conditions[group].Add(new(row.GetString(2), row.GetString(3), Text(row, 4), Text(row, 5), Text(row, 6)));
+            }
+        }
+
+        List<(string Alert, StoredGroup Group)> groups = [];
+        using (var command = connection.Command("SELECT alert_id, position, joined_by FROM alert_group ORDER BY alert_id, position"))
+        using (var row = command.ExecuteReader())
+        {
+            while (row.Read())
+            {
+                groups.Add((row.GetString(0), new(row.GetString(2), conditions.GetValueOrDefault((row.GetString(0), row.GetInt32(1)), []))));
+            }
+        }
+
+        return groups.ToLookup(owned => owned.Alert, owned => owned.Group);
     }
 
     private static string? Text(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetString(column);

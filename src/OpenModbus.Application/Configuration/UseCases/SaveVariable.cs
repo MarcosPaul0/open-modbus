@@ -18,6 +18,7 @@ public sealed class SaveVariable(Workspace workspace)
                 {
                     InputError.LargerThanLimit => new SaveVariableOutcome.LargerThanLimit(),
                     InputError.SameVariable => new SaveVariableOutcome.AlreadyExists(stored.TwinOf(variable)!),
+                    InputError.UsedByAlerts => new SaveVariableOutcome.UsedByAlerts(stored.AlertsAgainst(variable)),
                     _ => new SaveVariableOutcome.NameInUse(),
                 };
             }

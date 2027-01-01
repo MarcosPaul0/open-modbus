@@ -6,5 +6,5 @@ if (server is null)
     return 1;
 }
 
-await ProcessValues.CountAsync(server);
+await ProcessValues.RunAsync(server);
 return 0;

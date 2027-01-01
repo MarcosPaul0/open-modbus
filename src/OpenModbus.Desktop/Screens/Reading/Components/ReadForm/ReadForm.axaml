@@ -10,7 +10,7 @@
     <StackPanel Spacing="12">
       <ui:CardHeader Text="{Binding Texts.Reading}" />
       <ui:CardContent>
-        <Grid ColumnDefinitions="*,110,120,110,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,110,110,100,Auto,Auto" ColumnSpacing="8">
           <ui:Field Label="{Binding Texts.Area}">
             <ComboBox Name="Area" HorizontalAlignment="Stretch" ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}">
               <ComboBox.ItemTemplate>
@@ -36,6 +36,8 @@
             <TextBox Name="Quantity" Text="{Binding Quantity.Text}" />
           </ui:Field>
           <ui:Button Grid.Column="4" Name="Read" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Read}" Command="{Binding ReadCommand}" />
+          <!-- Always there, so that the form does not move when a reading starts. -->
+          <ui:Button Grid.Column="5" Name="Stop" Variant="Outline" Margin="0,20,0,0" VerticalAlignment="Top" Content="{Binding Texts.Stop}" Command="{Binding StopCommand}" />
         </Grid>
       </ui:CardContent>
     </StackPanel>

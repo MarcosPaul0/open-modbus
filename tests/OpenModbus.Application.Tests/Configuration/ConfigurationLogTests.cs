@@ -38,11 +38,4 @@ public sealed class ConfigurationLogTests
         Assert.Equal(found, workspace.Startup);
         return log.Entries;
     }
-
-    private sealed class FakeStore(LoadOutcome found, StorageFailure? failure) : IConfigurationStore
-    {
-        public Task<LoadOutcome> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(found);
-
-        public Task<StorageFailure?> WriteAsync(ConfigurationChange change, CancellationToken cancellationToken) => Task.FromResult(failure);
-    }
 }

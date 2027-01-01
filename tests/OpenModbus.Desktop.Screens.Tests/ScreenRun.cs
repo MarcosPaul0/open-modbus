@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Reading;
@@ -14,6 +15,8 @@ using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
+using OpenModbus.Desktop.Screens.Alerts;
+using OpenModbus.Desktop.Screens.Alerts.Components;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Connections.Components;
 using OpenModbus.Desktop.Screens.Reading;
@@ -21,6 +24,7 @@ using OpenModbus.Desktop.Screens.Settings;
 using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Desktop.Screens.Variables.Components;
 using OpenModbus.Desktop.Shell;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -49,7 +53,9 @@ internal sealed class ScreenRun : IDisposable
         _services = CompositionRoot.Build(services);
         _services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         _services.GetRequiredService<VariableObserver>().Changed += (_, _) => _observed.Release();
+        _services.GetRequiredService<SessionAlerts>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();
+        Reading.PropertyChanged += (_, _) => _observed.Release();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
         Window.Show();
     }
@@ -78,6 +84,8 @@ internal sealed class ScreenRun : IDisposable
     public OpenConnectionViewModel OpenConnection => _services.GetRequiredService<OpenConnectionViewModel>();
 
     public VariablesViewModel Variables => _services.GetRequiredService<VariablesViewModel>();
+
+    public AlertsViewModel Alerts => _services.GetRequiredService<AlertsViewModel>();
 
     public SettingsViewModel Settings => _services.GetRequiredService<SettingsViewModel>();
 
@@ -196,7 +204,13 @@ internal sealed class ScreenRun : IDisposable
         Click(Find<Control>(name));
     }
 
-    public void Click(Control control) => ClickAt(control, control.Bounds.Width / 2);
+    /// <summary>Scrolls to the control when it is out of sight, as the user has to, and clicks it.</summary>
+    public void Click(Control control)
+    {
+        control.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        ClickAt(control, control.Bounds.Width / 2);
+    }
 
     private void ClickAt(Control control, double x)
     {
@@ -205,10 +219,21 @@ internal sealed class ScreenRun : IDisposable
         Window.MouseUp(center, MouseButton.Left);
     }
 
-    /// <summary>Picks an item of a selector by its position, with the arrow keys.</summary>
-    public void Choose(string selector, int index)
+    /// <summary>Every control on screen with that name, from top to bottom.</summary>
+    public IReadOnlyList<T> All<T>(string name)
+        where T : Control
     {
-        var box = Find<ComboBox>(selector);
+        Dispatcher.UIThread.RunJobs();
+        return [.. Window.GetVisualDescendants().OfType<T>()
+            .Where(control => control.Name == name && control.IsEffectivelyVisible)
+            .OrderBy(control => control.TranslatePoint(default, Window)!.Value.Y)];
+    }
+
+    /// <summary>Picks an item of a selector by its position, with the arrow keys.</summary>
+    /// <param name="place">Which one of several selectors with that name, counted from the top.</param>
+    public void Choose(string selector, int index, int place = 0)
+    {
+        var box = All<ComboBox>(selector)[place];
         box.Focus();
         while (box.SelectedIndex != index)
         {
@@ -259,6 +284,8 @@ internal sealed class ScreenRun : IDisposable
 
     public void ShowReading() => Pick("ShowReading");
 
+    public void ShowAlerts() => Pick("ShowAlerts");
+
     public void ShowVariables() => Pick("ShowVariables");
 
     /// <summary>Clicks the button that connects and waits for the result.</summary>
@@ -295,10 +322,27 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Stops the reading that goes on, as the user has to, and starts another one, which goes on after its first answer.</summary>
     public async Task ReadAsync()
     {
+        if (Reading.IsRunning)
+        {
+            await StopReadingAsync();
+        }
+
         Click("Read");
-        await (Reading.ReadCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a read."));
+        Assert.NotNull(Reading.ReadCommand.ExecutionTask);
+        await UntilAnsweredAsync();
+    }
+
+    /// <summary>Waits for the first answer of a reading, or for its end.</summary>
+    public Task UntilAnsweredAsync() => UntilAsync(() => !Reading.IsWaiting);
+
+    /// <summary>Clicks Stop and waits for the end of the reading.</summary>
+    public async Task StopReadingAsync()
+    {
+        Click("Stop");
+        await Reading.ReadCommand.ExecutionTask!;
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -371,12 +415,20 @@ internal sealed class ScreenRun : IDisposable
     public Task StoreTextAsync(string name, int registers, bool isObserved, int? interval = null) =>
         StoreVariableAsync(name, new Interpretation.Text(TextLength.Create(registers).Value!, SwapsBytes: false), isObserved, interval);
 
-    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved, int? interval = null, int address = 1) =>
+    /// <summary>Stores a number of one register in the only connection without typing it.</summary>
+    public Task StoreNumberAsync(string name, int address, string unit = "", int? decimals = null, decimal scale = 1) =>
+        StoreVariableAsync(name, new Interpretation.Number(NumberType.UInt16, Conversion: Conversion.Create(scale, 0).Value, Display: NumberDisplay.Create(decimals, unit).Value), isObserved: true, address: address);
+
+    /// <summary>Stores a coil in the only connection without typing it.</summary>
+    public Task StoreCoilAsync(string name, int address) =>
+        StoreVariableAsync(name, new Interpretation.State(), isObserved: true, address: address, area: ModbusArea.Coils);
+
+    private async Task StoreVariableAsync(string name, Interpretation interpretation, bool isObserved, int? interval = null, int address = 1, ModbusArea area = ModbusArea.HoldingRegisters) =>
         Assert.IsType<SaveVariableOutcome.Saved>(await _services.GetRequiredService<SaveVariable>().ExecuteAsync(Stored[0].Id, Variable.Create(
             VariableId.New(),
             VariableName.Create(name).Value!,
             VariableDescription.Create("").Value!,
-            ModbusArea.HoldingRegisters,
+            area,
             ModbusAddress.Create(address, AddressBase.Zero).Value!,
             AddressBase.Zero,
             interpretation,
@@ -405,20 +457,36 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <param name="action">The name of the action or, when it is in a menu of the menu, both names with a slash between them.</param>
     private void PickItem(Avalonia.Controls.Button menu, string action)
     {
-        var item = OpenMenu(menu).Single(item => item.Name == action);
-        var popup = TopLevel.GetTopLevel(item)!;
-        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
-        popup.MouseDown(center, MouseButton.Left);
-        popup.MouseUp(center, MouseButton.Left);
+        var items = OpenMenu(menu);
+        foreach (var name in action.Split('/'))
+        {
+            var item = items.Single(item => item.Name == name);
+
+            // The pointer that just left another item may still close what this one opens, as it does for a very fast user.
+            for (var tries = 0; tries == 0 || (item.ItemCount > 0 && !item.IsSubMenuOpen && tries < 5); tries++)
+            {
+                var popup = TopLevel.GetTopLevel(item)!;
+                var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+                popup.MouseDown(center, MouseButton.Left);
+                popup.MouseUp(center, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            items = [.. item.Items.OfType<MenuItem>()];
+        }
     }
 
     /// <summary>The actions in the menu of a connection that can be used now.</summary>
-    public IReadOnlyList<string?> EnabledActions(string connection)
+    public IReadOnlyList<string?> EnabledActions(string connection) => ActionsOf(InRow<Avalonia.Controls.Button>(connection, "More"));
+
+    /// <summary>The actions in a menu that can be used now.</summary>
+    public IReadOnlyList<string?> ActionsOf(Avalonia.Controls.Button menu)
     {
-        IReadOnlyList<string?> names = [.. OpenMenu(InRow<Avalonia.Controls.Button>(connection, "More")).Where(item => item.IsEffectivelyEnabled).Select(item => item.Name)];
-        InRow<Avalonia.Controls.Button>(connection, "More").Flyout!.Hide();
+        IReadOnlyList<string?> names = [.. OpenMenu(menu).Where(item => item is { IsEffectivelyEnabled: true, IsVisible: true }).Select(item => item.Name)];
+        menu.Flyout!.Hide();
         return names;
     }
 
@@ -520,9 +588,12 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>Waits until the observation makes the screen show something.</summary>
     public async Task UntilAsync(Func<bool> isShown)
     {
+        // This may hear of a change before the screen does, and then no other signal comes: it looks again by itself, too.
+        var started = Stopwatch.GetTimestamp();
         for (Dispatcher.UIThread.RunJobs(); !isShown(); Dispatcher.UIThread.RunJobs())
         {
-            Assert.True(await _observed.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "The screen never showed it.");
+            Assert.True(Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(20), "The screen never showed it.");
+            await _observed.WaitAsync(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
         }
     }
 
@@ -617,11 +688,79 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    public bool ShowsAlerts => Window.GetVisualDescendants().OfType<AlertsView>().Any();
+
+    public bool IsEditingAlert => Window.GetVisualDescendants().Any(control => control is AlertEditor or CommunicationEditor);
+
+    /// <summary>What triggered, from top to bottom.</summary>
+    public IReadOnlyList<string?> Events => TextsOf("EventName");
+
+    /// <summary>Clicks an action in the menu of an alert, without waiting for its end.</summary>
+    public void PickAlert(string action, string alert)
+    {
+        PickItem(AlertMenu(alert), action);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public Avalonia.Controls.Button AlertMenu(string alert) => InRow<Avalonia.Controls.Button>("AlertActions", row => (row as AlertRow)?.Name == alert);
+
+    public Avalonia.Controls.Button CommunicationMenu => InRow<Avalonia.Controls.Button>("AlertActions", row => row is CommunicationRow);
+
+    /// <summary>The texts with that name in the alerts that the user created, from top to bottom.</summary>
+    public IReadOnlyList<string?> AlertTexts(string name) => ItemTexts<AlertRow>(name);
+
+    /// <summary>The same in the communication alert.</summary>
+    public IReadOnlyList<string?> CommunicationTexts(string name) => ItemTexts<CommunicationRow>(name);
+
+    /// <summary>The states of the alerts that the user created, from top to bottom.</summary>
+    public IReadOnlyList<string?> AlertStates => [.. All<Badge>("AlertState").Where(badge => badge.DataContext is AlertRow).Select(badge => badge.Text)];
+
+    private IReadOnlyList<string?> ItemTexts<T>(string name) => [.. All<TextBlock>(name).Where(text => text.DataContext is T).Select(text => text.Text)];
+
+    /// <summary>Clicks an action in the menu of the communication alert, without waiting for its end.</summary>
+    public void PickCommunication(string action)
+    {
+        PickItem(CommunicationMenu, action);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Opens the modal of a new alert, types its name and chooses the first condition by the position of each option.</summary>
+    public void OpenNewAlert(string name, int variable, int comparison = 0)
+    {
+        Pick("NewAlert");
+        Type("AlertEditName", name);
+        Choose("ConditionVariable", variable);
+        Dispatcher.UIThread.RunJobs();
+        Choose("ConditionComparison", comparison);
+    }
+
+    /// <summary>Stores that many alerts of any change of a variable without using the screen.</summary>
+    public async Task StoreAlertsAsync(int count, VariableId variable)
+    {
+        foreach (var number in Enumerable.Range(1, count))
+        {
+            Assert.IsType<SaveAlertOutcome.Saved>(await _services.GetRequiredService<SaveAlert>().ExecuteAsync(
+                Stored[0].Id,
+                AlertRule.Create(AlertId.New(), AlertName.Create($"Alert {number}").Value!, Joining.All, [new(Joining.All, [new(variable, new Comparison.OfChange())])], AlertTiming.None, isEnabled: true).Value!,
+                isNew: true));
+        }
+    }
+
+    /// <summary>Clicks Save in the modal of an alert and waits for what follows it.</summary>
+    public async Task SaveAlertAsync()
+    {
+        var editor = Alerts.Editor ?? throw new InvalidOperationException("The modal is not open.");
+        Click("SaveAlert");
+        await (editor.SaveCommand.ExecutionTask ?? throw new InvalidOperationException("The click did not start a save."));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>Waits until every write that the screen started is stored.</summary>
     public async Task SettleAsync()
     {
         await ViewModel.WhenIdleAsync();
         await Variables.WhenIdleAsync();
+        await Alerts.WhenIdleAsync();
         Dispatcher.UIThread.RunJobs();
     }
 

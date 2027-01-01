@@ -14,7 +14,7 @@ namespace OpenModbus.Desktop.Components.Ui;
 internal sealed class ModalFocus
 {
     private readonly Control _modal;
-    private readonly TextBox _first;
+    private readonly Control _first;
     private readonly string _fallback;
     private readonly Func<ICommand?> _cancel;
     private readonly Control? _stop;
@@ -22,12 +22,12 @@ internal sealed class ModalFocus
     private IInputElement? _focusedBefore;
     private Control? _pressed;
 
-    /// <param name="first">The field that starts with the focus.</param>
+    /// <param name="first">The control that starts with the focus.</param>
     /// <param name="fallback">The name of the control that gets the focus when the one that opened the form is gone.</param>
     /// <param name="cancel">What Escape does.</param>
     /// <param name="stop">The button that takes the place of the others while something runs, if there is one.</param>
     /// <param name="starters">The buttons that are disabled by what they start.</param>
-    public ModalFocus(Control modal, TextBox first, string fallback, Func<ICommand?> cancel, Control? stop, params Avalonia.Controls.Button[] starters)
+    public ModalFocus(Control modal, Control first, string fallback, Func<ICommand?> cancel, Control? stop, params Avalonia.Controls.Button[] starters)
     {
         (_modal, _first, _fallback, _cancel, _stop) = (modal, first, fallback, cancel, stop);
         modal.AttachedToVisualTree += OnAttached;
@@ -57,7 +57,7 @@ internal sealed class ModalFocus
     {
         _focusedBefore = _window?.FocusManager?.GetFocusedElement();
         _first.Focus();
-        _first.SelectAll();
+        (_first as TextBox)?.SelectAll();
     }
 
     private void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)

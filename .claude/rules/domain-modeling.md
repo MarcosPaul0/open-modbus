@@ -25,7 +25,7 @@ The contexts are folders in Domain and Application, not separate projects.
 - **Entity:** has an identity and changes over time through methods that protect its rules. No public setters.
 - **Aggregate:** a connection profile is the root of its variables and alerts, because each profile has its own. Refer to another aggregate by ID.
 - **Domain service:** a rule that belongs to no single object, such as building the read plan. It is a pure function where possible.
-- **Domain event:** a past-tense fact, such as `AlertTriggered`. It carries data and does not know who delivers it.
+- **Domain event:** a past-tense fact, such as `AlertEvent`. It carries data and does not know who delivers it.
 
 Add a building block when a rule needs it. A repository interface, a base class or an event with no user is dead code.
 
@@ -48,5 +48,9 @@ Use one word per concept, in code and in specs.
 | Carga estimada | `EstimatedLoad` |
 | Qualidade: boa, desatualizada, com erro | `Quality`: `Good`, `Stale`, `Error` |
 | Regra de alerta | `AlertRule` |
+| Condição de um alerta, e o grupo que a contém | `AlertCondition`, `ConditionGroup` |
+| Alerta de comunicação | `CommunicationAlert` |
+| E, OU | `Joining`: `All`, `Any` |
+| Disparo na lista da sessão | `AlertEvent` |
 | Histerese | `Hysteresis` |
 | Silenciar | `Silence` |

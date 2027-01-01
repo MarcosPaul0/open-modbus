@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
 
@@ -42,8 +43,8 @@ internal sealed partial class VariableForm : ObservableObject
         SwapsBytes = _initial.SwapsBytes;
         IsObserved = _initial.IsObserved;
         Bit = new(localizer, $"{bit?.Position.Value ?? 0}");
-        Scale = new(localizer, Typed((number?.Conversion ?? Conversion.None).Scale));
-        Offset = new(localizer, Typed((number?.Conversion ?? Conversion.None).Offset));
+        Scale = new(localizer, localizer.Texts.Typed((number?.Conversion ?? Conversion.None).Scale));
+        Offset = new(localizer, localizer.Texts.Typed((number?.Conversion ?? Conversion.None).Offset));
         Unit = new(localizer, number?.Display.Unit ?? "");
         Decimals = new(localizer, $"{number?.Display.Decimals}");
         Registers = new(localizer, $"{text?.Length.Value ?? 1}");
@@ -233,6 +234,14 @@ internal sealed partial class VariableForm : ObservableObject
         }
     }
 
+    /// <summary>Marks what gives the kind of the value, which some alerts compare.</summary>
+    /// <returns>Whether that field is on the form.</returns>
+    public bool RefuseKind(IReadOnlyList<AlertRule> alerts)
+    {
+        SetInterpretationError(texts => texts.UsedByAlerts(alerts));
+        return IsRegisters;
+    }
+
     private bool Fits(int registers, bool marks)
     {
         var fits = registers <= _reading.Grouping.MaxRegisters;
@@ -264,9 +273,6 @@ internal sealed partial class VariableForm : ObservableObject
             ? null
             : new(type, order, Conversion.Create(scale.Scale, offset.Offset).Value, NumberDisplay.Create(decimals.Decimals, unit.Unit).Value);
     }
-
-    /// <summary>A stored number as the user would type it in the language in use.</summary>
-    private string Typed(decimal number) => number.ToString("0.##########", Texts.Numbers);
 
     private static NumberType? TypeOf(InterpretationKind kind) => kind switch
     {

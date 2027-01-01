@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Domain;
@@ -16,14 +18,15 @@ internal sealed partial class ReadingViewModel : ObservableObject
     private const string InitialAddress = "0";
     private const string InitialQuantity = "10";
 
-    private readonly DeviceSession _session;
+    private readonly RangeReader _reader;
     private readonly Localizer _localizer;
     private ConnectionProfile? _connection;
     private ModbusArea _shownArea;
+    private ReadInterval _interval = ReadInterval.Default;
 
-    public ReadingViewModel(DeviceSession session, OperationMessage message, Localizer localizer)
+    public ReadingViewModel(RangeReader reader, OperationMessage message, Localizer localizer)
     {
-        (_session, Message, _localizer) = (session, message, localizer);
+        (_reader, Message, _localizer) = (reader, message, localizer);
         Areas = ModbusOptions.Areas(localizer);
         SelectedArea = Areas[2];
         AddressBases = ModbusOptions.Bases(localizer);
@@ -34,6 +37,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(Texts));
             OnPropertyChanged(nameof(SentAddress));
+            OnPropertyChanged(nameof(Progress));
             foreach (var row in Rows)
             {
                 row.Refresh();
@@ -66,9 +70,16 @@ internal sealed partial class ReadingViewModel : ObservableObject
 
     public InputField Quantity { get; }
 
+    /// <summary>Whether a reading goes on, also between two requests.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(CancelCommand))]
+    [NotifyPropertyChangedFor(nameof(Progress), nameof(IsWaiting))]
+    [NotifyCanExecuteChangedFor(nameof(ReadCommand), nameof(StopCommand))]
     public partial bool IsRunning { get; private set; }
+
+    /// <summary>Whether the reading that goes on has nothing to show yet.</summary>
+    public bool IsWaiting => IsRunning && Rows.Count == 0;
+
+    public string Progress => IsWaiting ? Texts.Running : Texts.Updating(_interval.Value);
 
     /// <summary>Whether the last read closed the connection, which <see cref="Message"/> tells already.</summary>
     public bool HasDropped { get; private set; }
@@ -83,7 +94,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
     public string? SentAddress => EnteredAddress().Value is { } address ? Texts.WillSendAddress(address.Value) : null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters))]
+    [NotifyPropertyChangedFor(nameof(ShowsBits), nameof(ShowsRegisters), nameof(Progress), nameof(IsWaiting))]
     public partial IReadOnlyList<ReadRow> Rows { get; private set; } = [];
 
     public bool ShowsBits => Rows is [BitReadRow, ..];
@@ -123,14 +134,18 @@ internal sealed partial class ReadingViewModel : ObservableObject
     /// <summary>The connection is open, so whatever closes it from now on is something else.</summary>
     public void ForgetDrop() => HasDropped = false;
 
+    /// <summary>Stops reading, if something is read. The last values stay, and so does the connection.</summary>
+    public void Pause() => ReadCommand.Cancel();
+
     /// <summary>Ends the running read, and lets no other one start until the next connection.</summary>
     public async Task StopAsync()
     {
         IsStopped = true;
-        ReadCommand.Cancel();
+        Pause();
         await (ReadCommand.ExecutionTask ?? Task.CompletedTask);
     }
 
+    /// <summary>Reads what is typed now, again and again, until the user stops it or it fails.</summary>
     [RelayCommand(CanExecute = nameof(CanRead))]
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -139,27 +154,61 @@ internal sealed partial class ReadingViewModel : ObservableObject
             return;
         }
 
-        var settings = _connection!.Settings;
-        var addressBase = SelectedBase.Value;
-        (ShowsNothingRead, Rows) = (false, []);
-        await RunAsync(async () =>
+        var (connection, addressBase) = (_connection!, SelectedBase.Value);
+        (ShowsNothingRead, Rows, _interval) = (false, [], connection.Reading.Interval);
+        Message.Clear();
+        IsRunning = true;
+        try
         {
-            switch (await _session.ReadAsync(settings, range, cancellationToken))
+            await foreach (var outcome in _reader.ReadAsync(connection, range, cancellationToken))
             {
-                case ReadOutcome.Values(var values):
-                    _shownArea = range.Area;
-                    Rows = CreateRows(values, range, addressBase);
-                    ShowObserved();
+                // An answer may arrive together with the click that stops it.
+                if (cancellationToken.IsCancellationRequested)
+                {
                     break;
-                case ReadOutcome.DeviceException(var code):
-                    Message.ShowFailure(texts => texts.DeviceException(code));
-                    break;
-                case ReadOutcome.Failed(var failure):
-                    HasDropped = true;
-                    Message.ShowFailure(texts => texts.Failure(failure, settings));
-                    break;
+                }
+
+                if (Show(outcome, connection, range, addressBase))
+                {
+                    return;
+                }
             }
-        });
+
+            Message.ShowNote(Rows.Count > 0 ? texts => texts.ReadingPaused : texts => texts.Cancelled);
+        }
+        finally
+        {
+            IsRunning = false;
+        }
+    }
+
+    /// <returns>Whether it was the last one, and the message tells why.</returns>
+    private bool Show(ReadOutcome outcome, ConnectionProfile connection, ReadRange range, AddressBase addressBase)
+    {
+        switch (outcome)
+        {
+            case ReadOutcome.Values(var values) when Rows.Count > 0:
+                foreach (var (row, value) in Rows.Zip(values))
+                {
+                    row.Receive(value);
+                }
+
+                return false;
+            case ReadOutcome.Values(var values):
+                _shownArea = range.Area;
+                Rows = CreateRows(values, range, addressBase);
+                ShowObserved();
+                return false;
+            case ReadOutcome.DeviceException(var code):
+                Message.ShowFailure(texts => texts.DeviceException(code));
+                return true;
+            case ReadOutcome.Failed(var failure):
+                HasDropped = true;
+                Message.ShowFailure(texts => texts.Failure(failure, connection.Settings));
+                return true;
+            default:
+                throw new UnreachableException();
+        }
     }
 
     /// <summary>Starts a variable at the address of a row, or shows the ones that already observe it.</summary>
@@ -187,21 +236,7 @@ internal sealed partial class ReadingViewModel : ObservableObject
     private static ModbusAddress AddressOf(ReadRow row) => ModbusAddress.Create(row.SentAddress, AddressBase.Zero).Value!;
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
-    private void Cancel() => ReadCommand.Cancel();
-
-    private async Task RunAsync(Func<Task> operation)
-    {
-        Message.Clear();
-        IsRunning = true;
-        try
-        {
-            await operation();
-        }
-        finally
-        {
-            IsRunning = false;
-        }
-    }
+    private void Stop() => Pause();
 
     private IReadOnlyList<ReadRow> CreateRows(IReadOnlyList<ushort> values, ReadRange range, AddressBase addressBase)
     {

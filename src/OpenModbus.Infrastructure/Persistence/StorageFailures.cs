@@ -17,6 +17,7 @@ internal static class StorageFailures
     private const int CannotOpen = 14;
     private const int NotADatabase = 26;
     private const int UniqueConstraint = 2067;
+    private const int ForeignKeyConstraint = 787;
 
     // Win32 gives these in the low half of the result code, and .NET gives the first one on every system.
     private const int WindowsDiskFull = unchecked((int)0x80070070);
@@ -26,6 +27,9 @@ internal static class StorageFailures
     public static StorageFailure Of(Exception error) => error switch
     {
         SqliteException { SqliteExtendedErrorCode: UniqueConstraint } => StorageFailure.NameInUse,
+
+        // Another window removed what the change is about, or used what it removes.
+        SqliteException { SqliteExtendedErrorCode: ForeignKeyConstraint } => StorageFailure.Conflict,
         SqliteException sqlite => sqlite.SqliteErrorCode switch
         {
             PermissionDenied or ReadOnly => StorageFailure.AccessDenied,

@@ -197,14 +197,15 @@ public sealed class TestReadingScreenTests
         Assert.Empty(run.Server.Requests);
     }
 
-    [AvaloniaTheory(DisplayName = "VAR-57 VAR-58 a running test disables the fields and Save, and stopping it keeps what was typed and tells that nothing can be tested")]
+    [AvaloniaTheory(DisplayName = "VAR-57 VAR-58 ALERT-46 ALERT-48 a running test disables the fields and Save, stopping it keeps the connection and what was typed, and a drop tells that nothing can be tested")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task StopsTest(bool withEscape)
     {
         using var run = await OpenAsync("7");
         run.ChooseInterpretation(Float32);
-        run.Server.StaySilent();
+        var reply = new TaskCompletionSource<SimulatedReply>();
+        run.Server.Behavior = _ => reply.Task;
 
         run.Click("TestVariable");
         await run.Server.WaitForRequestsAsync(1, Token);
@@ -221,13 +222,17 @@ public sealed class TestReadingScreenTests
         }
 
         await run.Variables.Editor!.TestCommand.ExecutionTask!;
-        await run.UntilAsync(() => run.IsShown("CannotTest"));
         Assert.Equal(["Cancelled"], run.TextsOf("VariableEditMessage"));
         Assert.Equal(withEscape, run.IsAsking);
         if (withEscape)
         {
             await run.AnswerAsync("AnswerCancel");
         }
+
+        Assert.False(run.IsShown("CannotTest"));
+        Assert.True(run.Find<Control>("TestVariable").IsEffectivelyEnabled);
+        reply.SetResult(new SimulatedReply.Close());
+        await run.UntilAsync(() => run.IsShown("CannotTest"));
 
         Assert.Equal(["", "", "7"], run.VariableForm);
         Assert.Equal(["No connection to test with"], run.TextsOf("CannotTest"));

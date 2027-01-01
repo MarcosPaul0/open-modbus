@@ -156,7 +156,7 @@ public sealed class StorageFailureTests : StoreTestBase
     public async Task LeavesNewerVersion()
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
-        Query("DROP TABLE profile; PRAGMA user_version = 5");
+        Query("DROP TABLE profile; PRAGMA user_version = 6");
         var content = await File.ReadAllBytesAsync(DatabasePath, Token);
 
         var outcome = await Create().LoadAsync(Token);
@@ -171,7 +171,7 @@ public sealed class StorageFailureTests : StoreTestBase
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
         var store = Open();
-        Query("PRAGMA user_version = 5");
+        Query("PRAGMA user_version = 6");
         var content = await File.ReadAllBytesAsync(DatabasePath, Token);
 
         Assert.Equal(StorageFailure.NewerVersion, await store.WriteAsync(new() { Put = [Profile("Mill")] }, Token));

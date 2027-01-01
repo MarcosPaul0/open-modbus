@@ -157,9 +157,9 @@ internal sealed class SqliteConfigurationStore(ConfigurationFolder folder, TimeP
 
         SqliteWriter.Write(connection, change);
 
-        // Another window may have stored a larger variable, or a smaller limit, that this one does not know. Leaving undoes everything.
-        var touched = change.Put.Select(profile => profile.Id).Concat(change.PutVariables.Select(owned => owned.Owner)).Distinct();
-        if (touched.Any(id => SqliteReader.ReadProfiles(connection, FormatVersion, id).Exists(SqliteReader.HasVariableTooLarge)))
+        // Another window may have stored a larger variable, a smaller limit or an alert that this one does not know. Leaving undoes everything.
+        var touched = change.Put.Select(profile => profile.Id).Concat(change.PutVariables.Select(owned => owned.Owner)).Concat(change.PutAlerts.Select(owned => owned.Owner)).Distinct();
+        if (touched.Any(id => SqliteReader.ReadProfiles(connection, FormatVersion, id).Exists(profile => SqliteReader.HasVariableTooLarge(profile) || SqliteReader.HasUnsuitedAlert(profile))))
         {
             return StorageFailure.Conflict;
         }

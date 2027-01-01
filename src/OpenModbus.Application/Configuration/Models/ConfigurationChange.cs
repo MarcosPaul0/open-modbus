@@ -1,3 +1,4 @@
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -18,14 +19,25 @@ public sealed record ConfigurationChange
     /// <summary>Variables to add, or to replace where the ID is already stored.</summary>
     public IReadOnlyList<OwnedVariable> PutVariables { get; init; } = [];
 
+    /// <summary>The variable to remove. Its alerts go with it only when they are in <see cref="RemovedAlerts"/>.</summary>
     public VariableId? RemovedVariable { get; init; }
+
+    /// <summary>Alerts to add, or to replace where the ID is already stored.</summary>
+    public IReadOnlyList<OwnedAlert> PutAlerts { get; init; } = [];
+
+    public IReadOnlyList<AlertId> RemovedAlerts { get; init; } = [];
+
+    /// <summary>The communication alerts to store in place of the ones that their profiles have.</summary>
+    public IReadOnlyList<OwnedCommunicationAlert> PutCommunication { get; init; } = [];
 
     public Language? Language { get; init; }
 
-    /// <summary>What stores new profiles together with their variables, all of them or none.</summary>
+    /// <summary>What stores new profiles together with their variables and alerts, all of them or none.</summary>
     internal static ConfigurationChange Adding(IReadOnlyList<ConnectionProfile> profiles) => new()
     {
         Put = profiles,
         PutVariables = [.. profiles.SelectMany(profile => profile.Variables, (profile, variable) => new OwnedVariable(profile.Id, variable))],
+        PutAlerts = [.. profiles.SelectMany(profile => profile.Alerts, (profile, alert) => new OwnedAlert(profile.Id, alert))],
+        PutCommunication = [.. profiles.Where(profile => profile.Communication != CommunicationAlert.Default).Select(profile => new OwnedCommunicationAlert(profile.Id, profile.Communication))],
     };
 }

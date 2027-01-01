@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:alerts="using:OpenModbus.Application.Alerts"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Alerts"
+             x:Class="OpenModbus.Desktop.Screens.Alerts.Components.AlertCard"
+             x:ClassModifier="internal"
+             x:DataType="screen:AlertItem">
+  <Border Classes="row" Padding="16,8">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto">
+      <TextBlock Name="AlertName" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+      <ui:Badge Grid.Column="1" Name="AlertState" Text="{Binding State}" Tone="{Binding StateTone}" VerticalAlignment="Center" />
+      <ui:Button Grid.Column="2"
+                 Name="AlertActions"
+                 Variant="Outline"
+                 Width="36"
+                 Padding="0"
+                 HorizontalContentAlignment="Center"
+                 ToolTip.Tip="{Binding List.Texts.MoreActions}"
+                 AutomationProperties.Name="{Binding List.Texts.MoreActions}">
+        <ui:Button.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedRight">
+            <MenuItem Name="Edit" Header="{Binding List.Texts.Edit}" Command="{Binding List.EditCommand}" CommandParameter="{Binding}" />
+            <MenuItem Name="Silence" Header="{Binding List.Texts.SilenceAlert}">
+              <MenuItem Name="FifteenMinutes" Header="{Binding List.Texts.SilenceFifteenMinutes}" Command="{Binding SilenceForCommand}" CommandParameter="{x:Static alerts:SilencePeriod.FifteenMinutes}" />
+              <MenuItem Name="OneHour" Header="{Binding List.Texts.SilenceOneHour}" Command="{Binding SilenceForCommand}" CommandParameter="{x:Static alerts:SilencePeriod.OneHour}" />
+              <MenuItem Name="EightHours" Header="{Binding List.Texts.SilenceEightHours}" Command="{Binding SilenceForCommand}" CommandParameter="{x:Static alerts:SilencePeriod.EightHours}" />
+              <MenuItem Name="OneDay" Header="{Binding List.Texts.SilenceOneDay}" Command="{Binding SilenceForCommand}" CommandParameter="{x:Static alerts:SilencePeriod.OneDay}" />
+            </MenuItem>
+            <MenuItem Name="EndSilence" Header="{Binding List.Texts.EndSilence}" IsVisible="{Binding IsSilenced}" Command="{Binding List.EndSilenceCommand}" CommandParameter="{Binding}" />
+            <MenuItem Name="Toggle" Header="{Binding ToggleText}" Command="{Binding List.ToggleCommand}" CommandParameter="{Binding}" />
+            <Separator IsVisible="{Binding CanRemove}" />
+            <MenuItem Name="Remove" Header="{Binding List.Texts.Remove}" IsVisible="{Binding CanRemove}" Command="{Binding List.RemoveCommand}" CommandParameter="{Binding}" />
+          </MenuFlyout>
+        </ui:Button.Flyout>
+        <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
+      </ui:Button>
+      <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="4">
+        <TextBlock Name="AlertConditions" Classes="caption" Text="{Binding Conditions}" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Conditions}" />
+        <TextBlock Name="AlertSilence" Classes="caption" Text="{Binding Silence}" TextWrapping="Wrap" IsVisible="{Binding IsSilenced}" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Unavailable, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Name="AlertUnavailable" Classes="caption warning" VerticalAlignment="Center" Text="{Binding Unavailable}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Unavailable}" />
+          <ui:Button Grid.Column="1" Name="ObserveAll" Variant="Outline" Content="{Binding List.Texts.Observe}" IsVisible="{Binding CanObserve}" Command="{Binding List.ObserveCommand}" CommandParameter="{Binding}" />
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

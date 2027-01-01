@@ -35,6 +35,12 @@ public sealed class VariableObserver : IDisposable
     /// <summary>Some reading, or the summary, may be another one now. It may come from any thread.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// The variables that an answer was about, or null when the status of any may be another one. It comes before
+    /// <see cref="Changed"/>, on the thread that made the change.
+    /// </summary>
+    internal event EventHandler<IReadOnlyCollection<VariableId>?>? StatusesChanged;
+
     /// <summary>The request of the observation that made the connection drop, or null.</summary>
     public PlannedRequest? DroppedBy { get; private set; }
 
@@ -82,17 +88,18 @@ public sealed class VariableObserver : IDisposable
         _loop = Task.Run(() => RunAsync(token), CancellationToken.None);
     }
 
-    /// <summary>Goes on with other definitions. A value read with an old one does not survive a change of what is read.</summary>
-    public void Update(ConnectionProfile connection)
+    /// <summary>
+    /// Goes on with other definitions. A value read with an old one does not survive a change of what is read.
+    /// The alerts must change with it, so they are the only ones that call it.
+    /// </summary>
+    internal void Update(ConnectionProfile connection)
     {
         lock (_gate)
         {
             _observed.Update(connection);
         }
 
-        Count();
-        _signal.Wake();
-        Changed?.Invoke(this, EventArgs.Empty);
+        TellAll();
     }
 
     /// <summary>Stops reading a variable, which keeps its last value.</summary>
@@ -129,8 +136,15 @@ public sealed class VariableObserver : IDisposable
             _observed.SetPaused(only, isPaused);
         }
 
+        TellAll();
+    }
+
+    /// <summary>Any status, the summary and what is due may be other ones now.</summary>
+    private void TellAll()
+    {
         Count();
         _signal.Wake();
+        StatusesChanged?.Invoke(this, null);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -314,6 +328,7 @@ public sealed class VariableObserver : IDisposable
             entries = _observed.Keep(batch, request, reading, took);
         }
 
+        StatusesChanged?.Invoke(this, [.. request.Variables.Select(variable => variable.Id)]);
         Changed?.Invoke(this, EventArgs.Empty);
         foreach (var entry in entries)
         {
@@ -337,8 +352,6 @@ public sealed class VariableObserver : IDisposable
             }
         }
 
-        Count();
-        _signal.Wake();
-        Changed?.Invoke(this, EventArgs.Empty);
+        TellAll();
     }
 }

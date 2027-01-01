@@ -1,15 +1,18 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
+using OpenModbus.Desktop.Screens.Alerts;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Reading;
 using OpenModbus.Desktop.Screens.Settings;
 using OpenModbus.Desktop.Screens.Variables;
 using OpenModbus.Desktop.Shell;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure;
@@ -51,8 +54,22 @@ internal static class CompositionRoot
                 services.GetRequiredService<DeviceSession>(),
                 services.GetRequiredService<Questions>(),
                 services.GetRequiredService<Localizer>()))
+            .AddSingleton<Func<ConnectionProfile, AlertRule?, AlertEditorViewModel>>(services => (owner, alert) => new(
+                owner,
+                alert,
+                services.GetRequiredService<SaveAlert>(),
+                services.GetRequiredService<Questions>(),
+                services.GetRequiredService<Localizer>()))
             .AddSingleton<ConnectionsViewModel>()
             .AddSingleton<VariablesViewModel>()
+            .AddSingleton<SessionViewModel>()
+            .AddSingleton<Func<ConnectionProfile, CommunicationEditorViewModel>>(services => owner => new(
+                owner,
+                services.GetRequiredService<SaveCommunicationAlert>(),
+                services.GetRequiredService<Questions>(),
+                services.GetRequiredService<Localizer>()))
+            .AddSingleton<AlertChanges>()
+            .AddSingleton<AlertsViewModel>()
             .AddSingleton<OpenConnectionViewModel>()
             .AddSingleton<ReadingViewModel>()
             .AddSingleton<SettingsViewModel>()

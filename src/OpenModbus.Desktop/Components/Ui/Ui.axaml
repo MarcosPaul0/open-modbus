@@ -79,6 +79,10 @@
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
   </Style>
 
+  <Style Selector="TextBlock.message.note">
+    <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
+  </Style>
+
   <!-- Something that holds until the user acts on it. -->
   <Style Selector="Border.notice">
     <Setter Property="Padding" Value="16,8,8,8" />
@@ -307,6 +311,22 @@
     <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
   </Style>
 
+  <!-- How many things wait for the user, inside the button that leads to them. -->
+  <Style Selector="Border.counter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Padding" Value="5,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.counter > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
   <!-- One of a few choices that the user compares side by side. -->
   <Style Selector="RadioButton.tile">
     <Setter Property="Padding" Value="12,8" />
@@ -505,6 +525,20 @@
       </ControlTemplate>
     </Setter>
   </Style>
+  <Style Selector="ui|Badge[Tone=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BodyBrush}" />
+    <Style Selector="^ /template/ Path#PART_Icon">
+      <Setter Property="Data" Value="M2,7 A5,5 0 1 1 12,7 A5,5 0 1 1 2,7 Z M5,7 L9,7" />
+    </Style>
+  </Style>
+  <Style Selector="ui|Badge[Tone=Alert]">
+    <Setter Property="Background" Value="{DynamicResource ErrorSurfaceBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    <Style Selector="^ /template/ Path#PART_Icon">
+      <Setter Property="Data" Value="M3,10 L3,6 A4,4 0 0 1 11,6 L11,10 L12.5,11.5 L1.5,11.5 Z M6,13.5 L8,13.5 M7,2 L7,1" />
+    </Style>
+  </Style>
   <Style Selector="ui|Badge[Tone=Success]">
     <Setter Property="Background" Value="{DynamicResource SuccessSurfaceBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
@@ -537,5 +571,28 @@
         </KeyFrame>
       </Animation>
     </Style.Animations>
+  </Style>
+  <!-- The border is always there, so that nothing moves with the focus. -->
+  <Style Selector="ui|Hint">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ui|Hint:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
   </Style>
 </Styles>

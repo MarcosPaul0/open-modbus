@@ -1,5 +1,7 @@
 using System.Globalization;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -165,6 +167,119 @@ internal sealed class PortugueseTexts : Texts
     public override string NotObserved => "Não observada";
     public override string Observed => "Observada";
     public override string Observe => "Observar";
+
+    public override string Alerts => "Alertas";
+    public override string NewAlert => "Novo alerta";
+    public override string EditAlert => "Editar alerta";
+    public override string AlertSaved => "Alerta salvo";
+    public override string AlertNameInUse => "Outro alerta desta conexão tem esse nome";
+    public override string NoAlertTitle => "Nenhum alerta ainda";
+    public override string NoAlertText => "Um alerta acompanha as variáveis observadas e avisa quando acontece o que você descreveu.";
+    public override string NoComparableVariable => "Esta conexão ainda não tem uma variável que possa ser comparada. Crie uma em Variáveis.";
+    public override string SessionTitle => "Disparados nesta sessão";
+    public override string NoEventText => "Os alertas que disparam enquanto o aplicativo está aberto aparecem aqui. A lista começa vazia a cada abertura.";
+    public override string ClearSession => "Limpar";
+    public override string AlertsNotSeen(string count) => $"Alertas, {count} não vistos";
+    public override string VariableLabel => "Variável";
+    public override string VariableRequired => "Escolha uma variável";
+    public override string ComparisonLabel => "Condição";
+    public override string NoCurrentValue => "sem valor atual";
+    protected override string ConditionMet => "atendida";
+    protected override string ConditionNotMet => "não atendida";
+    protected override string ConditionUnknown => "sem valor anterior";
+    public override string ComparisonName(ComparisonKind kind) => kind switch
+    {
+        ComparisonKind.ChangesToTrue => "Muda para verdadeiro",
+        ComparisonKind.ChangesToFalse => "Muda para falso",
+        ComparisonKind.AnyChange => "Qualquer mudança",
+        ComparisonKind.Greater => "Maior que",
+        ComparisonKind.Less => "Menor que",
+        ComparisonKind.Equal => "Igual a",
+        ComparisonKind.Inside => "Dentro da faixa",
+        ComparisonKind.Outside => "Fora da faixa",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public override string AddCondition => "Adicionar condição";
+    public override string AddGroup => "Adicionar grupo";
+    public override string RemoveCondition => "Remover condição";
+    public override string AnyChangeHint => "Um alerta de qualquer mudança tem uma única condição.";
+    public override string GroupLabel => "Como as condições deste grupo se combinam";
+    public override string GroupsLabel => "Como os grupos se combinam";
+    public override string JoiningName(Joining joining) => joining == Joining.All ? "E: tudo precisa ser verdadeiro" : "OU: basta um ser verdadeiro";
+    public override string UpperLimit => "Até";
+    public override string Hysteresis => "Histerese";
+    public override string HysteresisHint => "Quanto o valor precisa voltar para a condição terminar";
+    public override string LimitAccepted => "Um número de até 1E+27, com até 10 casas decimais";
+    public override string LimitsReversed => "Precisa ser maior que o limite inferior";
+    public override string HysteresisAccepted => "0 ou um número positivo, com até 10 casas decimais";
+    public override string HysteresisOutside => "No máximo metade da distância entre os limites, senão a condição nunca terminaria";
+    public override string TimeInCondition => "Tempo na condição (s)";
+    public override string TimeInConditionHint => "O alerta só dispara depois de ficar verdadeiro por esse tempo";
+    public override string TimeBetween => "Tempo entre notificações (s)";
+    public override string TimeBetweenHint => "Um disparo dentro desse tempo só aparece na lista";
+    public override string AlertStateName(AlertState state) => state switch
+    {
+        AlertState.Disabled => "Desativado",
+        AlertState.Waiting => "Aguardando",
+        AlertState.Normal => "Normal",
+        AlertState.Active => "Ativo",
+        _ => throw new ArgumentOutOfRangeException(nameof(state)),
+    };
+
+    public override string SilenceAlert => "Silenciar";
+    public override string SilenceFifteenMinutes => "Por 15 minutos";
+    public override string SilenceOneHour => "Por 1 hora";
+    public override string SilenceEightHours => "Por 8 horas";
+    public override string SilenceOneDay => "Por 24 horas";
+    public override string EndSilence => "Encerrar silêncio";
+    public override string SilencedUntil(string moment) => $"Silenciado até {moment}";
+    public override string Enable => "Ativar";
+    public override string Disable => "Desativar";
+    protected override string Reason(Unavailability reason) => reason switch
+    {
+        Unavailability.NotObserved => "não observada",
+        Unavailability.Paused => "pausada",
+        Unavailability.Waiting => "aguardando o primeiro valor",
+        Unavailability.OutOfDate => "desatualizada",
+        Unavailability.Refused => "o dispositivo responde com exceção",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason)),
+    };
+
+    protected override string InAlerts(string names) => $"Nos alertas: {names}";
+    protected override string ActiveAlerts(string names) => $"Ativos: {names}";
+
+    public override string CommunicationAlert => "Comunicação";
+    public override string EditCommunicationAlert => "Editar alerta de comunicação";
+    public override string NewsLabel => "O que avisar";
+    public override string NewsName(CommunicationNews news) => news switch
+    {
+        CommunicationNews.Both => "Perda e retorno",
+        CommunicationNews.Loss => "Só a perda",
+        CommunicationNews.Return => "Só o retorno",
+        _ => throw new ArgumentOutOfRangeException(nameof(news)),
+    };
+
+    public override string TimeGone => "Tempo sem comunicação (s)";
+    public override string TimeGoneHint => "Uma perda que termina antes disso não é avisada";
+    public override string Answering => "O dispositivo voltou a responder";
+    protected override string GoneFor(string time) => $"Sem comunicação por {time}";
+    public override string? NotDelivered(Delivery delivery) => delivery switch
+    {
+        Delivery.Notified => null,
+        Delivery.Silenced => "Silenciado",
+        Delivery.TooSoon => "Não notificado",
+        _ => throw new ArgumentOutOfRangeException(nameof(delivery)),
+    };
+
+    public override string ComparedAsShown(int decimals) => decimals == 1 ? "Comparado com 1 casa decimal, como é mostrado" : $"Comparado com {decimals} casas decimais, como é mostrado";
+    protected override string LimitLabel(bool isRange) => isRange ? "De" : "Valor";
+    protected override string Range(string low, string high) => $"{low} a {high}";
+    protected override string UsedByAlerts(string alerts) => $"Comparada por {alerts}. Altere ou remova o alerta antes";
+    protected override string AlertsRemoved(int count) => count == 1 ? "1 alerta que a usa também será removido." : $"{count} alertas que a usam também serão removidos.";
+    protected override string And => "E";
+    protected override string Or => "OU";
+
     protected override string ObservedAs(string variables) => $"Já observado: {variables}. Clique para ver";
     public override string VariableExists(string variable) => $"\"{variable}\" já lê este endereço da mesma forma";
     public override string VariableNameInUse => "Outra variável desta conexão já tem este nome";
@@ -216,6 +331,9 @@ internal sealed class PortugueseTexts : Texts
     public override string Read => "Ler";
     public override string Cancel => "Cancelar";
     public override string Running => "Aguardando o dispositivo…";
+    public override string Updating(int milliseconds) => $"Atualizando a cada {milliseconds} ms";
+    public override string Stop => "Parar";
+    public override string ReadingPaused => "Pausada. Estes são os últimos valores lidos.";
     public override string NothingRead => "Nada foi lido ainda";
 
     public override string SentAddress => "Endereço enviado";

@@ -39,11 +39,12 @@ public sealed class ProfileFileTests : StoreTestBase
         var text = await File.ReadAllTextAsync(FilePath, Token);
         var root = JsonDocument.Parse(text).RootElement;
         Assert.Equal("openmodbus-profiles", root.GetProperty("format").GetString());
-        Assert.Equal(4, root.GetProperty("version").GetInt32());
+        Assert.Equal(5, root.GetProperty("version").GetInt32());
         var profile = Assert.Single(root.GetProperty("profiles").EnumerateArray());
         Assert.Equal(
             ["name=Estação", "type=tcp", "host=10.0.0.5", "port=1502", "unitId=7", "timeoutMs=2500", "intervalMs=1000", "grouped=True", "largestGap=50", "maxRegisters=125", "maxBits=2000", "variables=[]"],
-            profile.EnumerateObject().Select(property => $"{property.Name}={property.Value}"));
+            profile.EnumerateObject().SkipLast(2).Select(property => $"{property.Name}={property.Value}"));
+        Assert.Equal(["communicationAlert", "alerts"], profile.EnumerateObject().TakeLast(2).Select(property => property.Name));
         Assert.Contains("Estação", text);
     }
 
@@ -94,7 +95,7 @@ public sealed class ProfileFileTests : StoreTestBase
     public async Task TellsReasonsApart()
     {
         Assert.Equal(new ProfileFileOutcome.CannotOpen(StorageFailure.CannotOpen), await _file.ReadAsync(FilePath, Token));
-        Assert.IsType<ProfileFileOutcome.NewerVersion>(await ReadAsync("""{ "format": "openmodbus-profiles", "version": 5, "items": 1 }"""));
+        Assert.IsType<ProfileFileOutcome.NewerVersion>(await ReadAsync("""{ "format": "openmodbus-profiles", "version": 6, "items": 1 }"""));
         Assert.IsType<ProfileFileOutcome.NoProfile>(await ReadAsync("""{ "format": "openmodbus-profiles", "version": 1, "profiles": [] }"""));
     }
 

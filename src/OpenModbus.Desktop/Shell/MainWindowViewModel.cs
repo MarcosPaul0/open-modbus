@@ -45,7 +45,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     public partial object Screen { get; private set; }
 
     /// <summary>Whether the window may close at once, with nothing to ask and nothing to wait for.</summary>
-    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && OpenConnection.Variables.IsIdle && Settings.IsIdle;
+    public bool CanClose => Questions.Current is null && Connections is { IsBusy: false, Editor: null } && OpenConnection.Variables.IsIdle && OpenConnection.Alerts.IsIdle && Settings.IsIdle;
 
     /// <summary>Waits for what is being written and asks about what was not saved.</summary>
     /// <returns>Whether the window may close now.</returns>
@@ -59,10 +59,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         await Settings.WhenIdleAsync();
         await Connections.WhenIdleAsync();
         await OpenConnection.Variables.WhenIdleAsync();
+        await OpenConnection.Alerts.WhenIdleAsync();
 
         // A question may have opened during the wait, and it needs its answer first.
         return Questions.Current is null
             && (Connections.Editor is not { } connection || await connection.MayCloseAsync())
-            && (OpenConnection.Variables.Editor is not { } variable || await variable.MayCloseAsync());
+            && (OpenConnection.Variables.Editor is not { } variable || await variable.MayCloseAsync())
+            && (OpenConnection.Alerts.Editor is not { } alert || await alert.MayCloseAsync());
     }
 }

@@ -1,5 +1,7 @@
 using System.Globalization;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -165,6 +167,119 @@ internal sealed class EnglishTexts : Texts
     public override string NotObserved => "Not observed";
     public override string Observed => "Observed";
     public override string Observe => "Observe";
+
+    public override string Alerts => "Alerts";
+    public override string NewAlert => "New alert";
+    public override string EditAlert => "Edit alert";
+    public override string AlertSaved => "Alert saved";
+    public override string AlertNameInUse => "Another alert of this connection has this name";
+    public override string NoAlertTitle => "No alert yet";
+    public override string NoAlertText => "An alert watches the observed variables and tells you when what you described happens.";
+    public override string NoComparableVariable => "This connection has no variable that can be compared yet. Create one in Variables.";
+    public override string SessionTitle => "Triggered in this session";
+    public override string NoEventText => "The alerts that trigger while the application is open appear here. The list starts empty each time it opens.";
+    public override string ClearSession => "Clear";
+    public override string AlertsNotSeen(string count) => $"Alerts, {count} not seen";
+    public override string VariableLabel => "Variable";
+    public override string VariableRequired => "Choose a variable";
+    public override string ComparisonLabel => "Condition";
+    public override string NoCurrentValue => "no current value";
+    protected override string ConditionMet => "met";
+    protected override string ConditionNotMet => "not met";
+    protected override string ConditionUnknown => "no earlier value";
+    public override string ComparisonName(ComparisonKind kind) => kind switch
+    {
+        ComparisonKind.ChangesToTrue => "Changes to true",
+        ComparisonKind.ChangesToFalse => "Changes to false",
+        ComparisonKind.AnyChange => "Any change",
+        ComparisonKind.Greater => "Greater than",
+        ComparisonKind.Less => "Less than",
+        ComparisonKind.Equal => "Equal to",
+        ComparisonKind.Inside => "Inside the range",
+        ComparisonKind.Outside => "Outside the range",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public override string AddCondition => "Add condition";
+    public override string AddGroup => "Add group";
+    public override string RemoveCondition => "Remove condition";
+    public override string AnyChangeHint => "An alert on any change has a single condition.";
+    public override string GroupLabel => "How the conditions of this group are joined";
+    public override string GroupsLabel => "How the groups are joined";
+    public override string JoiningName(Joining joining) => joining == Joining.All ? "AND: all must be true" : "OR: one is enough";
+    public override string UpperLimit => "To";
+    public override string Hysteresis => "Hysteresis";
+    public override string HysteresisHint => "How far the value must go back before the condition ends";
+    public override string LimitAccepted => "A number up to 1E+27, with up to 10 decimals";
+    public override string LimitsReversed => "It must be greater than the lower limit";
+    public override string HysteresisAccepted => "0 or a positive number, with up to 10 decimals";
+    public override string HysteresisOutside => "At most half of the distance between the limits, or the condition would never end";
+    public override string TimeInCondition => "Time in the condition (s)";
+    public override string TimeInConditionHint => "The alert triggers only after being true for this long";
+    public override string TimeBetween => "Time between notifications (s)";
+    public override string TimeBetweenHint => "A trigger within this time is only listed";
+    public override string AlertStateName(AlertState state) => state switch
+    {
+        AlertState.Disabled => "Disabled",
+        AlertState.Waiting => "Waiting",
+        AlertState.Normal => "Normal",
+        AlertState.Active => "Active",
+        _ => throw new ArgumentOutOfRangeException(nameof(state)),
+    };
+
+    public override string SilenceAlert => "Silence";
+    public override string SilenceFifteenMinutes => "For 15 minutes";
+    public override string SilenceOneHour => "For 1 hour";
+    public override string SilenceEightHours => "For 8 hours";
+    public override string SilenceOneDay => "For 24 hours";
+    public override string EndSilence => "End silence";
+    public override string SilencedUntil(string moment) => $"Silenced until {moment}";
+    public override string Enable => "Enable";
+    public override string Disable => "Disable";
+    protected override string Reason(Unavailability reason) => reason switch
+    {
+        Unavailability.NotObserved => "not observed",
+        Unavailability.Paused => "paused",
+        Unavailability.Waiting => "waiting for the first value",
+        Unavailability.OutOfDate => "out of date",
+        Unavailability.Refused => "the device answers with an exception",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason)),
+    };
+
+    protected override string InAlerts(string names) => $"In alerts: {names}";
+    protected override string ActiveAlerts(string names) => $"Active: {names}";
+
+    public override string CommunicationAlert => "Communication";
+    public override string EditCommunicationAlert => "Edit communication alert";
+    public override string NewsLabel => "What to tell";
+    public override string NewsName(CommunicationNews news) => news switch
+    {
+        CommunicationNews.Both => "Loss and return",
+        CommunicationNews.Loss => "Only the loss",
+        CommunicationNews.Return => "Only the return",
+        _ => throw new ArgumentOutOfRangeException(nameof(news)),
+    };
+
+    public override string TimeGone => "Time without communication (s)";
+    public override string TimeGoneHint => "A loss that ends before this is not told";
+    public override string Answering => "The device answers again";
+    protected override string GoneFor(string time) => $"Without communication for {time}";
+    public override string? NotDelivered(Delivery delivery) => delivery switch
+    {
+        Delivery.Notified => null,
+        Delivery.Silenced => "Silenced",
+        Delivery.TooSoon => "Not notified",
+        _ => throw new ArgumentOutOfRangeException(nameof(delivery)),
+    };
+
+    public override string ComparedAsShown(int decimals) => decimals == 1 ? "Compared with 1 decimal, as it is shown" : $"Compared with {decimals} decimals, as it is shown";
+    protected override string LimitLabel(bool isRange) => isRange ? "From" : "Value";
+    protected override string Range(string low, string high) => $"{low} to {high}";
+    protected override string UsedByAlerts(string alerts) => $"Compared by {alerts}. Change or remove the alert first";
+    protected override string AlertsRemoved(int count) => count == 1 ? "1 alert that uses it will be removed too." : $"{count} alerts that use it will be removed too.";
+    protected override string And => "AND";
+    protected override string Or => "OR";
+
     protected override string ObservedAs(string variables) => $"Already observed: {variables}. Click to see it";
     public override string VariableExists(string variable) => $"\"{variable}\" already reads this address in the same way";
     public override string VariableNameInUse => "Another variable of this connection has this name";
@@ -216,6 +331,9 @@ internal sealed class EnglishTexts : Texts
     public override string Read => "Read";
     public override string Cancel => "Cancel";
     public override string Running => "Waiting for the device…";
+    public override string Updating(int milliseconds) => $"Updating every {milliseconds} ms";
+    public override string Stop => "Stop";
+    public override string ReadingPaused => "Paused. These are the last values read.";
     public override string NothingRead => "Nothing was read yet";
 
     public override string SentAddress => "Sent address";

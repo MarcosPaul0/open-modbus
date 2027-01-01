@@ -5,6 +5,8 @@
              xmlns:reading="using:OpenModbus.Desktop.Screens.Reading"
              xmlns:variables="using:OpenModbus.Desktop.Screens.Variables"
              xmlns:parts="using:OpenModbus.Desktop.Screens.Variables.Components"
+             xmlns:alerts="using:OpenModbus.Desktop.Screens.Alerts"
+             xmlns:alertParts="using:OpenModbus.Desktop.Screens.Alerts.Components"
              x:Class="OpenModbus.Desktop.Shell.OpenConnectionView"
              x:ClassModifier="internal"
              x:DataType="shell:OpenConnectionViewModel">
@@ -15,7 +17,7 @@
     </Style>
   </UserControl.Styles>
   <Panel>
-    <Grid RowDefinitions="Auto,Auto,*" Margin="16" Classes.covered="{Binding Variables.Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="16" Classes.covered="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
         <ui:Button Name="Back" Variant="Outline" Content="{Binding Texts.BackToConnections}" Command="{Binding BackCommand}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1">
@@ -26,6 +28,14 @@
           <StackPanel Orientation="Horizontal">
             <RadioButton Name="ShowVariables" Classes="segment" GroupName="Screens" Content="{Binding Texts.Variables}" IsChecked="{Binding ShowsVariables}" />
             <RadioButton Name="ShowReading" Classes="segment" GroupName="Screens" Content="{Binding Texts.Reading}" IsChecked="{Binding ShowsReading}" />
+            <RadioButton Name="ShowAlerts" Classes="segment" GroupName="Screens" IsChecked="{Binding ShowsAlerts}" AutomationProperties.Name="{Binding Alerts.Session.TabName}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding Texts.Alerts}" VerticalAlignment="Center" />
+                <Border Classes="counter" DataContext="{Binding Alerts.Session}" IsVisible="{Binding HasUnseen}">
+                  <TextBlock Name="UnseenAlerts" Text="{Binding Unseen}" />
+                </Border>
+              </StackPanel>
+            </RadioButton>
           </StackPanel>
         </Border>
         <ui:Badge Grid.Column="3"
@@ -36,7 +46,7 @@
                   MinWidth="132"
                   VerticalAlignment="Center" />
       </Grid>
-      <!-- What happened to the connection concerns both screens. -->
+      <!-- What happened to the connection concerns every screen. -->
       <Border Grid.Row="1" Name="DropNotice" Classes="notice" Margin="0,12,0,0" IsVisible="{Binding IsDropped}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <StackPanel Spacing="4" VerticalAlignment="Center">
@@ -54,16 +64,25 @@
           <DataTemplate x:DataType="reading:ReadingViewModel">
             <reading:ReadingView />
           </DataTemplate>
+          <DataTemplate x:DataType="alerts:AlertsViewModel">
+            <alerts:AlertsView />
+          </DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
     </Grid>
-    <!-- Over both screens, because each of them can open it. -->
-    <ContentControl Name="VariableModal" Content="{Binding Variables.Editor}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-      <ContentControl.ContentTemplate>
+    <!-- Over every screen, because more than one can open the one of a variable. -->
+    <ContentControl Name="Modal" Content="{Binding Modal}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.DataTemplates>
         <DataTemplate x:DataType="variables:VariableEditorViewModel">
           <parts:VariableEditor />
         </DataTemplate>
-      </ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="alerts:CommunicationEditorViewModel">
+          <alertParts:CommunicationEditor />
+        </DataTemplate>
+        <DataTemplate x:DataType="alerts:AlertEditorViewModel">
+          <alertParts:AlertEditor />
+        </DataTemplate>
+      </ContentControl.DataTemplates>
     </ContentControl>
   </Panel>
 </UserControl>

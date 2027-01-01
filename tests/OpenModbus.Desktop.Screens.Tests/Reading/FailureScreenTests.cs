@@ -29,25 +29,48 @@ public sealed class FailureScreenTests
         Assert.Equal(0, run.Server.OverlappingRequests);
 
         // Nothing may outlive the window of the test.
-        run.Click("Cancel");
-        await run.Reading.ReadCommand.ExecutionTask!;
+        await run.StopReadingAsync();
     }
 
-    [AvaloniaFact(DisplayName = "TCP-23 clicking Cancel stops the read, closes the connection and shows Cancelled")]
+    [AvaloniaFact(DisplayName = "TCP-23 ALERT-46 clicking Stop before the first answer stops the read, shows Cancelled and never its answer, and keeps the connection")]
     public async Task Cancels()
     {
         using var run = new ScreenRun();
         await run.ConnectAsync(timeout: "60000");
-        run.Server.StaySilent();
+        var reply = new TaskCompletionSource<SimulatedReply>();
+        run.Server.Behavior = _ => reply.Task;
         run.Click("Read");
         await run.Server.WaitForRequestsAsync(1, Token);
 
-        run.Click("Cancel");
-        await run.Reading.ReadCommand.ExecutionTask!;
+        await run.StopReadingAsync();
 
-        AssertFailed(run, "Cancelled");
+        AssertCancelled();
         Assert.Empty(run.TextsOf("Running"));
-        await run.Server.WaitForDeparturesAsync(1, Token);
+
+        // The answer of the cancelled read is not the one of the next.
+        run.Server.Set(3, 0, 11);
+        run.Type("Quantity", "1");
+        run.Click("Read");
+        AssertRunning();
+        run.Server.Behavior = _ => Task.FromResult<SimulatedReply>(new SimulatedReply.Normal());
+        reply.SetResult(new SimulatedReply.Normal());
+        await run.UntilAnsweredAsync();
+        Assert.Single(run.Rows);
+        Assert.Equal(2, run.Server.Requests.Count);
+        Assert.Equal(1, run.Server.AcceptedConnections);
+
+        void AssertCancelled()
+        {
+            Assert.Equal(["Cancelled"], run.TextsOf("Message"));
+            Assert.Equal("Connected", run.Find<Badge>("ConnectionState").Text);
+            Assert.Empty(run.Rows);
+        }
+
+        void AssertRunning()
+        {
+            Assert.True(run.Reading.IsRunning);
+            Assert.Single(run.Server.Requests);
+        }
     }
 
     [AvaloniaFact(DisplayName = "TCP-24 a device that does not answer is reported with the timeout that was used, and TCP-21 its connection is closed")]

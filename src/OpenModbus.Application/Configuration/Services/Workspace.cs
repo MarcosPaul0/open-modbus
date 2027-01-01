@@ -1,3 +1,4 @@
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Diagnostics;
 using OpenModbus.Domain.Connections;
 
@@ -74,6 +75,18 @@ public sealed class Workspace(IConfigurationStore store, IErrorLog log) : IDispo
 
         Replace(profile);
         return new SaveOutcome.Saved(profile);
+    }
+
+    /// <summary>The same for a change of the alerts of a profile.</summary>
+    internal async Task<SaveAlertOutcome> PutAlertsAsync(ConnectionProfile profile, ConfigurationChange change)
+    {
+        if (await WriteAsync(change).ConfigureAwait(false) is { } failure)
+        {
+            return failure == StorageFailure.NameInUse ? new SaveAlertOutcome.NameInUse() : new SaveAlertOutcome.Failed(failure);
+        }
+
+        Replace(profile);
+        return new SaveAlertOutcome.Saved(profile);
     }
 
     internal void Add(IEnumerable<ConnectionProfile> added) => Profiles = Sort([.. Profiles, .. added]);

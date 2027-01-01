@@ -1,3 +1,4 @@
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Tests.Reading;
@@ -7,6 +8,35 @@ namespace OpenModbus.Domain.Tests.Connections;
 
 public sealed class ConnectionProfileTests
 {
+    [Fact(DisplayName = "ALERT-72 a copy has equal alerts on its own variables, with IDs of their own and without any silence")]
+    public void CopiesAlerts()
+    {
+        var (low, high) = (PlanSamples.Coil(1), PlanSamples.Coil(2));
+        var toTrue = new Comparison.OfState(ComparisonKind.ChangesToTrue);
+        var alert = AlertRule.Create(
+            AlertId.New(),
+            AlertName.Create("Both").Value!,
+            Joining.Any,
+            [new(Joining.All, [new(high.Id, toTrue), new(low.Id, toTrue)]), new(Joining.Any, [new(high.Id, toTrue)])],
+            AlertTiming.Create(1, 2).Value!,
+            isEnabled: false).Value!;
+        var communication = new CommunicationAlert(CommunicationNews.Loss, alert.Timing, IsEnabled: false);
+        var profile = Limited(10) with
+        {
+            Variables = [low, high],
+            Alerts = [alert.WithSilence(DateTimeOffset.UnixEpoch)],
+            Communication = communication with { SilencedUntil = DateTimeOffset.UnixEpoch },
+        };
+
+        var copy = profile.Copy(ProfileName.Create("Copy").Value!);
+
+        var copied = Assert.Single(copy.Alerts);
+        Assert.NotEqual(alert.Id, copied.Id);
+        Assert.Equal((alert.Name, alert.Joined, alert.Timing, alert.IsEnabled, null), (copied.Name, copied.Joined, copied.Timing, copied.IsEnabled, copied.SilencedUntil));
+        Assert.Equal([new(Joining.All, [new(copy.Variables[1].Id, toTrue), new(copy.Variables[0].Id, toTrue)]), new(Joining.Any, [new(copy.Variables[1].Id, toTrue)])], copied.Groups);
+        Assert.Equal(communication, copy.Communication);
+    }
+
     [Fact(DisplayName = "PLAN-45 a connection takes a variable up to its limit and refuses a larger one, also in place of a smaller one")]
     public void RefusesLargerVariable()
     {

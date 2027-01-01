@@ -1,7 +1,9 @@
 using System.Globalization;
+using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Reading;
+using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Reading;
 using OpenModbus.Domain.Variables;
@@ -185,6 +187,149 @@ internal abstract class Texts
     public abstract string Observed { get; }
     public abstract string Observe { get; }
 
+    public abstract string Alerts { get; }
+    public abstract string NewAlert { get; }
+    public abstract string EditAlert { get; }
+    public abstract string AlertSaved { get; }
+    public abstract string AlertNameInUse { get; }
+    public abstract string NoAlertTitle { get; }
+    public abstract string NoAlertText { get; }
+    public abstract string NoComparableVariable { get; }
+
+    /// <summary>The heading of what triggered since the application was opened.</summary>
+    public abstract string SessionTitle { get; }
+    public abstract string NoEventText { get; }
+    public abstract string ClearSession { get; }
+
+    /// <summary>How many events were not seen, in the little space of a button.</summary>
+    public string Unseen(int count) => count > 99 ? "99+" : $"{count}";
+    public abstract string AlertsNotSeen(string count);
+    public abstract string VariableLabel { get; }
+    public abstract string VariableRequired { get; }
+    public abstract string ComparisonLabel { get; }
+    public abstract string AddCondition { get; }
+    public abstract string AddGroup { get; }
+    public abstract string RemoveCondition { get; }
+    public abstract string AnyChangeHint { get; }
+    public abstract string GroupLabel { get; }
+    public abstract string GroupsLabel { get; }
+    public abstract string JoiningName(Joining joining);
+    public abstract string UpperLimit { get; }
+    public abstract string Hysteresis { get; }
+    public abstract string HysteresisHint { get; }
+    public abstract string LimitAccepted { get; }
+    public abstract string LimitsReversed { get; }
+    public abstract string HysteresisAccepted { get; }
+    public abstract string HysteresisOutside { get; }
+    public abstract string TimeInCondition { get; }
+    public abstract string TimeInConditionHint { get; }
+    public abstract string TimeBetween { get; }
+    public abstract string TimeBetweenHint { get; }
+
+    public abstract string AlertStateName(AlertState state);
+    public abstract string SilenceAlert { get; }
+    public abstract string SilenceFifteenMinutes { get; }
+    public abstract string SilenceOneHour { get; }
+    public abstract string SilenceEightHours { get; }
+    public abstract string SilenceOneDay { get; }
+    public abstract string EndSilence { get; }
+    public abstract string SilencedUntil(string moment);
+    public abstract string Enable { get; }
+    public abstract string Disable { get; }
+    protected abstract string Reason(Unavailability reason);
+    protected abstract string InAlerts(string names);
+    protected abstract string ActiveAlerts(string names);
+
+    /// <summary>Why a variable of an alert has nothing to compare.</summary>
+    public string Unavailable(UnavailableVariable variable) => $"{variable.Name}: {Reason(variable.Reason)}";
+
+    /// <summary>The alerts of a variable, and which of them are active, if any is.</summary>
+    public string InAlerts(string names, string active) => active.Length == 0 ? InAlerts(names) : $"{InAlerts(names)}. {ActiveAlerts(active)}";
+
+    /// <summary>The name of the alert that every connection has.</summary>
+    public abstract string CommunicationAlert { get; }
+    public abstract string EditCommunicationAlert { get; }
+    public abstract string NewsLabel { get; }
+    public abstract string NewsName(CommunicationNews news);
+    public abstract string TimeGone { get; }
+    public abstract string TimeGoneHint { get; }
+
+    /// <summary>The device answers again.</summary>
+    public abstract string Answering { get; }
+    protected abstract string GoneFor(string time);
+
+    /// <summary>For how long there was no communication.</summary>
+    public string GoneFor(TimeSpan time) => GoneFor(Duration(time));
+
+    /// <summary>A time in hours, minutes and seconds, such as "2 min 5 s". The units are the same in every language.</summary>
+    private static string Duration(TimeSpan time)
+    {
+        IEnumerable<(int Count, string Unit)> parts = [((int)time.TotalHours, "h"), (time.Minutes, "min"), (time.Seconds, "s")];
+        return time < TimeSpan.FromSeconds(1) ? "0 s" : string.Join(' ', parts.Where(part => part.Count > 0).Select(part => $"{part.Count} {part.Unit}"));
+    }
+
+    /// <summary>Why the user was not called when an alert triggered, or null when nothing stood in the way.</summary>
+    public abstract string? NotDelivered(Delivery delivery);
+
+    /// <summary>How the number to compare with is rounded.</summary>
+    public abstract string ComparedAsShown(int decimals);
+    protected abstract string LimitLabel(bool isRange);
+    protected abstract string Range(string low, string high);
+    protected abstract string UsedByAlerts(string alerts);
+
+    /// <summary>Why a variable cannot have another kind of value.</summary>
+    public string UsedByAlerts(IEnumerable<AlertRule> alerts) => UsedByAlerts(string.Join(", ", alerts.Select(alert => $"\"{alert.Name.Value}\"")));
+
+    /// <summary>The label of the only limit, or of the lower one, with the unit of the variable.</summary>
+    public string LimitLabel(bool isRange, string? unit) => WithUnit(LimitLabel(isRange), unit, " (", ")");
+
+    /// <summary>A number as the user would type it.</summary>
+    public string Typed(decimal number) => number.ToString("0.##########", Numbers);
+    public abstract string NoCurrentValue { get; }
+    protected abstract string ConditionMet { get; }
+    protected abstract string ConditionNotMet { get; }
+
+    /// <summary>A change needs a value from before, which there was not.</summary>
+    protected abstract string ConditionUnknown { get; }
+    public abstract string ComparisonName(ComparisonKind kind);
+    protected abstract string AlertsRemoved(int count);
+    protected abstract string And { get; }
+    protected abstract string Or { get; }
+
+    /// <summary>The warning before removing a variable, with how many alerts go with it.</summary>
+    public string RemoveVariableWarning(int alerts) => alerts == 0 ? RemoveWarning : $"{AlertsRemoved(alerts)} {RemoveWarning}";
+
+    /// <summary>A condition as the user would read it out, such as "Level: greater than 80 cm, hysteresis 2".</summary>
+    public string Condition(string variable, Comparison comparison, string? unit) => $"{variable}: {ComparisonName(comparison.Kind).ToLowerInvariant()}{(comparison is Comparison.OfNumber number ? Limits(number, unit) : "")}";
+
+    private string Limits(Comparison.OfNumber number, string? unit)
+    {
+        var limits = WithUnit(number.High is { } high ? Range(Typed(number.Low), Typed(high)) : Typed(number.Low), unit, " ", "");
+        return number.Hysteresis == 0 ? $" {limits}" : $" {limits}, {Hysteresis.ToLowerInvariant()} {Typed(number.Hysteresis)}";
+    }
+
+    private static string WithUnit(string text, string? unit, string before, string after) => string.IsNullOrEmpty(unit) ? text : $"{text}{before}{unit}{after}";
+
+    /// <summary>Conditions in one text, with a group in parentheses where that matters.</summary>
+    public string Joined(Joining joined, IReadOnlyList<(Joining Joined, IReadOnlyList<string> Conditions)> groups) => string.Join(
+        $" {NameOf(joined)} ",
+        groups.Select(group => (string.Join($" {NameOf(group.Joined)} ", group.Conditions), group.Conditions.Count > 1 && groups.Count > 1) is (var text, var isGroup) && isGroup ? $"({text})" : text));
+
+    /// <summary>What a condition found when its alert triggered.</summary>
+    public string ConditionFound(ConditionSnapshot condition) => $"{Condition(condition.Variable, condition.Comparison, condition.Display?.Unit)} · {ValueFound(condition)}";
+
+    private string ValueFound(ConditionSnapshot condition) =>
+        condition.Value is { } value ? WithUnit(ValueFormat.Show(value, condition.Display, Numbers), condition.Display?.Unit, " ", "") + " · " + ResultOf(condition.IsTrue) : NoCurrentValue;
+
+    private string ResultOf(bool? isTrue) => isTrue switch
+    {
+        true => ConditionMet,
+        false => ConditionNotMet,
+        null => ConditionUnknown,
+    };
+
+    private string NameOf(Joining joined) => joined == Joining.All ? And : Or;
+
     /// <summary>Which variables observe an address, on what leads to them.</summary>
     public string ObservedAs(IEnumerable<string> variables) => ObservedAs(string.Join(", ", variables.Select(name => $"\"{name}\"")));
     protected abstract string ObservedAs(string variables);
@@ -282,6 +427,9 @@ internal abstract class Texts
     public abstract string Read { get; }
     public abstract string Cancel { get; }
     public abstract string Running { get; }
+    public abstract string Updating(int milliseconds);
+    public abstract string Stop { get; }
+    public abstract string ReadingPaused { get; }
     public abstract string NothingRead { get; }
 
     public abstract string SentAddress { get; }
