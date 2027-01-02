@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Settings;
@@ -8,14 +9,25 @@ namespace OpenModbus.Desktop.Shell;
 /// <summary>Decides which screen the window shows. The screens do not know each other.</summary>
 internal sealed partial class MainWindowViewModel : ObservableObject
 {
-    public MainWindowViewModel(ConnectionsViewModel connections, OpenConnectionViewModel open, SettingsViewModel settings, Questions questions)
+    private readonly FinishWriting _finish;
+
+    public MainWindowViewModel(
+        ConnectionsViewModel connections,
+        OpenConnectionViewModel open,
+        SettingsViewModel settings,
+        Questions questions,
+        RememberOpenConnection remember,
+        FinishWriting finish)
     {
-        (Connections, OpenConnection, Settings, Questions) = (connections, open, settings, questions);
+        (Connections, OpenConnection, Settings, Questions, _finish) = (connections, open, settings, questions, finish);
         Screen = connections;
         connections.Connected += (_, connection) =>
         {
             open.Open(connection);
             Screen = open;
+
+            // Nobody waits for it, and a failure goes to the log.
+            _ = remember.ExecuteAsync(connection.Id);
         };
         connections.SettingsRequested += (_, _) =>
         {
@@ -27,6 +39,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             // Its variables may have changed, and every action of the list works on what a row holds.
             connections.Refresh();
             Screen = connections;
+            _ = remember.ExecuteAsync(null);
         };
         settings.Left += (_, _) => Screen = connections;
     }
@@ -73,5 +86,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         await Connections.StopAsync();
         await OpenConnection.StopAsync();
+        await _finish.ExecuteAsync();
     }
 }

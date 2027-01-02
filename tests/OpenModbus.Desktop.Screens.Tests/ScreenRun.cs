@@ -437,6 +437,13 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>The connections as they are stored.</summary>
     public IReadOnlyList<ConnectionProfile> Stored => _services.GetRequiredService<Workspace>().Profiles;
 
+    /// <summary>The connection that the next start by the system goes on with, or null.</summary>
+    public ProfileId? LastOpen => _services.GetRequiredService<Workspace>().LastOpen;
+
+    public bool HasToldBackground => _services.GetRequiredService<Workspace>().HasToldBackground;
+
+    public bool IsMissingNotifications => _services.GetRequiredService<NotificationSender>().IsFailing;
+
     /// <summary>Stores variables in the only connection, each at its own address, without typing them. The next opening shows them.</summary>
     public async Task StoreVariablesAsync(IEnumerable<string> names)
     {

@@ -85,6 +85,7 @@ internal static class CompositionRoot
             .AddSingleton<ReadingViewModel>()
             .AddSingleton<SettingsViewModel>()
             .AddSingleton<MainWindowViewModel>()
+            .AddSingleton<BackgroundExplanation>()
             .AddSingleton<WindowPresence>()
             .AddSingleton<NotificationClicks>()
             .AddSingleton<TrayMenu>()

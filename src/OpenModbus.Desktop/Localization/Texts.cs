@@ -22,6 +22,8 @@ internal abstract class Texts
     /// <summary>In the tray, where it brings the window back.</summary>
     public abstract string OpenWindow { get; }
     public abstract string Exit { get; }
+    public abstract string GoesOnInTray { get; }
+    public abstract string GoesOnInTrayHint { get; }
     public abstract string OpenLogFolder { get; }
     public abstract string LogFolderHint { get; }
     public abstract string FolderNotOpened(string path);

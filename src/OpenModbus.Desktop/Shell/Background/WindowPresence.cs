@@ -13,14 +13,15 @@ internal sealed class WindowPresence
 {
     private readonly ITrayPresence _tray;
     private readonly OpenConnectionViewModel _open;
+    private readonly BackgroundExplanation _explanation;
     private readonly PostedRefresh _followTray;
     private Window? _window;
     private WindowState _shownAs = WindowState.Normal;
     private bool _mayClose;
 
-    public WindowPresence(ITrayPresence tray, OpenConnectionViewModel open)
+    public WindowPresence(ITrayPresence tray, OpenConnectionViewModel open, BackgroundExplanation explanation)
     {
-        (_tray, _open, _followTray) = (tray, open, new(FollowTray));
+        (_tray, _open, _explanation, _followTray) = (tray, open, explanation, new(FollowTray));
         tray.Changed += (_, _) => _followTray.Request();
     }
 
@@ -83,6 +84,7 @@ internal sealed class WindowPresence
         if (_tray.IsAvailable)
         {
             _window!.Hide();
+            _ = _explanation.TellAsync();
         }
         else
         {

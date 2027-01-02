@@ -22,6 +22,9 @@ internal sealed class NotificationWriter(Localizer localizer, TimeProvider time)
     /// <summary>Tells how many more triggered together with the ones that were told alone.</summary>
     public Notification WriteOthers(int count) => new(localizer.Texts.OtherAlerts(count), localizer.Texts.OtherAlertsHint, IsAlert: true);
 
+    /// <summary>Tells where the application is after its window closes, and how to end it.</summary>
+    public Notification WriteBackground() => new(localizer.Texts.GoesOnInTray, localizer.Texts.GoesOnInTrayHint, IsAlert: false);
+
     /// <summary>Lets the user see whether notifications reach them.</summary>
     public Notification WriteTest() => new(localizer.Texts.TestNotification, localizer.Texts.TestNotificationHint, IsAlert: false);
 }

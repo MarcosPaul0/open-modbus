@@ -15,6 +15,8 @@ internal sealed class PortugueseTexts : Texts
     public override string Language => "Idioma";
     public override string OpenWindow => "Abrir";
     public override string Exit => "Sair";
+    public override string GoesOnInTray => "O OpenModbus continua em execução";
+    public override string GoesOnInTrayHint => "Ele fica na bandeja do sistema, lendo e avisando. Para encerrar, escolha Sair no menu do ícone";
     public override string OpenLogFolder => "Abrir pasta do log";
     public override string LogFolderHint => "Quedas da conexão, variáveis recusadas e outros erros, sem os valores lidos";
     public override string FolderNotOpened(string path) => $"Não foi possível abrir a pasta. Ela fica em {path}";

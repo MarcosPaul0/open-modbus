@@ -47,6 +47,11 @@ public sealed class ClosedWindowScreenTests
         run.Server.Set(Coils, 1, 1);
         await run.Time.NextCycleAsync(Token);
 
+        if (hasTray)
+        {
+            Assert.Equal("OpenModbus is still running", (await run.Notifications.NextAsync(Token)).Title);
+        }
+
         Assert.Equal("Pump on", (await run.Notifications.NextAsync(Token)).Title);
         Assert.Equal("Connected", run.OpenConnection.ConnectionState);
     }
