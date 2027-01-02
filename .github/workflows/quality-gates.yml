@@ -3,12 +3,14 @@ name: Quality gates
 on:
   pull_request:
     branches: [main, develop]
+  # A release passes the same gates.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: quality-gates-${{ github.event.pull_request.number }}
+  group: quality-gates-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

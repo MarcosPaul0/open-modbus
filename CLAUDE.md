@@ -27,6 +27,13 @@ dotnet test --solution OpenModbus.slnx --coverage --coverage-output-format cober
 dotnet run --project tests/OpenModbus.QualityGates -- TestResults
 ```
 
+Packages of a release, which need Docker. A tag such as `v1.0.0` runs them in `.github/workflows/release.yml`, and leaves a draft that the user publishes:
+
+```bash
+packaging/linux/build.sh 1.0.0 && packaging/linux/check.sh 1.0.0 artifacts/packages
+packaging/windows/build.sh 1.0.0 && packaging/windows/check.sh 1.0.0 artifacts/packages    # outside of Windows, under Wine
+```
+
 ## Rules
 
 Read the rule for the area you are about to change.
