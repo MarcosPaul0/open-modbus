@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using OpenModbus.Application.Background;
 using OpenModbus.Desktop.Interaction;
@@ -30,11 +31,12 @@ internal sealed class WindowPresence
         window.Closing += OnClosing;
         window.PropertyChanged += (_, change) =>
         {
-            if (change.Property == Window.WindowStateProperty && window.WindowState != WindowState.Minimized)
+            if (change.Property == Window.WindowStateProperty || change.Property == Visual.IsVisibleProperty)
             {
-                _shownAs = window.WindowState;
+                Follow(window);
             }
         };
+        Follow(window);
     }
 
     /// <summary>Brings the window back as it was, in front of the others.</summary>
@@ -59,6 +61,13 @@ internal sealed class WindowPresence
     {
         _mayClose = true;
         _window?.Close();
+    }
+
+    private void Follow(Window window)
+    {
+        var isMinimized = window.WindowState == WindowState.Minimized;
+        _shownAs = isMinimized ? _shownAs : window.WindowState;
+        _open.IsWindowOnScreen = window.IsVisible && !isMinimized;
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)

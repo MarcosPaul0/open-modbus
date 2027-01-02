@@ -8,6 +8,8 @@ internal sealed class FakeNotificationService : INotificationService
 {
     private readonly Channel<Notification> _shown = Channel.CreateUnbounded<Notification>();
 
+    public event EventHandler<Notification>? Clicked;
+
     /// <summary>What it answers, or null while it accepts them.</summary>
     public NotificationFailure? Failure { get; set; }
 
@@ -22,6 +24,9 @@ internal sealed class FakeNotificationService : INotificationService
     }
 
     public async Task<Notification> NextAsync(CancellationToken cancellationToken) => await _shown.Reader.ReadAsync(cancellationToken);
+
+    /// <summary>The system tells it from a thread of its own.</summary>
+    public Task ClickAsync(Notification notification) => Task.Run(() => Clicked?.Invoke(this, notification));
 
     public bool HasMore => _shown.Reader.TryPeek(out _);
 }

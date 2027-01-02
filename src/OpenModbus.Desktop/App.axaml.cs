@@ -20,8 +20,9 @@ internal sealed partial class App(IServiceProvider services) : Avalonia.Applicat
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // Nobody asks for it, because it only listens.
+            // Nobody asks for them, because they only listen.
             _ = services.GetRequiredService<AlertNotifier>();
+            _ = services.GetRequiredService<NotificationClicks>();
             var window = new MainWindow { DataContext = services.GetRequiredService<MainWindowViewModel>() };
             services.GetRequiredService<WindowPresence>().Attach(window);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;

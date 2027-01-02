@@ -8,6 +8,12 @@ internal sealed class ScriptedNotificationService : INotificationService
 {
     private readonly Channel<Asked> _asked = Channel.CreateUnbounded<Asked>();
 
+    public event EventHandler<Notification>? Clicked
+    {
+        add { }
+        remove { }
+    }
+
     /// <summary>Accepts everything at once.</summary>
     public bool Accepts { get; set; }
 

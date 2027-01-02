@@ -153,6 +153,17 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         set => Show(value, Alerts);
     }
 
+    /// <summary>Whether the window is neither hidden nor minimized.</summary>
+    public bool IsWindowOnScreen
+    {
+        get;
+        set
+        {
+            field = value;
+            WatchAlerts();
+        }
+    } = true;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(ReconnectCommand))]
     private partial bool IsLeaving { get; set; }
@@ -296,6 +307,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             Reading.Pause();
         }
 
-        Alerts.Session.Watch(value == Alerts);
+        WatchAlerts();
     }
+
+    /// <summary>Nobody sees the alerts behind a closed window, whatever its screen is.</summary>
+    private void WatchAlerts() => Alerts.Session.Watch(IsWindowOnScreen && ShowsAlerts);
 }

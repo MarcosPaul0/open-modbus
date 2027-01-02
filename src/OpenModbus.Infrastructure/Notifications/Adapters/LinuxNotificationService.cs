@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using OpenModbus.Application.Notifications;
 using Tmds.DBus.Protocol;
 using Notification = OpenModbus.Application.Notifications.Notification;
@@ -16,13 +17,20 @@ internal sealed class LinuxNotificationService(string? address) : INotificationS
     private const string PortalInterface = "org.freedesktop.portal.Notification";
     private const string NoService = "org.freedesktop.DBus.Error.ServiceUnknown";
 
+    // Who clicks an older one only finds that nothing happens, and the application may run for months.
+    private const int MostKept = 100;
+
     private readonly SemaphoreSlim _oneOpening = new(1, 1);
+    private readonly ConcurrentDictionary<string, Notification> _sent = new();
+    private readonly ConcurrentQueue<string> _ids = new();
     private DBusConnection? _bus;
 
     public LinuxNotificationService()
         : this(DBusAddress.Session)
     {
     }
+
+    public event EventHandler<Notification>? Clicked;
 
     public async Task<NotificationFailure?> SendAsync(Notification notification, CancellationToken cancellationToken)
     {
@@ -35,7 +43,7 @@ internal sealed class LinuxNotificationService(string? address) : INotificationS
                 return NotificationFailure.Unavailable;
             }
 
-            await bus.CallMethodAsync(Request(bus, notification)).WaitAsync(cancellationToken).ConfigureAwait(false);
+            await bus.CallMethodAsync(Request(bus, notification, Keep(notification))).WaitAsync(cancellationToken).ConfigureAwait(false);
             return null;
         }
         catch (DBusErrorReplyException error)
@@ -75,6 +83,7 @@ internal sealed class LinuxNotificationService(string? address) : INotificationS
             try
             {
                 await bus.ConnectAsync().AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+                await HearClicksAsync(bus).WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch
             {
@@ -98,14 +107,39 @@ internal sealed class LinuxNotificationService(string? address) : INotificationS
         }
     }
 
-    private static MessageBuffer Request(DBusConnection bus, Notification notification)
+    private async Task HearClicksAsync(DBusConnection bus) =>
+        await bus.AddMatchAsync(
+            new() { Type = MessageType.Signal, Path = PortalPath, Interface = PortalInterface, Member = "ActionInvoked" },
+            static (message, _) => message.GetBodyReader().ReadString(),
+            (Notification<string> signal) =>
+            {
+                // The portal tells every program, so the click may be on a notification of another one.
+                if (signal.HasValue && _sent.TryGetValue(signal.Value, out var clicked))
+                {
+                    Clicked?.Invoke(this, clicked);
+                }
+            }).ConfigureAwait(false);
+
+    /// <returns>An ID of its own, because the portal replaces a notification that has the same one.</returns>
+    private string Keep(Notification notification)
+    {
+        var id = Guid.NewGuid().ToString();
+        _sent[id] = notification;
+        _ids.Enqueue(id);
+        if (_ids.Count > MostKept && _ids.TryDequeue(out var oldest))
+        {
+            _sent.TryRemove(oldest, out _);
+        }
+
+        return id;
+    }
+
+    private static MessageBuffer Request(DBusConnection bus, Notification notification, string id)
     {
         using var writer = bus.GetMessageWriter();
         writer.WriteMethodCallHeader(Portal, PortalPath, PortalInterface, "AddNotification", "sa{sv}");
-
-        // One of its own for each, because the portal replaces a notification that has the same one.
-        writer.WriteString(Guid.NewGuid().ToString());
-        writer.WriteDictionary(new Dictionary<string, VariantValue> { ["title"] = notification.Title, ["body"] = notification.Body });
+        writer.WriteString(id);
+        writer.WriteDictionary(new Dictionary<string, VariantValue> { ["title"] = notification.Title, ["body"] = notification.Body, ["default-action"] = "open" });
         return writer.CreateMessage();
     }
 }

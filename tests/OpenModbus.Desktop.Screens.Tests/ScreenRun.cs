@@ -56,6 +56,7 @@ internal sealed class ScreenRun : IDisposable
         _services = CompositionRoot.Build(services);
         _services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         _services.GetRequiredService<AlertNotifier>();
+        _services.GetRequiredService<NotificationClicks>();
         _services.GetRequiredService<VariableObserver>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<SessionAlerts>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();

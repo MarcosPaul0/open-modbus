@@ -32,6 +32,28 @@ public sealed class LinuxNotificationServiceTests : IAsyncLifetime
         Assert.False(_portal.Received.Reader.TryRead(out _));
     }
 
+    [Fact(DisplayName = "BACK-07 a click tells which of the last 100 notifications it is about, and one of another program or an older one tells nothing")]
+    public async Task HearsClick()
+    {
+        var clicked = System.Threading.Channels.Channel.CreateUnbounded<string>();
+        _service.Clicked += (_, notification) => clicked.Writer.TryWrite(notification.Title);
+        List<string> ids = [];
+        for (var number = 1; number <= 101; number++)
+        {
+            Assert.Null(await SendAsync($"{number}"));
+            ids.Add(_portal.LastId!);
+        }
+
+        Assert.Equal(101, ids.Distinct().Count());
+        _portal.Click("another program");
+        _portal.Click(ids[0]);
+        _portal.Click(ids[1]);
+        _portal.Click(ids[100]);
+
+        Assert.Equal("2", await clicked.Reader.ReadAsync(Token));
+        Assert.Equal("101", await clicked.Reader.ReadAsync(Token));
+    }
+
     [Fact(DisplayName = "BACK-09 a desktop without the portal is a failure, and one that starts later receives the next notification")]
     public async Task PortalStartsLater()
     {

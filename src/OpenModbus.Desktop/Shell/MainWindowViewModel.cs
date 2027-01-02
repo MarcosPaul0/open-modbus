@@ -44,6 +44,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial object Screen { get; private set; }
 
+    /// <summary>Goes to the alerts of the connection on screen, unless it would take the user away from a form or a question.</summary>
+    public void ShowAlerts()
+    {
+        if (Screen == OpenConnection && OpenConnection.Modal is null && Questions.Current is null)
+        {
+            OpenConnection.ShowsAlerts = true;
+        }
+    }
+
     /// <summary>Waits for what is being written and asks about what was not saved.</summary>
     /// <returns>Whether the application may end now.</returns>
     public async Task<bool> PrepareToExitAsync()
