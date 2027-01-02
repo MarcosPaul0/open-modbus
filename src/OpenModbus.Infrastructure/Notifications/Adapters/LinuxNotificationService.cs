@@ -10,7 +10,8 @@ namespace OpenModbus.Infrastructure.Notifications;
 /// so a portal that starts later works from the next notification on.
 /// </summary>
 /// <param name="address">Where the session bus is, or null when there is none.</param>
-internal sealed class LinuxNotificationService(string? address) : INotificationService, IDisposable
+/// <param name="desktop">The names of the desktop, with a colon between them, or null when it has none.</param>
+internal sealed class LinuxNotificationService(string? address, string? desktop) : INotificationService, IDisposable
 {
     private const string Portal = "org.freedesktop.portal.Desktop";
     private const string PortalPath = "/org/freedesktop/portal/desktop";
@@ -20,13 +21,15 @@ internal sealed class LinuxNotificationService(string? address) : INotificationS
     // Who clicks an older one only finds that nothing happens, and the application may run for months.
     private const int MostKept = 100;
 
+    // The portal defines the body as plain text, but the one of Plasma gives it to a list that reads marks in it.
+    private readonly bool _readsMarkup = desktop?.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase) == true;
     private readonly SemaphoreSlim _oneOpening = new(1, 1);
     private readonly ConcurrentDictionary<string, Notification> _sent = new();
     private readonly ConcurrentQueue<string> _ids = new();
     private DBusConnection? _bus;
 
     public LinuxNotificationService()
-        : this(DBusAddress.Session)
+        : this(DBusAddress.Session, Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"))
     {
     }
 
@@ -134,12 +137,16 @@ internal sealed class LinuxNotificationService(string? address) : INotificationS
         return id;
     }
 
-    private static MessageBuffer Request(DBusConnection bus, Notification notification, string id)
+    private MessageBuffer Request(DBusConnection bus, Notification notification, string id)
     {
         using var writer = bus.GetMessageWriter();
         writer.WriteMethodCallHeader(Portal, PortalPath, PortalInterface, "AddNotification", "sa{sv}");
         writer.WriteString(id);
-        writer.WriteDictionary(new Dictionary<string, VariantValue> { ["title"] = notification.Title, ["body"] = notification.Body, ["default-action"] = "open" });
+        writer.WriteDictionary(new Dictionary<string, VariantValue> { ["title"] = notification.Title, ["body"] = BodyOf(notification), ["default-action"] = "open" });
         return writer.CreateMessage();
     }
+
+    private string BodyOf(Notification notification) => _readsMarkup
+        ? notification.Body.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal)
+        : notification.Body;
 }

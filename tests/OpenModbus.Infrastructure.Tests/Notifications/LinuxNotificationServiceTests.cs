@@ -9,7 +9,7 @@ public sealed class LinuxNotificationServiceTests : IAsyncLifetime
     private readonly FakePortal _portal;
     private readonly LinuxNotificationService _service;
 
-    public LinuxNotificationServiceTests() => (_portal, _service) = (new(_bus.Address), new(_bus.Address));
+    public LinuxNotificationServiceTests() => (_portal, _service) = (new(_bus.Address), new(_bus.Address, "GNOME"));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -30,6 +30,20 @@ public sealed class LinuxNotificationServiceTests : IAsyncLifetime
 
         Assert.Equal(("<b>High</b> & low", "Boiler 1 · a < 5"), await _portal.Received.Reader.ReadAsync(Token));
         Assert.False(_portal.Received.Reader.TryRead(out _));
+    }
+
+    [Theory(DisplayName = "BACK-15 the body goes as markup that shows what was typed only to the desktop that reads markup in it")]
+    [InlineData("KDE", "&lt;b&gt;Boiler&lt;/b&gt; &amp;amp; 1")]
+    [InlineData("plasma:KDE", "&lt;b&gt;Boiler&lt;/b&gt; &amp;amp; 1")]
+    [InlineData("ubuntu:GNOME", "<b>Boiler</b> &amp; 1")]
+    [InlineData(null, "<b>Boiler</b> &amp; 1")]
+    public async Task EscapesForMarkup(string? desktop, string body)
+    {
+        using var service = new LinuxNotificationService(_bus.Address, desktop);
+
+        Assert.Null(await service.SendAsync(new("<b>High</b>", "<b>Boiler</b> &amp; 1", IsAlert: true), Token));
+
+        Assert.Equal(("<b>High</b>", body), await _portal.Received.Reader.ReadAsync(Token));
     }
 
     [Fact(DisplayName = "BACK-07 a click tells which of the last 100 notifications it is about, and one of another program or an older one tells nothing")]
@@ -78,7 +92,7 @@ public sealed class LinuxNotificationServiceTests : IAsyncLifetime
     [Fact(DisplayName = "BACK-09 a computer without a session bus, or whose bus ended, is a failure and not an error")]
     public async Task NoBus()
     {
-        using var none = new LinuxNotificationService(null);
+        using var none = new LinuxNotificationService(null, null);
         Assert.Equal(NotificationFailure.Unavailable, await none.SendAsync(new("1", "", IsAlert: true), Token));
 
         Assert.Null(await SendAsync("1"));
