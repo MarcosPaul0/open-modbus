@@ -24,6 +24,10 @@
           </ComboBox>
         </ui:Field>
         <StackPanel Spacing="8">
+          <CheckBox Name="StartsWithSystem" Content="{Binding Texts.StartWithSystem}" IsChecked="{Binding StartsWithSystem}" />
+          <TextBlock Classes="caption" Text="{Binding Texts.StartWithSystemHint}" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="8">
           <ui:Button Name="SendTestNotification" Variant="Outline" Content="{Binding Texts.SendTestNotification}" Command="{Binding SendTestNotificationCommand}" />
           <TextBlock Classes="caption" Text="{Binding Texts.SendTestNotificationHint}" TextWrapping="Wrap" />
         </StackPanel>

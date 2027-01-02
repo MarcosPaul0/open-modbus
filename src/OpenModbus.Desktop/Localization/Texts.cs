@@ -30,6 +30,9 @@ internal abstract class Texts
     public abstract string OpenLogFolder { get; }
     public abstract string LogFolderHint { get; }
     public abstract string FolderNotOpened(string path);
+    public abstract string StartWithSystem { get; }
+    public abstract string StartWithSystemHint { get; }
+    public abstract string SystemStartNotChanged(bool isEnabled);
     public abstract string SendTestNotification { get; }
     public abstract string SendTestNotificationHint { get; }
     public abstract string TestNotification { get; }

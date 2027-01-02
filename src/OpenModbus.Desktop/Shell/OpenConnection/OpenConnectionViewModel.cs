@@ -115,14 +115,20 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
     public BadgeTone StateTone => IsConnected ? BadgeTone.Success : BadgeTone.Warning;
 
-    /// <summary>Why the connection dropped, or null when the screen below already tells it.</summary>
-    public string? Notice => Status is ConnectionStatus.Reconnecting(var cause, _, _, _) ? Dropped(cause) : null;
+    /// <summary>Why the connection dropped or never opened, or null when the screen below already tells it.</summary>
+    public string? Notice => Status switch
+    {
+        ConnectionStatus.Reconnecting({ } cause, _, _, _) => Dropped(cause),
+        ConnectionStatus.Reconnecting(null, { } failure, _, _) => Texts.NotConnected(Name!, Reason(failure)),
+        _ => null,
+    };
 
     /// <summary>What is being done about it, or null while the connection is open.</summary>
     public string? Progress => Status switch
     {
         ConnectionStatus.Reconnecting(_, _, var attempt, null) => Texts.RunningAttempt(attempt),
         ConnectionStatus.Reconnecting(_, null, var attempt, { } seconds) => Texts.NextAttempt(attempt, seconds),
+        ConnectionStatus.Reconnecting(null, _, var attempt, { } seconds) => Texts.NextAttempt(attempt, seconds),
         ConnectionStatus.Reconnecting(_, { } failure, var attempt, { } seconds) =>
             $"{Texts.NotReconnected(Reason(failure))} {Texts.NextAttempt(attempt, seconds)}",
         _ => null,
@@ -170,8 +176,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
     private bool IsStaying => !IsLeaving;
 
-    /// <summary>Starts over with a connection that was just opened. Nothing of the previous one may stay on screen.</summary>
-    public void Open(ConnectionProfile connection)
+    /// <summary>Starts over with a connection. Nothing of the previous one may stay on screen.</summary>
+    /// <param name="isOpen">Whether it was just opened. Otherwise it is opened in the background, for as long as it takes.</param>
+    public void Open(ConnectionProfile connection, bool isOpen = true)
     {
         _connection = connection;
         Reading.Open(connection);
@@ -180,9 +187,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
         // Before anything can trigger, because what happens while the alerts are not on screen counts as not seen.
         Screen = Variables;
-        _engine.Start(connection);
+        _engine.Start(connection, isOpen);
         _observer.Start(connection);
-        _reconnector.Start(connection);
+        _reconnector.Start(connection, isOpen);
         Refresh();
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Server));

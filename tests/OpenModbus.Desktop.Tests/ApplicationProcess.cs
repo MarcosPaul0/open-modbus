@@ -24,17 +24,19 @@ internal sealed class ApplicationProcess : IDisposable
 {
     private const string Scenario = "OPENMODBUS_TEST_SCENARIO";
     private const string Folder = "OPENMODBUS_TEST_FOLDER";
+    private const string NoTray = "OPENMODBUS_TEST_NO_TRAY";
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
     private readonly DirectoryInfo _folder;
     private readonly bool _ownsFolder;
     private readonly Process _process;
 
     /// <param name="running">Another one of the same user, which shares its configuration. Without it, this is the only one.</param>
-    public ApplicationProcess(string scenario, ApplicationProcess? running = null, params string[] arguments)
+    public ApplicationProcess(string scenario, ApplicationProcess? running = null, bool hasTray = true, params string[] arguments)
     {
         (_folder, _ownsFolder) = (running?._folder ?? Directory.CreateTempSubdirectory("openmodbus-test-"), running is null);
         var start = new ProcessStartInfo("dotnet", [typeof(ApplicationProcess).Assembly.Location, .. arguments]) { RedirectStandardOutput = true, RedirectStandardInput = true, RedirectStandardError = true };
         (start.Environment[Scenario], start.Environment[Folder]) = (scenario, _folder.FullName);
+        start.Environment[NoTray] = hasTray ? null : "yes";
         _process = Process.Start(start)!;
     }
 
@@ -101,6 +103,11 @@ internal sealed class ApplicationProcess : IDisposable
         var services = CompositionRoot.CreateServices(Environment.GetEnvironmentVariable(Folder)!)
             .AddSingleton<INotificationService, SilentNotificationService>()
             .AddSingleton<ITrayPresence, PresentTray>();
+        if (Environment.GetEnvironmentVariable(NoTray) is not null)
+        {
+            services.AddSingleton<ITrayPresence, AbsentTray>();
+        }
+
         if (scenario is "hanging device")
         {
             services.AddSingleton<IModbusConnector, HangingConnector>();
@@ -130,6 +137,12 @@ internal sealed class ApplicationProcess : IDisposable
             case "typed changes":
                 shown.Connections.NewCommand.Execute(null);
                 shown.Connections.Editor!.Form.Name.Text = "Boiler";
+                break;
+            case "window state":
+                var presence = services.GetRequiredService<WindowPresence>();
+                Console.WriteLine(Describe());
+                presence.Show();
+                Console.WriteLine(Describe());
                 break;
             case "hidden window" when Avalonia.Application.Current!.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop:
                 desktop.MainWindow!.Close();
@@ -165,6 +178,9 @@ internal sealed class ApplicationProcess : IDisposable
             }
         }
     }
+
+    private static string Describe() =>
+        Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { IsVisible: true } window } ? $"{window.WindowState}" : "hidden";
 
     /// <summary>A device, or a driver, that never answers and that nothing can interrupt.</summary>
     private sealed class HangingConnector : IModbusConnector

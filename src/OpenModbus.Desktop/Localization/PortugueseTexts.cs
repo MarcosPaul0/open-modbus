@@ -21,6 +21,11 @@ internal sealed class PortugueseTexts : Texts
     public override string OpenLogFolder => "Abrir pasta do log";
     public override string LogFolderHint => "Quedas da conexão, variáveis recusadas e outros erros, sem os valores lidos";
     public override string FolderNotOpened(string path) => $"Não foi possível abrir a pasta. Ela fica em {path}";
+    public override string StartWithSystem => "Iniciar com o sistema";
+    public override string StartWithSystemHint => "O OpenModbus inicia na bandeja quando você entra no sistema e continua com a conexão que estava aberta";
+    public override string SystemStartNotChanged(bool isEnabled) => isEnabled
+        ? "Não foi possível ativar o início com o sistema: o sistema recusou"
+        : "Não foi possível desativar o início com o sistema: o sistema recusou";
     public override string SendTestNotification => "Enviar notificação de teste";
     public override string SendTestNotificationHint => "Mostra se os alertas conseguem chamar você por este sistema";
     public override string TestNotification => "Notificação de teste";

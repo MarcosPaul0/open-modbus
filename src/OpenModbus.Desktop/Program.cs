@@ -21,8 +21,10 @@ internal static class Program
     /// <param name="choosePlatform">Tests run the whole application without a display.</param>
     internal static int Run(string[] args, IServiceProvider services, Func<AppBuilder, AppBuilder> choosePlatform)
     {
+        var isBySystem = StartArguments.AreBySystem(args);
+
         // Before the configuration, which belongs to the one that is running.
-        if (!SingleInstance.TryStart(services.GetRequiredService<IInstanceGuard>(), StartArguments.AreBySystem(args), services.GetRequiredService<Localizer>))
+        if (!SingleInstance.TryStart(services.GetRequiredService<IInstanceGuard>(), isBySystem, services.GetRequiredService<Localizer>))
         {
             return 0;
         }
@@ -32,7 +34,7 @@ internal static class Program
 
         // No window exists yet, so nothing freezes while the configuration is read.
         services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
-        return choosePlatform(CreateAppBuilder(services)).StartWithClassicDesktopLifetime(args);
+        return choosePlatform(CreateAppBuilder(services, isBySystem)).StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>Leaves the cause of the end in the log, which is all that can still be done.</summary>
@@ -47,8 +49,8 @@ internal static class Program
     private static ServiceProvider CreateServices() =>
         CompositionRoot.Build(CompositionRoot.CreateServices(CompositionRoot.UserConfigurationFolder));
 
-    internal static AppBuilder CreateAppBuilder(IServiceProvider services) =>
-        AppBuilder.Configure(() => new App(services)).WithInterFont().LogToTrace();
+    internal static AppBuilder CreateAppBuilder(IServiceProvider services, bool isBySystem = false) =>
+        AppBuilder.Configure(() => new App(services, isBySystem)).WithInterFont().LogToTrace();
 
     /// <summary>Entry point that the Avalonia previewer finds by name.</summary>
     public static AppBuilder BuildAvaloniaApp() =>

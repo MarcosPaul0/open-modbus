@@ -11,7 +11,8 @@ internal sealed class CommunicationMonitor(DeviceSession session, TimeProvider t
     private CommunicationWatch? _watch;
 
     // Apart from the watch, because an alert that changes during a loss still counts from its beginning.
-    private (TimeSpan Since, ConnectionFailure Reason)? _loss;
+    // Its reason is null while a connection that was never open did not fail yet.
+    private (TimeSpan Since, ConnectionFailure? Reason)? _loss;
     private ITimer? _timer;
 
     public AlertState State => _watch?.State ?? AlertState.Disabled;
@@ -31,20 +32,28 @@ internal sealed class CommunicationMonitor(DeviceSession session, TimeProvider t
         }
     }
 
+    /// <summary>Counts as a loss, from now on, that the device of a connection that is not open yet does not answer.</summary>
+    public void Await(TimeSpan now)
+    {
+        _loss = (now, null);
+        _watch?.Lose(now);
+    }
+
     /// <summary>Looks at the connection.</summary>
     /// <returns>What triggers, or null.</returns>
     public AlertCause? Look(ConnectionSettings settings, TimeSpan now)
     {
-        // A connection that the user closed has no reason.
-        if (session is { IsConnected: false, Drop: { } reason })
+        // A connection that the user closed has no reason. An attempt that fails is one only for who waits for the first answer.
+        if (!session.IsConnected && (session.Drop ?? (_loss is null ? null : session.Refusal)) is { } reason)
         {
-            _loss ??= (now, reason);
+            _loss = (_loss?.Since ?? now, _loss?.Reason ?? reason);
             _watch?.Lose(_loss.Value.Since);
         }
 
-        var isLost = _watch?.Look(now, session.IsConnected) == true;
+        // Without a reason there is nothing to tell yet, and the next failure looks again.
+        var isLost = _loss is not { Reason: null } && _watch?.Look(now, session.IsConnected) == true;
         LookAgain(now);
-        return isLost ? new AlertCause.Loss(_loss!.Value.Reason, settings, now - _loss.Value.Since) : null;
+        return isLost ? new AlertCause.Loss(_loss!.Value.Reason!.Value, settings, now - _loss.Value.Since) : null;
     }
 
     /// <summary>The device answered.</summary>
@@ -54,7 +63,7 @@ internal sealed class CommunicationMonitor(DeviceSession session, TimeProvider t
         var (loss, isBack) = (_loss, _watch?.Answer() == true);
         _loss = null;
         LookAgain(now);
-        return isBack ? new AlertCause.Return(loss!.Value.Reason, settings, now - loss.Value.Since) : null;
+        return isBack ? new AlertCause.Return(loss!.Value.Reason!.Value, settings, now - loss.Value.Since) : null;
     }
 
     /// <summary>Forgets everything.</summary>

@@ -3,6 +3,7 @@ using OpenModbus.Application.Configuration;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Screens.Connections;
 using OpenModbus.Desktop.Screens.Settings;
+using OpenModbus.Domain.Connections;
 
 namespace OpenModbus.Desktop.Shell;
 
@@ -56,6 +57,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     public partial object Screen { get; private set; }
+
+    /// <summary>Goes on with the connection of the last run, whose server may not answer yet.</summary>
+    public void GoOnWith(ConnectionProfile connection)
+    {
+        OpenConnection.Open(connection, isOpen: false);
+        Screen = OpenConnection;
+    }
 
     /// <summary>Goes to the alerts of the connection on screen, unless it would take the user away from a form or a question.</summary>
     public void ShowAlerts()

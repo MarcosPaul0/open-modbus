@@ -21,6 +21,11 @@ internal sealed class EnglishTexts : Texts
     public override string OpenLogFolder => "Open log folder";
     public override string LogFolderHint => "Drops of the connection, refused variables and other errors, without the values read";
     public override string FolderNotOpened(string path) => $"The folder could not be opened. It is at {path}";
+    public override string StartWithSystem => "Start with the system";
+    public override string StartWithSystemHint => "OpenModbus starts in the tray when you sign in, and goes on with the connection that was open";
+    public override string SystemStartNotChanged(bool isEnabled) => isEnabled
+        ? "Could not turn on the start with the system: the system refused it"
+        : "Could not turn off the start with the system: the system refused it";
     public override string SendTestNotification => "Send test notification";
     public override string SendTestNotificationHint => "Shows whether the alerts can call you through this system";
     public override string TestNotification => "Test notification";

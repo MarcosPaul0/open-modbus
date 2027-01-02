@@ -67,6 +67,7 @@ src/
       Enums/
     Background/                   what the application needs from the desktop to go on without a window
       Ports/
+      Models/
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       connections over FluentModbus
@@ -81,6 +82,7 @@ src/
       Adapters/                   the portal of the Linux desktops
     Platform/                     what else each operating system offers
       Tray/                       whether the desktop shows icons in a tray
+      Startup/                    the start with the session of the user, as each system registers it
       Instance/                   the application running only once for each user
     Logging/                      error log in a few files of limited size
       Adapters/

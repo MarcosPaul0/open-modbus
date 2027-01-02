@@ -180,6 +180,78 @@ public sealed class CommunicationAlertTests : AlertTestBase
         Assert.IsType<AlertCause.Loss>(Assert.Single(Alerts.Events).Cause);
     }
 
+    [Fact(DisplayName = "BACK-46 a connection that never opened since the start is a loss after the minimum time, counted from the first attempt, and its first answer is the return")]
+    public async Task TellsLossBeforeFirstConnection()
+    {
+        Session.Disconnect();
+        Engine.Start(_connection with { Communication = Lasting(10) }, isOpen: false);
+        Observer.Start(_connection);
+        await RefuseAsync();
+        Time.Advance(4 * Second);
+        await RefuseAsync();
+        Time.Advance(TimeSpan.FromSeconds(5.999));
+        Assert.Empty(Alerts.Events);
+        Time.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(new AlertCause.Loss(ConnectionFailure.Refused, Settings, 10 * Second), Assert.Single(Alerts.Events).Cause);
+        await RefuseAsync();
+        Assert.Single(Alerts.Events);
+
+        Time.Advance(2 * Second);
+        await Session.ConnectAsync(Settings, Token);
+        Assert.Single(Alerts.Events);
+        await GiveAsync(_pump, true);
+        Assert.Equal(new AlertCause.Return(ConnectionFailure.Refused, Settings, 12 * Second), Alerts.Events[0].Cause);
+    }
+
+    [Fact(DisplayName = "BACK-46 without a minimum time the loss triggers when the first attempt fails, and not before")]
+    public async Task TellsLossAtFirstFailure()
+    {
+        Session.Disconnect();
+        Engine.Start(_connection, isOpen: false);
+        Time.Advance(3 * Second);
+        Assert.Empty(Alerts.Events);
+
+        await RefuseAsync();
+
+        Assert.Equal(new AlertCause.Loss(ConnectionFailure.Refused, Settings, 3 * Second), Assert.Single(Alerts.Events).Cause);
+    }
+
+    [Fact(DisplayName = "BACK-43 a device that answers at the first attempt is neither a loss nor a return")]
+    public async Task TellsNothingWhenItAnswers()
+    {
+        Session.Disconnect();
+        Engine.Start(_connection, isOpen: false);
+        Observer.Start(_connection);
+
+        await Session.ConnectAsync(Settings, Token);
+        await GiveAsync(_pump, true);
+
+        Assert.Empty(Alerts.Events);
+        Assert.Equal(AlertState.Normal, Engine.CommunicationState);
+    }
+
+    [Fact(DisplayName = "ALERT-43 BACK-46 an attempt that the user made from the list and that failed is no loss of a connection opened later")]
+    public async Task IgnoresEarlierFailure()
+    {
+        Session.Disconnect();
+        await RefuseAsync();
+        await Session.ConnectAsync(Settings, Token);
+        Open(_connection);
+        Session.Disconnect();
+
+        Time.Advance(10 * Second);
+
+        Assert.Empty(Alerts.Events);
+    }
+
+    private async Task RefuseAsync()
+    {
+        OpeningFailure = ConnectionFailure.Refused;
+        Assert.Equal(ConnectionFailure.Refused, await Session.ConnectAsync(Settings, Token));
+        OpeningFailure = null;
+    }
+
     private static CommunicationAlert Lasting(int seconds, int between = 0) => CommunicationAlert.Default with { Timing = AlertTiming.Create(seconds, between).Value! };
 
     /// <summary>Fails the request that is waiting for its answer.</summary>

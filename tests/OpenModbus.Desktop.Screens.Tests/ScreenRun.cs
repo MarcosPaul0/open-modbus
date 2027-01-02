@@ -39,21 +39,29 @@ internal sealed class ScreenRun : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly TemporaryFolder? _ownFolder;
+    private readonly bool _ownServer;
     private readonly SemaphoreSlim _observed = new(0);
     private readonly TrayPresenter _presenter;
 
     /// <param name="systemLanguage">The language of the operating system. Tests must not depend on the real one.</param>
     /// <param name="folder">The configuration to open. Without one, the application opens for the first time.</param>
-    public ScreenRun(string systemLanguage = "en-US", TemporaryFolder? folder = null)
+    /// <param name="server">Where the connections of that configuration go. Without one, this run has its own.</param>
+    /// <param name="isBySystem">Whether the operating system starts the application, and not the user.</param>
+    /// <param name="refusal">Why no connection opens from the beginning, or null when they do.</param>
+    /// <param name="trayAnswered">Ends when the system tells whether there is a tray.</param>
+    public ScreenRun(string systemLanguage = "en-US", TemporaryFolder? folder = null, SimulatedServer? server = null, bool isBySystem = false, bool hasTray = true, ConnectionFailure? refusal = null, Task? trayAnswered = null)
     {
+        (Server, _ownServer) = (server ?? SimulatedServer.Start(), server is null);
+        Tray.IsAvailable = hasTray;
         _ownFolder = folder is null ? new() : null;
         Folder = folder ?? _ownFolder!;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
-        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders).AddSingleton<ISerialPortList>(Ports).AddSingleton<INotificationService>(Notifications).AddSingleton<ITrayPresence>(Tray).AddSingleton<IExitDeadline>(Deadline);
+        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders).AddSingleton<ISerialPortList>(Ports).AddSingleton<INotificationService>(Notifications).AddSingleton<ITrayPresence>(Tray).AddSingleton<IExitDeadline>(Deadline).AddSingleton<ISystemStart>(SystemStart);
         var connector = services.Single(service => service.ServiceType == typeof(IModbusConnector)).ImplementationType!;
         services.AddSingleton(provider => new HeldConnector((IModbusConnector)ActivatorUtilities.CreateInstance(provider, connector)));
         services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
         _services = CompositionRoot.Build(services);
+        Connector.Refusal = refusal;
         _services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         _services.GetRequiredService<AlertNotifier>();
         _services.GetRequiredService<NotificationClicks>();
@@ -69,7 +77,16 @@ internal sealed class ScreenRun : IDisposable
             HasEnded = true;
             _observed.Release();
         };
-        Window.Show();
+        if (isBySystem)
+        {
+            _ = _services.GetRequiredService<WindowPresence>().BeginHiddenAsync(trayAnswered ?? Task.CompletedTask);
+        }
+        else
+        {
+            Window.Show();
+        }
+
+        _services.GetRequiredService<StartupConnection>().Begin(isBySystem);
     }
 
     public TemporaryFolder Folder { get; }
@@ -88,6 +105,8 @@ internal sealed class ScreenRun : IDisposable
 
     public FakeExitDeadline Deadline { get; } = new();
 
+    public FakeSystemStart SystemStart { get; } = new();
+
     public TrayIcon TrayIcon => _presenter.Icon;
 
     /// <summary>The items of the icon in the tray, from the top.</summary>
@@ -101,7 +120,7 @@ internal sealed class ScreenRun : IDisposable
     /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
     public ObservedTime Time { get; } = new();
 
-    public SimulatedServer Server { get; } = SimulatedServer.Start();
+    public SimulatedServer Server { get; }
 
     public MainWindow Window { get; }
 
@@ -871,7 +890,11 @@ internal sealed class ScreenRun : IDisposable
         }
 
         _presenter.Dispose();
-        Server.Dispose();
+        if (_ownServer)
+        {
+            Server.Dispose();
+        }
+
         _services.Dispose();
         _ownFolder?.Dispose();
     }

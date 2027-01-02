@@ -338,6 +338,50 @@ public sealed class ReconnectorTests : IAsyncLifetime
         Assert.Empty(_log.Entries);
     }
 
+    [Fact(DisplayName = "BACK-44 a connection that is not open yet is tried at once and then after 1 and 2 s, without a cause, and only its failures are in the log")]
+    public async Task OpensClosedConnection()
+    {
+        await StartClosedAsync(ConnectionFailure.Refused);
+
+        await UntilAsync(new ConnectionStatus.Reconnecting(Cause: null, ConnectionFailure.Refused, Attempt: 2, SecondsLeft: 1));
+        Assert.Equal(1, _connector.Attempts);
+        await FailAsync(seconds: 1);
+        await UntilAsync(new ConnectionStatus.Reconnecting(Cause: null, ConnectionFailure.Refused, Attempt: 3, SecondsLeft: 2));
+        _connector.Failure = null;
+        await _time.PassAsync(TimeSpan.FromSeconds(2));
+        await UntilAsync(new ConnectionStatus.Connected());
+
+        await UntilAsync(() => _log.Entries.Count == 2);
+        Assert.Equal([new LogEntry.AttemptFailed(_name, _settings, ConnectionFailure.Refused), new LogEntry.Reopened(_name, _settings, Attempts: 3)], _log.Entries);
+
+        // From now on it is like any other, and its first drop is in the log.
+        await DropAsync();
+        await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ClosedByServer, LastFailure: null, Attempt: 4, SecondsLeft: 4));
+        await UntilAsync(() => _log.Entries.Count == 3);
+        Assert.Equal(new LogEntry.Dropped(_name, _settings, ConnectionFailure.ClosedByServer), _log.Entries[^1]);
+    }
+
+    [Fact(DisplayName = "BACK-43 a connection that opens at the first attempt leaves nothing in the log")]
+    public async Task OpensAtOnce()
+    {
+        await StartClosedAsync(failure: null);
+
+        await UntilAsync(new ConnectionStatus.Connected());
+        await _reconnector.StopAsync();
+
+        Assert.Equal(1, _connector.Attempts);
+        Assert.Empty(_log.Entries);
+    }
+
+    /// <summary>Starts over as after a start by the system, with no connection open.</summary>
+    private async Task StartClosedAsync(ConnectionFailure? failure)
+    {
+        await _reconnector.StopAsync();
+        _session.Disconnect();
+        _connector.Failure = failure;
+        _reconnector.Start(new(ProfileId.New(), _name, _settings), isOpen: false);
+    }
+
     private static ConnectionFailure? LastFailure(int attempts) => attempts == 0 ? null : ConnectionFailure.Refused;
 
     private static ConnectionStatus Waiting(int attempt, int seconds) =>

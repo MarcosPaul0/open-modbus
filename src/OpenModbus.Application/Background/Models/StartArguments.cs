@@ -1,7 +1,7 @@
-namespace OpenModbus.Desktop.Shell;
+namespace OpenModbus.Application.Background;
 
 /// <summary>What the command line says.</summary>
-internal static class StartArguments
+public static class StartArguments
 {
     /// <summary>The operating system adds it when it starts the application with the session of the user.</summary>
     public const string BySystem = "--started-by-system";

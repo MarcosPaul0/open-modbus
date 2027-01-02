@@ -19,6 +19,9 @@ internal sealed class WindowPresence
     private WindowState _shownAs = WindowState.Normal;
     private bool _mayClose;
 
+    // Started by the system without a tray, and the user did not ask for the window since.
+    private bool _waitsForTray;
+
     public WindowPresence(ITrayPresence tray, OpenConnectionViewModel open, BackgroundExplanation explanation)
     {
         (_tray, _open, _explanation, _followTray) = (tray, open, explanation, new(FollowTray));
@@ -38,6 +41,18 @@ internal sealed class WindowPresence
             }
         };
         Follow(window);
+    }
+
+    /// <summary>Begins without the window, or with it minimized where there is no tray to bring it back.</summary>
+    /// <param name="trayAnswered">Ends when the system told whether there is a tray.</param>
+    public async Task BeginHiddenAsync(Task trayAnswered)
+    {
+        await trayAnswered;
+        if (!_tray.IsAvailable && !_mayClose && _window is { IsVisible: false } window)
+        {
+            ShowMinimized(window);
+            _waitsForTray = true;
+        }
     }
 
     /// <summary>Brings the window back as it was, in front of the others.</summary>
@@ -69,6 +84,7 @@ internal sealed class WindowPresence
         var isMinimized = window.WindowState == WindowState.Minimized;
         _shownAs = isMinimized ? _shownAs : window.WindowState;
         _open.IsWindowOnScreen = window.IsVisible && !isMinimized;
+        _waitsForTray &= !_open.IsWindowOnScreen;
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
@@ -94,11 +110,26 @@ internal sealed class WindowPresence
 
     private void FollowTray()
     {
-        if (!_tray.IsAvailable && !_mayClose && _window is { IsVisible: false } window)
+        if (_mayClose || _window is not { } window)
         {
-            // In this order, because X11 ignores a state that is set before the window is shown.
-            window.Show();
-            window.WindowState = WindowState.Minimized;
+            return;
         }
+
+        if (!_tray.IsAvailable && !window.IsVisible)
+        {
+            ShowMinimized(window);
+        }
+        else if (_tray.IsAvailable && _waitsForTray)
+        {
+            _waitsForTray = false;
+            window.Hide();
+        }
+    }
+
+    private static void ShowMinimized(Window window)
+    {
+        // In this order, because X11 ignores a state that is set before the window is shown.
+        window.Show();
+        window.WindowState = WindowState.Minimized;
     }
 }

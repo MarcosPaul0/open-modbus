@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenModbus.Application.Background;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Diagnostics;
 using OpenModbus.Application.Notifications;
@@ -12,6 +13,7 @@ namespace OpenModbus.Desktop.Screens.Settings;
 internal sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly SetLanguage _setLanguage;
+    private readonly ISystemStart _systemStart;
     private readonly IErrorLog _log;
     private readonly IFolderOpener _folders;
     private readonly NotificationSender _notifications;
@@ -20,9 +22,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     // Whether the last choice was stored, once it ends.
     private Task<bool> _remembering = Task.FromResult(true);
+    private bool _startsWithSystem;
 
     public SettingsViewModel(
         SetLanguage setLanguage,
+        ISystemStart systemStart,
         IErrorLog log,
         IFolderOpener folders,
         NotificationSender notifications,
@@ -31,7 +35,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         OperationMessage message,
         Localizer localizer)
     {
-        (_setLanguage, _log, _folders, _notifications, _writer, Exit, Message, _localizer) = (setLanguage, log, folders, notifications, writer, exit, message, localizer);
+        (_setLanguage, _systemStart, _log, _folders, _notifications, _writer, Exit, Message, _localizer) = (setLanguage, systemStart, log, folders, notifications, writer, exit, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -62,7 +66,20 @@ internal sealed partial class SettingsViewModel : ObservableObject
             if (value.Language != _localizer.Language)
             {
                 _localizer.Language = value.Language;
-                _remembering = RememberAsync(value.Language);
+                _remembering = RememberAsync(_remembering, value.Language);
+            }
+        }
+    }
+
+    /// <summary>As the system has it, which may refuse a change.</summary>
+    public bool StartsWithSystem
+    {
+        get => _startsWithSystem;
+        set
+        {
+            if (SetProperty(ref _startsWithSystem, value))
+            {
+                _remembering = RegisterAsync(_remembering, value);
             }
         }
     }
@@ -72,7 +89,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Ends when the last choice is stored, or when the reason why it is not is on screen.</summary>
     public Task WhenIdleAsync() => _remembering;
 
-    public void Open() => Message.Clear();
+    public void Open()
+    {
+        Message.Clear();
+        _remembering = ShowSystemStartAsync();
+    }
 
     /// <summary>Returns to the list. A choice that could not be stored while the user was leaving is told here first.</summary>
     [RelayCommand]
@@ -110,9 +131,33 @@ internal sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private async Task<bool> RememberAsync(Language language)
+    // Each system keeps it in a file or in a registry of its own, which this thread must not wait for.
+    private async Task<bool> RegisterAsync(Task previous, bool isEnabled)
     {
         Message.Clear();
+        await previous;
+        var hasChanged = await Task.Run(() => _systemStart.Set(isEnabled));
+        if (!hasChanged)
+        {
+            Message.ShowFailure(texts => texts.SystemStartNotChanged(isEnabled));
+        }
+
+        await ShowSystemStartAsync();
+        return hasChanged;
+    }
+
+    /// <returns>Always true, because there was nothing to store.</returns>
+    private async Task<bool> ShowSystemStartAsync()
+    {
+        var isEnabled = await Task.Run(_systemStart.IsEnabled);
+        SetProperty(ref _startsWithSystem, isEnabled, nameof(StartsWithSystem));
+        return true;
+    }
+
+    private async Task<bool> RememberAsync(Task previous, Language language)
+    {
+        Message.Clear();
+        await previous;
         if (await _setLanguage.ExecuteAsync(language) is not { } failure)
         {
             return true;

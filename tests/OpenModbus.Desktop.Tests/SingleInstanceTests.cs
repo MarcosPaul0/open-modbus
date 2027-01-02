@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using OpenModbus.Desktop.Shell;
+using OpenModbus.Application.Background;
 
 namespace OpenModbus.Desktop.Tests;
 
@@ -28,7 +28,7 @@ public sealed class SingleInstanceTests
         using var first = new ApplicationProcess("hidden window");
         await first.UntilReadyAsync(Token);
 
-        using var second = new ApplicationProcess("nothing", first, StartArguments.BySystem);
+        using var second = new ApplicationProcess("nothing", first, arguments: StartArguments.BySystem);
         Assert.Null(await second.ReadLineAsync(Token));
         Assert.Equal(0, await second.UntilEndedAsync(Token));
 

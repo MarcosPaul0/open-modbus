@@ -6,7 +6,8 @@ namespace OpenModbus.Application.Connections;
 /// Which attempt comes next and when. It has no lock of its own:
 /// <see cref="Reconnector"/> uses every member under its lock.
 /// </summary>
-internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider time)
+/// <param name="isOpen">Whether the connection was just opened. Otherwise the first attempt comes at once.</param>
+internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider time, bool isOpen)
 {
     private int _answered = session.Answered;
     private int _attempts;
@@ -15,10 +16,13 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
     private int _waits;
     private long? _waitStart;
     private bool _isTrying;
-    private ConnectionFailure _cause = ConnectionFailure.Other;
+    private bool _isFirst = !isOpen;
+    private ConnectionFailure? _cause = isOpen ? ConnectionFailure.Other : null;
     private ConnectionFailure? _lastFailure;
 
-    public ConnectionStatus Status { get; private set; } = new ConnectionStatus.Connected();
+    public ConnectionStatus Status { get; private set; } = isOpen
+        ? new ConnectionStatus.Connected()
+        : new ConnectionStatus.Reconnecting(Cause: null, LastFailure: null, Attempt: 1, SecondsLeft: null);
 
     public bool IsTrying => _isTrying;
 
@@ -35,7 +39,8 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
         _answered = session.Answered;
         if (session.IsConnected)
         {
-            (_lastFailure, _waitStart, Status) = (null, null, new ConnectionStatus.Connected());
+            (_isFirst, _lastFailure, _waitStart, Status) = (false, null, null, new ConnectionStatus.Connected());
+            _cause ??= ConnectionFailure.Other;
             return null;
         }
 
@@ -44,6 +49,11 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
         {
             Status = new ConnectionStatus.Reconnecting(_cause, _lastFailure, _attempts, SecondsLeft: null);
             return null;
+        }
+
+        if (_isFirst)
+        {
+            return TimeSpan.Zero;
         }
 
         if (_waitStart is null)
@@ -66,7 +76,7 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
     public void BeginAttempt()
     {
         _attempts++;
-        (_isTrying, _waitStart) = (true, null);
+        (_isTrying, _isFirst, _waitStart) = (true, false, null);
     }
 
     public void EndAttempt(ConnectionFailure? failure) => (_isTrying, _lastFailure) = (false, failure);

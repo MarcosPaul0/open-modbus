@@ -27,6 +27,7 @@ public static class DependencyInjection
             .AddSingleton<ISerialPortList, SystemSerialPorts>()
             .AddSingleton<IModbusConnector, ModbusConnector>()
             .AddSingleton<INotificationService>(_ => new LinuxNotificationService())
+            .AddSingleton(_ => SystemStarts.OfThisSystem())
             .AddSingleton<IInstanceGuard, InstanceGuard>()
             .AddSingleton<ITrayPresence>(services => OperatingSystem.IsLinux()
                 ? new LinuxTrayPresence(DBusAddress.Session, services.GetRequiredService<TimeProvider>())

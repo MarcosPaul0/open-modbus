@@ -35,6 +35,12 @@ public abstract class ObserverTestBase : IAsyncLifetime
 
     private protected FakeConnection Connection => _connector.Connections[^1];
 
+    /// <summary>Why no connection opens, or null while they do.</summary>
+    protected ConnectionFailure? OpeningFailure
+    {
+        set => _connector.ConnectFailure = value;
+    }
+
     protected DeviceSession Session { get; }
 
     protected VariableObserver Observer { get; }

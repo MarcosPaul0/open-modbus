@@ -9,7 +9,8 @@ using OpenModbus.Desktop.Shell;
 
 namespace OpenModbus.Desktop;
 
-internal sealed partial class App(IServiceProvider services) : Avalonia.Application
+/// <param name="isBySystem">Whether the operating system started it, and not the user.</param>
+internal sealed partial class App(IServiceProvider services, bool isBySystem) : Avalonia.Application
 {
     // Without a reference it would stop to listen.
     private PosixSignalRegistration? _termination;
@@ -24,22 +25,28 @@ internal sealed partial class App(IServiceProvider services) : Avalonia.Applicat
             _ = services.GetRequiredService<AlertNotifier>();
             _ = services.GetRequiredService<NotificationClicks>();
             var window = new MainWindow { DataContext = services.GetRequiredService<MainWindowViewModel>() };
-            services.GetRequiredService<WindowPresence>().Attach(window);
+            var presence = services.GetRequiredService<WindowPresence>();
+            presence.Attach(window);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            desktop.MainWindow = window;
-            PrepareExit(desktop, StartTray());
+            var tray = services.GetRequiredService<ITrayPresence>();
+            PrepareExit(desktop, new(this, tray, services.GetRequiredService<TrayMenu>()));
+            var trayAnswered = tray.StartAsync();
+            if (isBySystem)
+            {
+                // Avalonia shows by itself the main window that it finds now.
+                window.Opened += (_, _) => desktop.MainWindow = window;
+                _ = presence.BeginHiddenAsync(trayAnswered);
+            }
+            else
+            {
+                desktop.MainWindow = window;
+            }
+
+            services.GetRequiredService<StartupConnection>().Begin(isBySystem);
             services.GetRequiredService<SingleInstance>().Serve();
         }
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    private TrayPresenter StartTray()
-    {
-        var tray = services.GetRequiredService<ITrayPresence>();
-        var presenter = new TrayPresenter(this, tray, services.GetRequiredService<TrayMenu>());
-        _ = tray.StartAsync();
-        return presenter;
     }
 
     private void PrepareExit(IClassicDesktopStyleApplicationLifetime desktop, TrayPresenter tray)
