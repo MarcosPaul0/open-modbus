@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Background;
+using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Notifications;
 using OpenModbus.Desktop.Composition;
@@ -23,21 +25,40 @@ internal sealed class ApplicationProcess : IDisposable
     private const string Scenario = "OPENMODBUS_TEST_SCENARIO";
     private const string Folder = "OPENMODBUS_TEST_FOLDER";
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("openmodbus-test-");
+    private readonly DirectoryInfo _folder;
+    private readonly bool _ownsFolder;
     private readonly Process _process;
 
-    public ApplicationProcess(string scenario)
+    /// <param name="running">Another one of the same user, which shares its configuration. Without it, this is the only one.</param>
+    public ApplicationProcess(string scenario, ApplicationProcess? running = null, params string[] arguments)
     {
-        var start = new ProcessStartInfo("dotnet", [typeof(ApplicationProcess).Assembly.Location]) { RedirectStandardOutput = true, RedirectStandardInput = true };
+        (_folder, _ownsFolder) = (running?._folder ?? Directory.CreateTempSubdirectory("openmodbus-test-"), running is null);
+        var start = new ProcessStartInfo("dotnet", [typeof(ApplicationProcess).Assembly.Location, .. arguments]) { RedirectStandardOutput = true, RedirectStandardInput = true, RedirectStandardError = true };
         (start.Environment[Scenario], start.Environment[Folder]) = (scenario, _folder.FullName);
         _process = Process.Start(start)!;
     }
 
     public int Id => _process.Id;
 
+    /// <summary>What it keeps on the disk.</summary>
+    public string Configuration => _folder.FullName;
+
     /// <summary>Waits until the scenario did its part.</summary>
-    public async Task UntilReadyAsync(CancellationToken cancellationToken) =>
-        Assert.Equal("ready", await _process.StandardOutput.ReadLineAsync(cancellationToken).AsTask().WaitAsync(_patience, cancellationToken));
+    public async Task UntilReadyAsync(CancellationToken cancellationToken) => Assert.Equal("ready", await ReadLineAsync(cancellationToken));
+
+    /// <summary>The next thing that it tells, or null when it ended.</summary>
+    public async Task<string?> ReadLineAsync(CancellationToken cancellationToken) =>
+        await _process.StandardOutput.ReadLineAsync(cancellationToken).AsTask().WaitAsync(_patience, cancellationToken);
+
+    /// <summary>Everything in its error output, after it ended.</summary>
+    public Task<string> ReadErrorsAsync(CancellationToken cancellationToken) => _process.StandardError.ReadToEndAsync(cancellationToken);
+
+    /// <summary>Ends it with no chance to do anything, as a crash does.</summary>
+    public void Kill()
+    {
+        _process.Kill();
+        _process.WaitForExit();
+    }
 
     /// <summary>Lets the scenario take its last step.</summary>
     public async Task GoOnAsync()
@@ -61,7 +82,10 @@ internal sealed class ApplicationProcess : IDisposable
         }
 
         _process.Dispose();
-        _folder.Delete(recursive: true);
+        if (_ownsFolder)
+        {
+            _folder.Delete(recursive: true);
+        }
     }
 
 #pragma warning disable CA2255 // The application must take the place of the test runner before it starts.
@@ -85,7 +109,7 @@ internal sealed class ApplicationProcess : IDisposable
         int code;
         using (var provider = CompositionRoot.Build(services))
         {
-            code = Program.Run([], provider, builder => builder.UseHeadless(new AvaloniaHeadlessPlatformOptions()).AfterSetup(_ => Start(scenario, provider)));
+            code = Program.Run(Environment.GetCommandLineArgs()[1..], provider, builder => builder.UseHeadless(new AvaloniaHeadlessPlatformOptions()).AfterSetup(_ => Start(scenario, provider)));
         }
 
         Environment.Exit(code);
@@ -106,6 +130,24 @@ internal sealed class ApplicationProcess : IDisposable
             case "typed changes":
                 shown.Connections.NewCommand.Execute(null);
                 shown.Connections.Editor!.Form.Name.Text = "Boiler";
+                break;
+            case "hidden window" when Avalonia.Application.Current!.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop:
+                desktop.MainWindow!.Close();
+
+                // The first time it explains itself and remembers that, which a test must not take for the work of another one.
+                while (!services.GetRequiredService<Workspace>().HasToldBackground)
+                {
+                    await Task.Delay(10);
+                }
+
+                await services.GetRequiredService<FinishWriting>().ExecuteAsync();
+                desktop.MainWindow.PropertyChanged += (_, change) =>
+                {
+                    if (change.Property == Visual.IsVisibleProperty)
+                    {
+                        Console.WriteLine(desktop.MainWindow.IsVisible ? "shown" : "hidden");
+                    }
+                };
                 break;
         }
 

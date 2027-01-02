@@ -24,6 +24,9 @@ internal abstract class Texts
     public abstract string Exit { get; }
     public abstract string GoesOnInTray { get; }
     public abstract string GoesOnInTrayHint { get; }
+
+    /// <summary>In the error output, when the application was started again.</summary>
+    public abstract string OtherInstanceSilent { get; }
     public abstract string OpenLogFolder { get; }
     public abstract string LogFolderHint { get; }
     public abstract string FolderNotOpened(string path);

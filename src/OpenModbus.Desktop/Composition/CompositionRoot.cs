@@ -87,6 +87,7 @@ internal static class CompositionRoot
             .AddSingleton<MainWindowViewModel>()
             .AddSingleton<BackgroundExplanation>()
             .AddSingleton<WindowPresence>()
+            .AddSingleton<SingleInstance>()
             .AddSingleton<NotificationClicks>()
             .AddSingleton<TrayMenu>()
             .AddSingleton<IExitDeadline, ProcessExitDeadline>()

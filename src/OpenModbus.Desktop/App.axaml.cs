@@ -28,6 +28,7 @@ internal sealed partial class App(IServiceProvider services) : Avalonia.Applicat
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.MainWindow = window;
             PrepareExit(desktop, StartTray());
+            services.GetRequiredService<SingleInstance>().Serve();
         }
 
         base.OnFrameworkInitializationCompleted();

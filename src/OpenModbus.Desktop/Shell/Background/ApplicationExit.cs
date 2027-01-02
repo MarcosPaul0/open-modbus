@@ -9,13 +9,14 @@ internal sealed class ApplicationExit
 {
     private readonly MainWindowViewModel _shown;
     private readonly WindowPresence _presence;
+    private readonly SingleInstance _instance;
     private readonly IExitDeadline _deadline;
     private bool _isAsking;
     private int _hasBegun;
 
-    public ApplicationExit(MainWindowViewModel shown, WindowPresence presence, ExitRequest request, IExitDeadline deadline)
+    public ApplicationExit(MainWindowViewModel shown, WindowPresence presence, SingleInstance instance, ExitRequest request, IExitDeadline deadline)
     {
-        (_shown, _presence, _deadline) = (shown, presence, deadline);
+        (_shown, _presence, _instance, _deadline) = (shown, presence, instance, deadline);
         request.Asked += (_, _) => _ = ExitAsync();
     }
 
@@ -98,6 +99,7 @@ internal sealed class ApplicationExit
         }
 
         _deadline.Start();
+        _instance.Stop();
         return true;
     }
 

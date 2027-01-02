@@ -81,6 +81,7 @@ src/
       Adapters/                   the portal of the Linux desktops
     Platform/                     what else each operating system offers
       Tray/                       whether the desktop shows icons in a tray
+      Instance/                   the application running only once for each user
     Logging/                      error log in a few files of limited size
       Adapters/
       Format/                     each entry as text

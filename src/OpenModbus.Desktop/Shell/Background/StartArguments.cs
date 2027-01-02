@@ -1,0 +1,10 @@
+namespace OpenModbus.Desktop.Shell;
+
+/// <summary>What the command line says.</summary>
+internal static class StartArguments
+{
+    /// <summary>The operating system adds it when it starts the application with the session of the user.</summary>
+    public const string BySystem = "--started-by-system";
+
+    public static bool AreBySystem(IEnumerable<string> arguments) => arguments.Contains(BySystem, StringComparer.Ordinal);
+}

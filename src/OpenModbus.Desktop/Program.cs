@@ -1,8 +1,10 @@
 using Avalonia;
 using Microsoft.Extensions.DependencyInjection;
+using OpenModbus.Application.Background;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Diagnostics;
 using OpenModbus.Desktop.Composition;
+using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Shell;
 
 namespace OpenModbus.Desktop;
@@ -19,6 +21,12 @@ internal static class Program
     /// <param name="choosePlatform">Tests run the whole application without a display.</param>
     internal static int Run(string[] args, IServiceProvider services, Func<AppBuilder, AppBuilder> choosePlatform)
     {
+        // Before the configuration, which belongs to the one that is running.
+        if (!SingleInstance.TryStart(services.GetRequiredService<IInstanceGuard>(), StartArguments.AreBySystem(args), services.GetRequiredService<Localizer>))
+        {
+            return 0;
+        }
+
         var log = services.GetRequiredService<IErrorLog>();
         AppDomain.CurrentDomain.UnhandledException += (_, crash) => Tell(log, crash);
 
