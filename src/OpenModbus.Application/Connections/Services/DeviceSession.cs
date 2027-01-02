@@ -40,6 +40,12 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
     /// <summary>Why the connection closed by itself. Null while it is open, and after the user closed it.</summary>
     public ConnectionFailure? Drop { get; private set; }
 
+    /// <summary>Why the last attempt to open a connection failed. Null after one that worked, and after the user gave up or closed it.</summary>
+    public ConnectionFailure? Refusal { get; private set; }
+
+    /// <summary>An attempt to open a connection failed, and <see cref="Refusal"/> tells why. It may come from any thread.</summary>
+    public event EventHandler? Refused;
+
     /// <summary>How many connections were opened so far.</summary>
     public int Opened { get; private set; }
 
@@ -269,6 +275,26 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
     /// <param name="provesDevice">Whether the device must answer before the connection counts as open.</param>
     private async Task<ConnectionFailure?> OpenAsync(ConnectionSettings settings, bool provesDevice, CancellationToken cancellationToken)
     {
+        ConnectionFailure? failure = ConnectionFailure.Other;
+        try
+        {
+            failure = await TryOpenAsync(settings, provesDevice, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Also when it ends in a way that nobody foresaw.
+            Refusal = failure is ConnectionFailure.Cancelled || cancellationToken.IsCancellationRequested ? null : failure;
+            if (Refusal is not null)
+            {
+                Refused?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        return failure;
+    }
+
+    private async Task<ConnectionFailure?> TryOpenAsync(ConnectionSettings settings, bool provesDevice, CancellationToken cancellationToken)
+    {
         switch (await connector.ConnectAsync(settings, cancellationToken).ConfigureAwait(false))
         {
             case ConnectOutcome.Failed(var failure):
@@ -375,7 +401,7 @@ public sealed class DeviceSession(IModbusConnector connector) : IDisposable
             if (_connection is null)
             {
                 // The user leaves a connection that had dropped.
-                Drop = cause is null ? null : Drop;
+                (Drop, Refusal) = cause is null ? (null, null) : (Drop, Refusal);
                 return false;
             }
 

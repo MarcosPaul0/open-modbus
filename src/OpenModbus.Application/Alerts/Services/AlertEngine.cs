@@ -37,6 +37,7 @@ public sealed class AlertEngine : IDisposable
         observer.StatusesChanged += OnStatusesChanged;
         device.ConnectionChanged += OnConnectionChanged;
         device.Answering += OnAnswering;
+        device.Refused += OnConnectionChanged;
     }
 
     /// <summary>What some alert is doing, or why it is not evaluated, may be another thing now. It may come from any thread, which must not wait for the one that hears of it.</summary>
@@ -71,13 +72,18 @@ public sealed class AlertEngine : IDisposable
         }
     }
 
-    /// <summary>Starts over with the alerts of a connection that was just opened. The observation must start after it.</summary>
-    public void Start(ConnectionProfile connection)
+    /// <summary>Starts over with the alerts of a connection. The observation must start after it.</summary>
+    /// <param name="isOpen">Whether it was just opened. Otherwise the communication counts as lost since now, until the device answers.</param>
+    public void Start(ConnectionProfile connection, bool isOpen = true)
     {
         lock (_gate)
         {
             Forget();
             Follow(connection);
+            if (!isOpen)
+            {
+                _communication.Await(Now());
+            }
         }
 
         // It may have dropped since it was opened.
@@ -119,6 +125,7 @@ public sealed class AlertEngine : IDisposable
         _observer.StatusesChanged -= OnStatusesChanged;
         _device.ConnectionChanged -= OnConnectionChanged;
         _device.Answering -= OnAnswering;
+        _device.Refused -= OnConnectionChanged;
         Stop();
     }
 

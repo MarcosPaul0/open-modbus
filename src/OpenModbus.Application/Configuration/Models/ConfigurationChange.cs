@@ -32,6 +32,11 @@ public sealed record ConfigurationChange
 
     public Language? Language { get; init; }
 
+    public LastOpenConnection? LastOpen { get; init; }
+
+    /// <summary>Stores that the user knows where the application goes when the window closes.</summary>
+    public bool ToldBackground { get; init; }
+
     /// <summary>What stores new profiles together with their variables and alerts, all of them or none.</summary>
     internal static ConfigurationChange Adding(IReadOnlyList<ConnectionProfile> profiles) => new()
     {

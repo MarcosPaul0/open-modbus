@@ -18,6 +18,12 @@ public sealed class Workspace(IConfigurationStore store, IErrorLog log) : IDispo
     /// <summary>The language that the user chose, or null while the one of the system is in use.</summary>
     public Language? Language { get; internal set; }
 
+    /// <summary>The connection on screen or, before the first one of this run, the one of the last run. Null while there is none.</summary>
+    public ProfileId? LastOpen { get; internal set; }
+
+    /// <summary>Whether the user was told that the application goes on without its window.</summary>
+    public bool HasToldBackground { get; internal set; }
+
     /// <summary>What was found when the application opened.</summary>
     public LoadOutcome Startup { get; private set; } = new LoadOutcome.Empty();
 
@@ -33,6 +39,8 @@ public sealed class Workspace(IConfigurationStore store, IErrorLog log) : IDispo
         {
             Profiles = Sort(loaded.Profiles);
             Language = loaded.Language;
+            LastOpen = loaded.LastOpen;
+            HasToldBackground = loaded.HasToldBackground;
         }
     }
 

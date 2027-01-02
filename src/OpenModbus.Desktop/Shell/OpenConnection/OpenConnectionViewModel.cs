@@ -34,10 +34,11 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         VariablesViewModel variables,
         ReadingViewModel reading,
         AlertsViewModel alerts,
+        ExitRequest exit,
         Questions questions,
         Localizer localizer)
     {
-        (_session, _reconnector, _observer, _engine, Variables, Reading, Alerts, _questions, _localizer) = (session, reconnector, observer, engine, variables, reading, alerts, questions, localizer);
+        (_session, _reconnector, _observer, _engine, Variables, Reading, Alerts, Exit, _questions, _localizer) = (session, reconnector, observer, engine, variables, reading, alerts, exit, questions, localizer);
         Screen = variables;
         localizer.PropertyChanged += (_, _) =>
         {
@@ -90,6 +91,8 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
     public AlertsViewModel Alerts { get; }
 
+    public ExitRequest Exit { get; }
+
     /// <summary>The open modal of any of the screens, or null.</summary>
     public object? Modal => (object?)Variables.Editor ?? Alerts.Editor;
 
@@ -108,42 +111,30 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     /// <summary>Whether there is a connection on screen that is not open.</summary>
     public bool IsDropped => !IsConnected;
 
-    public string ConnectionState => Status switch
-    {
-        ConnectionStatus.Connected => Texts.Connected,
-        ConnectionStatus.Reconnecting => Texts.Reconnecting,
-        _ => Texts.Disconnected,
-    };
+    public string ConnectionState => IsConnected ? Texts.Connected : Texts.Reconnecting;
 
-    public BadgeTone StateTone => Status switch
-    {
-        ConnectionStatus.Connected => BadgeTone.Success,
-        ConnectionStatus.Reconnecting => BadgeTone.Warning,
-        _ => BadgeTone.Error,
-    };
+    public BadgeTone StateTone => IsConnected ? BadgeTone.Success : BadgeTone.Warning;
 
-    public bool IsReconnecting => Status is ConnectionStatus.Reconnecting;
-
-    /// <summary>Why the connection dropped, or null when the screen below already tells it.</summary>
+    /// <summary>Why the connection dropped or never opened, or null when the screen below already tells it.</summary>
     public string? Notice => Status switch
     {
-        ConnectionStatus.Reconnecting(var cause, _, _, _) => Dropped(cause),
-        ConnectionStatus.Disconnected(var cause, _, _) => Dropped(cause),
+        ConnectionStatus.Reconnecting({ } cause, _, _, _) => Dropped(cause),
+        ConnectionStatus.Reconnecting(null, { } failure, _, _) => Texts.NotConnected(Name!, Reason(failure)),
         _ => null,
     };
 
     /// <summary>What is being done about it, or null while the connection is open.</summary>
     public string? Progress => Status switch
     {
-        ConnectionStatus.Reconnecting(_, _, var attempt, null) => Texts.RunningAttempt(attempt, ReconnectionWaits.MaxAttempts),
-        ConnectionStatus.Reconnecting(_, null, var attempt, { } seconds) => Texts.NextAttempt(attempt, ReconnectionWaits.MaxAttempts, seconds),
+        ConnectionStatus.Reconnecting(_, _, var attempt, null) => Texts.RunningAttempt(attempt),
+        ConnectionStatus.Reconnecting(_, null, var attempt, { } seconds) => Texts.NextAttempt(attempt, seconds),
+        ConnectionStatus.Reconnecting(null, _, var attempt, { } seconds) => Texts.NextAttempt(attempt, seconds),
         ConnectionStatus.Reconnecting(_, { } failure, var attempt, { } seconds) =>
-            $"{Texts.NotReconnected(Reason(failure))} {Texts.NextAttempt(attempt, ReconnectionWaits.MaxAttempts, seconds)}",
-        ConnectionStatus.Disconnected(_, var failure, var attempts) => Texts.AttemptsOver(attempts, Reason(failure)),
+            $"{Texts.NotReconnected(Reason(failure))} {Texts.NextAttempt(attempt, seconds)}",
         _ => null,
     };
 
-    private bool CanReconnect => !IsLeaving && Status is ConnectionStatus.Disconnected or ConnectionStatus.Reconnecting { SecondsLeft: not null };
+    private bool CanReconnect => !IsLeaving && Status is ConnectionStatus.Reconnecting { SecondsLeft: not null };
 
     /// <summary>One of the three screens below.</summary>
     [ObservableProperty]
@@ -168,14 +159,26 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         set => Show(value, Alerts);
     }
 
+    /// <summary>Whether the window is neither hidden nor minimized.</summary>
+    public bool IsWindowOnScreen
+    {
+        get;
+        set
+        {
+            field = value;
+            WatchAlerts();
+        }
+    } = true;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(ReconnectCommand))]
     private partial bool IsLeaving { get; set; }
 
     private bool IsStaying => !IsLeaving;
 
-    /// <summary>Starts over with a connection that was just opened. Nothing of the previous one may stay on screen.</summary>
-    public void Open(ConnectionProfile connection)
+    /// <summary>Starts over with a connection. Nothing of the previous one may stay on screen.</summary>
+    /// <param name="isOpen">Whether it was just opened. Otherwise it is opened in the background, for as long as it takes.</param>
+    public void Open(ConnectionProfile connection, bool isOpen = true)
     {
         _connection = connection;
         Reading.Open(connection);
@@ -184,9 +187,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
 
         // Before anything can trigger, because what happens while the alerts are not on screen counts as not seen.
         Screen = Variables;
-        _engine.Start(connection);
+        _engine.Start(connection, isOpen);
         _observer.Start(connection);
-        _reconnector.Start(connection);
+        _reconnector.Start(connection, isOpen);
         Refresh();
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Server));
@@ -202,21 +205,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             return;
         }
 
-        // First, because nothing that ends from now on is news.
-        _engine.Stop();
-        IsLeaving = true;
         try
         {
-            // Before the rest, because cancelling a read closes the connection, and leaving it is not a drop.
-            await _reconnector.StopAsync();
-            await Reading.StopAsync();
-            await _observer.StopAsync();
-
-            // Nothing may come between the last change and the list, which would miss it.
-            await Variables.WhenIdleAsync();
-            await Alerts.WhenIdleAsync();
-            _session.Disconnect();
-            Variables.Close();
+            await StopAsync();
         }
         finally
         {
@@ -224,6 +215,25 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         }
 
         Left?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Ends what runs over the connection and closes it. Without one on screen there is nothing to end.</summary>
+    public async Task StopAsync()
+    {
+        // First, because nothing that ends from now on is news.
+        _engine.Stop();
+        IsLeaving = true;
+
+        // Before the rest, because cancelling a read closes the connection, and leaving it is not a drop.
+        await _reconnector.StopAsync();
+        await Reading.StopAsync();
+        await _observer.StopAsync();
+
+        // Nothing may come between the last change and the list, which would miss it.
+        await Variables.WhenIdleAsync();
+        await Alerts.WhenIdleAsync();
+        _session.Disconnect();
+        Variables.Close();
     }
 
     /// <summary>Tries now to open the connection again. The values stay as they are until they are read again.</summary>
@@ -250,7 +260,6 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(ConnectionState));
         OnPropertyChanged(nameof(StateTone));
-        OnPropertyChanged(nameof(IsReconnecting));
         OnPropertyChanged(nameof(Notice));
         OnPropertyChanged(nameof(Progress));
     }
@@ -305,6 +314,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             Reading.Pause();
         }
 
-        Alerts.Session.Watch(value == Alerts);
+        WatchAlerts();
     }
+
+    /// <summary>Nobody sees the alerts behind a closed window, whatever its screen is.</summary>
+    private void WatchAlerts() => Alerts.Session.Watch(IsWindowOnScreen && ShowsAlerts);
 }

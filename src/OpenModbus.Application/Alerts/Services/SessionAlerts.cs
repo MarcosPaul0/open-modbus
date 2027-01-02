@@ -16,6 +16,12 @@ public sealed class SessionAlerts
     /// <summary>The list, or how many were not seen, is another one now. It may come from any thread.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Something triggered. It comes before <see cref="Changed"/>, on the thread that evaluates the alerts, which must
+    /// not wait for the one that hears of it.
+    /// </summary>
+    internal event EventHandler<AlertEvent>? Added;
+
     /// <summary>The newest first. Each change makes another list.</summary>
     public IReadOnlyList<AlertEvent> Events
     {
@@ -77,6 +83,7 @@ public sealed class SessionAlerts
             _unseen += alert.Delivery == Delivery.Notified && !_isWatched ? 1 : 0;
         }
 
+        Added?.Invoke(this, alert);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

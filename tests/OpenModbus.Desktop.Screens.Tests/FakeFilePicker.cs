@@ -10,6 +10,9 @@ internal sealed class FakeFilePicker : IFilePicker
 
     public bool IsUnavailable { get; set; }
 
+    /// <summary>Ends when the user chooses, which mostly is at once.</summary>
+    public Task Waits { get; set; } = Task.CompletedTask;
+
     public string? SuggestedName { get; private set; }
 
     public Task<string?> PickSaveAsync(string title, string suggestedName)
@@ -18,6 +21,9 @@ internal sealed class FakeFilePicker : IFilePicker
         return PickOpenAsync(title);
     }
 
-    public Task<string?> PickOpenAsync(string title) =>
-        IsUnavailable ? Task.FromException<string?>(new FilePickerUnavailableException()) : Task.FromResult(Choice);
+    public async Task<string?> PickOpenAsync(string title)
+    {
+        await Waits;
+        return IsUnavailable ? throw new FilePickerUnavailableException() : Choice;
+    }
 }

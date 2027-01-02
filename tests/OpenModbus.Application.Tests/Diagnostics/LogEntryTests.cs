@@ -1,6 +1,7 @@
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Diagnostics;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -14,11 +15,11 @@ public sealed class LogEntryTests
         Type[] allowed =
         [
             typeof(ProfileName), typeof(ConnectionSettings), typeof(ConnectionFailure), typeof(VariableName), typeof(ModbusArea), typeof(ModbusAddress),
-            typeof(StorageFailure), typeof(int), typeof(bool), typeof(byte), typeof(Exception),
+            typeof(StorageFailure), typeof(NotificationFailure), typeof(int), typeof(bool), typeof(byte), typeof(Exception),
         ];
         var entries = typeof(LogEntry).GetNestedTypes();
 
-        Assert.Equal(9, entries.Length);
+        Assert.Equal(10, entries.Length);
         Assert.Empty(entries.SelectMany(entry => entry.GetProperties()).Where(property => !allowed.Contains(property.PropertyType)).Select(property => $"{property.DeclaringType!.Name}.{property.Name}"));
     }
 }

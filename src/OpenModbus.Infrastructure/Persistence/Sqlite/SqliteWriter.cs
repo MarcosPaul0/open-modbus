@@ -53,6 +53,18 @@ internal static class SqliteWriter
                 "INSERT INTO preference (id, language) VALUES (1, $language) ON CONFLICT (id) DO UPDATE SET language = excluded.language",
                 ("$language", StoredTexts.Of(change.Language)));
         }
+
+        if (change.LastOpen is { } last)
+        {
+            connection.Execute(
+                "INSERT INTO preference (id, open_profile) VALUES (1, $open) ON CONFLICT (id) DO UPDATE SET open_profile = excluded.open_profile",
+                ("$open", StoredTexts.Of(last.Id)));
+        }
+
+        if (change.ToldBackground)
+        {
+            connection.Execute("INSERT INTO preference (id, told_background) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET told_background = 1");
+        }
     }
 
     private static void Put(SqliteConnection connection, ConnectionProfile profile)

@@ -28,9 +28,15 @@ internal static class SqliteReader
             throw new FormatException($"A stored alert does not suit the variables of its connection: {unsuited.Name.Value}");
         }
 
-        using var preferences = connection.Command("SELECT language FROM preference");
+        using var preferences = connection.Command($"SELECT language, {(version >= SqliteSchema.BackgroundVersion ? "open_profile, told_background" : "NULL, 0")} FROM preference");
         using var preference = preferences.ExecuteReader();
-        return new(profiles, preference.Read() && !preference.IsDBNull(0) ? StoredTexts.LanguageOf(preference.GetString(0)) : null);
+        return preference.Read()
+            ? new(profiles, preference.IsDBNull(0) ? null : StoredTexts.LanguageOf(preference.GetString(0)))
+            {
+                LastOpen = preference.IsDBNull(1) ? null : new ProfileId(Guid.Parse(preference.GetString(1))),
+                HasToldBackground = preference.GetBoolean(2),
+            }
+            : new(profiles, null);
     }
 
     /// <summary>Whether a variable does not fit in the largest request of its own connection.</summary>

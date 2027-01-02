@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:interaction="using:OpenModbus.Desktop.Interaction"
              xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
              xmlns:parts="using:OpenModbus.Desktop.Screens.Connections.Components"
              x:Class="OpenModbus.Desktop.Screens.Connections.ConnectionsView"
@@ -14,12 +15,13 @@
   </UserControl.Styles>
   <Panel>
     <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12" Margin="16" Classes.covered="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
         <TextBlock Name="ScreenTitle" Classes="title" Text="{Binding Texts.Connections}" VerticalAlignment="Center" />
         <ui:Button Grid.Column="1" Name="Settings" Variant="Outline" Content="{Binding Texts.Settings}" Command="{Binding OpenSettingsCommand}" />
         <ui:Button Grid.Column="2" Name="Import" Variant="Outline" Content="{Binding Texts.Import}" Command="{Binding ImportCommand}" />
         <ui:Button Grid.Column="3" Name="ExportAll" Variant="Outline" Content="{Binding Texts.ExportAll}" Command="{Binding ExportAllCommand}" />
         <ui:Button Grid.Column="4" Name="NewConnection" Content="{Binding Texts.NewConnection}" Command="{Binding NewCommand}" />
+        <interaction:ExitButton Grid.Column="5" DataContext="{Binding Exit}" />
       </Grid>
       <TextBlock Grid.Row="1"
                  Name="StartupNotice"

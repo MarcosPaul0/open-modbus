@@ -85,19 +85,18 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await UntilAsync(Waiting(attempt: 3, seconds: 4));
     }
 
-    [Fact(DisplayName = "LIVE-02 LIVE-16 after 20 attempts that fail it is disconnected, tells the last failure and contacts the server no more")]
-    public async Task GivesUp()
+    [Fact(DisplayName = "BACK-60 after 20 attempts that fail the others come every 30 s, without a limit, and the connection still opens")]
+    public async Task NeverGivesUp()
     {
         _connector.Failure = ConnectionFailure.Refused;
         await DropAsync();
-        await FailAsync(19);
-        _connector.Failure = ConnectionFailure.ConnectTimeout;
-        await _time.PassAsync(TimeSpan.FromSeconds(30));
+        await FailAsync(100);
 
-        await UntilAsync(new ConnectionStatus.Disconnected(ConnectionFailure.ClosedByServer, ConnectionFailure.ConnectTimeout, 20));
-        _time.Advance(TimeSpan.FromHours(10));
-        Assert.Equal(20, _connector.Attempts);
-        Assert.IsType<ConnectionStatus.Disconnected>(_reconnector.Status);
+        await UntilAsync(Waiting(attempt: 101, seconds: 30));
+        Assert.Equal(100, _connector.Attempts);
+        _connector.Failure = null;
+        await _time.PassAsync(TimeSpan.FromSeconds(30));
+        await UntilAsync(new ConnectionStatus.Connected());
     }
 
     [Fact(DisplayName = "LIVE-03 an answer starts the waits and the count again")]
@@ -118,7 +117,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
         await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ClosedByServer, null, 1, 1));
     }
 
-    [Fact(DisplayName = "LIVE-03 connections that open and drop without an answer go on with the longer waits and the same count, up to the limit")]
+    [Fact(DisplayName = "LIVE-03 connections that open and drop without an answer go on with the longer waits and the same count")]
     public async Task GoesOnWithoutAnswer()
     {
         await DropAsync();
@@ -130,7 +129,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
             await DropAsync();
         }
 
-        await UntilAsync(new ConnectionStatus.Disconnected(ConnectionFailure.ClosedByServer, ConnectionFailure.ClosedByServer, 20));
+        await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ClosedByServer, null, 21, 30));
     }
 
     [Fact(DisplayName = "LIVE-05 the user can try at once, and an attempt that fails counts and goes on with the next wait")]
@@ -150,33 +149,33 @@ public sealed class ReconnectorTests : IAsyncLifetime
         Assert.Equal(2, _connector.Attempts);
     }
 
-    [Fact(DisplayName = "LIVE-07 when the attempts are over the user starts 20 others, the first one at once and the next after 1 s")]
-    public async Task StartsAnotherSeries()
+    [Fact(DisplayName = "BACK-62 after 20 attempts the user still tries at once, and when that fails the count and the wait of 30 s go on")]
+    public async Task GoesOnAfterUser()
     {
         _connector.Failure = ConnectionFailure.Refused;
         await DropAsync();
         await FailAsync(20);
-        await UntilAsync(new ConnectionStatus.Disconnected(ConnectionFailure.ClosedByServer, ConnectionFailure.Refused, 20));
+        await UntilAsync(Waiting(attempt: 21, seconds: 30));
 
         await _reconnector.ReconnectNowAsync();
         Assert.Equal(21, _connector.Attempts);
-        await UntilAsync(Waiting(attempt: 2, seconds: 1));
+        await UntilAsync(Waiting(attempt: 22, seconds: 30));
 
         await FailAsync(19);
-        await UntilAsync(new ConnectionStatus.Disconnected(ConnectionFailure.ClosedByServer, ConnectionFailure.Refused, 20));
+        await UntilAsync(Waiting(attempt: 41, seconds: 30));
         Assert.Equal(40, _connector.Attempts);
     }
 
-    [Fact(DisplayName = "LIVE-07 a one-off read opens a connection that was given up, and a later drop is followed by a new series")]
+    [Fact(DisplayName = "LIVE-03 BACK-60 a one-off read opens the connection after 20 attempts, and a later drop starts the waits and the count again")]
     public async Task ReadOpensAgain()
     {
         _connector.Failure = ConnectionFailure.Refused;
         await DropAsync();
         await FailAsync(20);
-        await UntilAsync(new ConnectionStatus.Disconnected(ConnectionFailure.ClosedByServer, ConnectionFailure.Refused, 20));
+        await UntilAsync(Waiting(attempt: 21, seconds: 30));
 
         await _session.ReadAsync(_settings, _range, Token);
-        Assert.IsType<ConnectionStatus.Disconnected>(_reconnector.Status);
+        Assert.Equal(Waiting(attempt: 21, seconds: 30), _reconnector.Status);
         _connector.Failure = null;
         await _session.ReadAsync(_settings, _range, Token);
         Assert.Equal(new ConnectionStatus.Connected(), _reconnector.Status);
@@ -272,16 +271,16 @@ public sealed class ReconnectorTests : IAsyncLifetime
             _log.Entries);
     }
 
-    [Fact(DisplayName = "LIVE-60 the end of the attempts by the limit is in the log once, also when the user leaves afterwards")]
-    public async Task LogsLimit()
+    [Fact(DisplayName = "LIVE-60 BACK-60 only the return to the list ends the attempts in the log, however many were made")]
+    public async Task LogsOnlyReturn()
     {
         _connector.Failure = ConnectionFailure.Refused;
         await DropAsync();
         await FailAsync(20);
-        await UntilAsync(() => _log.Entries.Count == 3);
+        Assert.Equal(2, _log.Entries.Count);
         await _reconnector.StopAsync();
 
-        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, 20, IsByUser: false), _log.Entries[^1]);
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, 20), _log.Entries[^1]);
         Assert.Equal(3, _log.Entries.Count);
     }
 
@@ -296,7 +295,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
 
         await _reconnector.StopAsync();
 
-        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, attempts, IsByUser: true), _log.Entries[^1]);
+        Assert.Equal(new LogEntry.AttemptsEnded(_name, _settings, attempts), _log.Entries[^1]);
     }
 
     [Fact(DisplayName = "RTU-35 RTU-36 RTU-37 over a serial port an attempt that opens it counts as failed until the device answers")]
@@ -339,6 +338,50 @@ public sealed class ReconnectorTests : IAsyncLifetime
         Assert.Empty(_log.Entries);
     }
 
+    [Fact(DisplayName = "BACK-44 a connection that is not open yet is tried at once and then after 1 and 2 s, without a cause, and only its failures are in the log")]
+    public async Task OpensClosedConnection()
+    {
+        await StartClosedAsync(ConnectionFailure.Refused);
+
+        await UntilAsync(new ConnectionStatus.Reconnecting(Cause: null, ConnectionFailure.Refused, Attempt: 2, SecondsLeft: 1));
+        Assert.Equal(1, _connector.Attempts);
+        await FailAsync(seconds: 1);
+        await UntilAsync(new ConnectionStatus.Reconnecting(Cause: null, ConnectionFailure.Refused, Attempt: 3, SecondsLeft: 2));
+        _connector.Failure = null;
+        await _time.PassAsync(TimeSpan.FromSeconds(2));
+        await UntilAsync(new ConnectionStatus.Connected());
+
+        await UntilAsync(() => _log.Entries.Count == 2);
+        Assert.Equal([new LogEntry.AttemptFailed(_name, _settings, ConnectionFailure.Refused), new LogEntry.Reopened(_name, _settings, Attempts: 3)], _log.Entries);
+
+        // From now on it is like any other, and its first drop is in the log.
+        await DropAsync();
+        await UntilAsync(new ConnectionStatus.Reconnecting(ConnectionFailure.ClosedByServer, LastFailure: null, Attempt: 4, SecondsLeft: 4));
+        await UntilAsync(() => _log.Entries.Count == 3);
+        Assert.Equal(new LogEntry.Dropped(_name, _settings, ConnectionFailure.ClosedByServer), _log.Entries[^1]);
+    }
+
+    [Fact(DisplayName = "BACK-43 a connection that opens at the first attempt leaves nothing in the log")]
+    public async Task OpensAtOnce()
+    {
+        await StartClosedAsync(failure: null);
+
+        await UntilAsync(new ConnectionStatus.Connected());
+        await _reconnector.StopAsync();
+
+        Assert.Equal(1, _connector.Attempts);
+        Assert.Empty(_log.Entries);
+    }
+
+    /// <summary>Starts over as after a start by the system, with no connection open.</summary>
+    private async Task StartClosedAsync(ConnectionFailure? failure)
+    {
+        await _reconnector.StopAsync();
+        _session.Disconnect();
+        _connector.Failure = failure;
+        _reconnector.Start(new(ProfileId.New(), _name, _settings), isOpen: false);
+    }
+
     private static ConnectionFailure? LastFailure(int attempts) => attempts == 0 ? null : ConnectionFailure.Refused;
 
     private static ConnectionStatus Waiting(int attempt, int seconds) =>
@@ -360,7 +403,7 @@ public sealed class ReconnectorTests : IAsyncLifetime
         {
             var before = _connector.Attempts;
             await _time.PassAsync(TimeSpan.FromSeconds(seconds));
-            await UntilAsync(() => _connector.Attempts == before + 1 && _reconnector.Status is ConnectionStatus.Disconnected or ConnectionStatus.Reconnecting { SecondsLeft: not null });
+            await UntilAsync(() => _connector.Attempts == before + 1 && _reconnector.Status is ConnectionStatus.Reconnecting { SecondsLeft: not null });
         }
     }
 

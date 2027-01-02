@@ -13,6 +13,9 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
     private ConnectionStatus _status = new ConnectionStatus.Connected();
     private ConnectionFailure? _reason;
 
+    // Whether the log says that it is not open. The first attempt of a start may work, and then there is nothing to tell.
+    private bool _isTold;
+
     private ProfileName Name => connection.Name;
 
     private ConnectionSettings Server => connection.Settings;
@@ -22,7 +25,6 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
     {
         ConnectionStatus.Reconnecting { SecondsLeft: null } running => running.Attempt,
         ConnectionStatus.Reconnecting waiting => waiting.Attempt - 1,
-        ConnectionStatus.Disconnected ended => ended.Attempts,
         _ => 0,
     };
 
@@ -30,21 +32,19 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
     {
         switch (status)
         {
-            case ConnectionStatus.Connected when _status is not ConnectionStatus.Connected:
+            case ConnectionStatus.Connected when _isTold:
                 _entries.Add(new LogEntry.Reopened(Name, Server, AttemptsMade));
+                _isTold = false;
                 break;
             case ConnectionStatus.Reconnecting(var cause, var failure, _, _):
-                if (_status is ConnectionStatus.Connected)
+                if (cause is { } dropped && _status is not ConnectionStatus.Reconnecting { Cause: not null })
                 {
                     _reason = null;
-                    _entries.Add(new LogEntry.Dropped(Name, Server, cause));
+                    _isTold = true;
+                    _entries.Add(new LogEntry.Dropped(Name, Server, dropped));
                 }
 
                 TellFailure(failure);
-                break;
-            case ConnectionStatus.Disconnected(_, var failure, var attempts):
-                TellFailure(failure);
-                _entries.Add(new LogEntry.AttemptsEnded(Name, Server, attempts, IsByUser: false));
                 break;
         }
 
@@ -54,9 +54,9 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
     /// <summary>The user left the connection.</summary>
     public void Leave()
     {
-        if (_status is ConnectionStatus.Reconnecting)
+        if (_isTold)
         {
-            _entries.Add(new LogEntry.AttemptsEnded(Name, Server, AttemptsMade, IsByUser: true));
+            _entries.Add(new LogEntry.AttemptsEnded(Name, Server, AttemptsMade));
         }
     }
 
@@ -73,6 +73,7 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
         if (failure is { } reason && reason != _reason)
         {
             _reason = reason;
+            _isTold = true;
             _entries.Add(new LogEntry.AttemptFailed(Name, Server, reason));
         }
     }

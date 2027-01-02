@@ -19,13 +19,13 @@ public sealed class StoredConfigurationTests : StoreTestBase
         Assert.Equal([boiler, pump], loaded.Profiles.OrderBy(profile => profile.Name.Value));
     }
 
-    [Fact(DisplayName = "PROF-24 the configuration is a SQLite database with format version 5, a profile of type tcp and nothing else in the folder")]
+    [Fact(DisplayName = "PROF-24 BACK-47 the configuration is a SQLite database with format version 6, a profile of type tcp and nothing else in the folder")]
     public async Task HasFormatVersion()
     {
         await Open().WriteAsync(new() { Put = [Profile("Pump")] }, Token);
 
         Assert.Equal([DatabasePath], Directory.GetFiles(Folder.Path));
-        Assert.Equal(5L, Query("PRAGMA user_version"));
+        Assert.Equal(6L, Query("PRAGMA user_version"));
         Assert.Equal("tcp", Query("SELECT type FROM profile"));
     }
 
@@ -70,8 +70,10 @@ public sealed class StoredConfigurationTests : StoreTestBase
             CREATE TABLE preference (
               id INTEGER PRIMARY KEY CHECK (id = 1),
               selected_profile TEXT REFERENCES profile(id) ON DELETE SET NULL,
-              language TEXT) STRICT;
-            INSERT INTO preference VALUES (1, (SELECT id FROM profile), 'pt-BR');
+              language TEXT,
+              open_profile TEXT REFERENCES profile (id) ON DELETE SET NULL,
+              told_background INTEGER NOT NULL DEFAULT 0) STRICT;
+            INSERT INTO preference (id, selected_profile, language) VALUES (1, (SELECT id FROM profile), 'pt-BR');
             """);
 
         var loaded = Assert.IsType<LoadOutcome.Loaded>(await Open().LoadAsync(Token));

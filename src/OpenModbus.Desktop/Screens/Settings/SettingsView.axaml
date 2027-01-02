@@ -1,15 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:interaction="using:OpenModbus.Desktop.Interaction"
              xmlns:screen="using:OpenModbus.Desktop.Screens.Settings"
              x:Class="OpenModbus.Desktop.Screens.Settings.SettingsView"
              x:ClassModifier="internal"
              x:DataType="screen:SettingsViewModel">
   <StackPanel Spacing="12" Margin="16">
-    <StackPanel Orientation="Horizontal" Spacing="16">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
       <ui:Button Name="Back" Variant="Outline" Content="{Binding Texts.BackToConnections}" Command="{Binding BackCommand}" />
-      <TextBlock Name="ScreenTitle" Classes="title" Text="{Binding Texts.Settings}" VerticalAlignment="Center" />
-    </StackPanel>
+      <TextBlock Grid.Column="1" Name="ScreenTitle" Classes="title" Text="{Binding Texts.Settings}" VerticalAlignment="Center" />
+      <interaction:ExitButton Grid.Column="2" DataContext="{Binding Exit}" />
+    </Grid>
     <ui:Card>
       <StackPanel Spacing="16">
         <ui:Field Label="{Binding Texts.Language}" HorizontalAlignment="Left">
@@ -21,6 +23,14 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </ui:Field>
+        <StackPanel Spacing="8">
+          <CheckBox Name="StartsWithSystem" Content="{Binding Texts.StartWithSystem}" IsChecked="{Binding StartsWithSystem}" />
+          <TextBlock Classes="caption" Text="{Binding Texts.StartWithSystemHint}" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <ui:Button Name="SendTestNotification" Variant="Outline" Content="{Binding Texts.SendTestNotification}" Command="{Binding SendTestNotificationCommand}" />
+          <TextBlock Classes="caption" Text="{Binding Texts.SendTestNotificationHint}" TextWrapping="Wrap" />
+        </StackPanel>
         <StackPanel Spacing="8">
           <ui:Button Name="OpenLogFolder" Variant="Outline" Content="{Binding Texts.OpenLogFolder}" Command="{Binding OpenLogFolderCommand}" />
           <TextBlock Classes="caption" Text="{Binding Texts.LogFolderHint}" TextWrapping="Wrap" />

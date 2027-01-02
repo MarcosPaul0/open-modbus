@@ -9,12 +9,14 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Labs.Notifications" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Components/Ui/Fonts/**" />
+    <AvaloniaResource Include="Shell/Background/openmodbus.ico" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenModbus.Desktop.Screens.Tests" />

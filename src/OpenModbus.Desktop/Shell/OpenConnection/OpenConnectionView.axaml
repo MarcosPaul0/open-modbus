@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:interaction="using:OpenModbus.Desktop.Interaction"
              xmlns:shell="using:OpenModbus.Desktop.Shell"
              xmlns:reading="using:OpenModbus.Desktop.Screens.Reading"
              xmlns:variables="using:OpenModbus.Desktop.Screens.Variables"
@@ -18,7 +19,7 @@
   </UserControl.Styles>
   <Panel>
     <Grid RowDefinitions="Auto,Auto,*" Margin="16" Classes.covered="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="16">
         <ui:Button Name="Back" Variant="Outline" Content="{Binding Texts.BackToConnections}" Command="{Binding BackCommand}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1">
           <TextBlock Name="ConnectionName" Classes="title" Text="{Binding Name}" />
@@ -42,9 +43,10 @@
                   Name="ConnectionState"
                   Text="{Binding ConnectionState}"
                   Tone="{Binding StateTone}"
-                  IsBusy="{Binding IsReconnecting}"
+                  IsBusy="{Binding IsDropped}"
                   MinWidth="132"
                   VerticalAlignment="Center" />
+        <interaction:ExitButton Grid.Column="4" VerticalAlignment="Center" DataContext="{Binding Exit}" />
       </Grid>
       <!-- What happened to the connection concerns every screen. -->
       <Border Grid.Row="1" Name="DropNotice" Classes="notice" Margin="0,12,0,0" IsVisible="{Binding IsDropped}">

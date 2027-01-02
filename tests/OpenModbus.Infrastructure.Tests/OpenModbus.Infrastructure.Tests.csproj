@@ -5,4 +5,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="Notifications/isolated-bus.conf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

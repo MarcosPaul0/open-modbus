@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace OpenModbus.Desktop.Interaction;
@@ -25,5 +26,20 @@ internal sealed partial class Questions : ObservableObject
         {
             Current = null;
         }
+    }
+
+    /// <summary>Gives up the open question, if there is one, as if the user had. It ends after whoever asked went on.</summary>
+    public async Task WithdrawAsync()
+    {
+        if (Current is not { } question)
+        {
+            return;
+        }
+
+        question.ReplyCommand.Execute(Answer.Cancel);
+
+        // Whoever asked goes on with a higher priority than this one. Before that, a form still takes its own question
+        // as open, and would give the same answer to whoever asks it to close.
+        await Dispatcher.Yield(DispatcherPriority.Background);
     }
 }

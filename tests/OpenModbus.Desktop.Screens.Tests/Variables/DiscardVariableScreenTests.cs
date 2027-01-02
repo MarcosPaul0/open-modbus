@@ -7,10 +7,10 @@ namespace OpenModbus.Desktop.Screens.Tests.Variables;
 
 public sealed class DiscardVariableScreenTests
 {
-    [AvaloniaTheory(DisplayName = "VAR-16 Cancel, Escape and closing the window ask about each kind of change, and Keep editing returns to it")]
+    [AvaloniaTheory(DisplayName = "VAR-16 Cancel, Escape and Exit ask about each kind of change, and Keep editing returns to it")]
     [InlineData("Cancel", "name")]
     [InlineData("Escape", "name")]
-    [InlineData("Close", "name")]
+    [InlineData("Exit", "name")]
     [InlineData("Cancel", "area")]
     [InlineData("Cancel", "base")]
     [InlineData("Cancel", "observed")]
@@ -29,14 +29,15 @@ public sealed class DiscardVariableScreenTests
 
         Leave(run, way);
         await run.AnswerAsync("AnswerConfirm");
+        await run.UntilAsync(() => way == "Exit" ? run.HasEnded : !run.IsEditingVariable);
         Assert.False(run.IsEditingVariable && run.Window.IsVisible);
         Assert.Equal("Level", Assert.Single(Assert.Single(run.Stored).Variables).Name.Value);
     }
 
-    [AvaloniaTheory(DisplayName = "VAR-16 Cancel, Escape and closing the window ask nothing when nothing changed, also after a value is typed back")]
+    [AvaloniaTheory(DisplayName = "VAR-16 Cancel, Escape and Exit ask nothing when nothing changed, also after a value is typed back")]
     [InlineData("Cancel")]
     [InlineData("Escape")]
-    [InlineData("Close")]
+    [InlineData("Exit")]
     public async Task LeavesAtOnce(string way)
     {
         using var run = await OpenEditAsync();
@@ -46,6 +47,7 @@ public sealed class DiscardVariableScreenTests
         Leave(run, way);
 
         Assert.False(run.IsAsking);
+        await run.UntilAsync(() => way == "Exit" ? run.HasEnded : !run.IsEditingVariable);
         Assert.False(run.IsEditingVariable && run.Window.IsVisible);
     }
 
@@ -95,7 +97,7 @@ public sealed class DiscardVariableScreenTests
                 run.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
                 break;
             default:
-                run.Window.Close();
+                run.Exit();
                 break;
         }
 

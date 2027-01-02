@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Alerts;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
@@ -12,9 +13,32 @@ internal sealed class EnglishTexts : Texts
 {
     public override string Connections => "Connections";
     public override string Language => "Language";
+    public override string OpenWindow => "Open";
+    public override string Exit => "Exit";
+    public override string GoesOnInTray => "OpenModbus is still running";
+    public override string GoesOnInTrayHint => "It stays in the system tray, reading and notifying. To end it, choose Exit in the menu of its icon";
+    public override string OtherInstanceSilent => "OpenModbus is already running, but it does not answer. End it and try again";
     public override string OpenLogFolder => "Open log folder";
     public override string LogFolderHint => "Drops of the connection, refused variables and other errors, without the values read";
     public override string FolderNotOpened(string path) => $"The folder could not be opened. It is at {path}";
+    public override string StartWithSystem => "Start with the system";
+    public override string StartWithSystemHint => "OpenModbus starts in the tray when you sign in, and goes on with the connection that was open";
+    public override string SystemStartNotChanged(bool isEnabled) => isEnabled
+        ? "Could not turn on the start with the system: the system refused it"
+        : "Could not turn off the start with the system: the system refused it";
+    public override string SendTestNotification => "Send test notification";
+    public override string SendTestNotificationHint => "Shows whether the alerts can call you through this system";
+    public override string TestNotification => "Test notification";
+    public override string TestNotificationHint => "The alerts of OpenModbus will appear like this";
+    public override string NotificationAccepted => "The system accepted the notification. If it did not appear, look at the notification settings of the system";
+    public override string NotificationNotSent(NotificationFailure failure) => failure switch
+    {
+        NotificationFailure.Unavailable => "The notification was not sent: this system has no notification service now",
+        NotificationFailure.Refused => "The notification was not sent: the system refused it",
+        NotificationFailure.NoAnswer => "The notification was not sent: the system did not answer in time",
+        _ => throw new ArgumentOutOfRangeException(nameof(failure)),
+    };
+    public override string NotificationsMissing => "Notifications are not reaching you. What triggers still goes to the list below";
     public override string Settings => "Settings";
     public override string Host => "Host";
     public override string Port => "Port";
@@ -41,7 +65,6 @@ internal sealed class EnglishTexts : Texts
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Connected";
     public override string Reconnecting => "Reconnecting";
-    public override string Disconnected => "Disconnected";
     public override string Disconnect => "Disconnect";
     public override string Connect => "Connect";
     public override string BackToConnections => "← Connections";
@@ -149,9 +172,8 @@ internal sealed class EnglishTexts : Texts
     protected override string DateFormat => "MM/dd/yyyy";
     public override string Reconnect => "Reconnect";
     public override string NotReconnected(string reason) => $"Could not reconnect. {reason}.";
-    public override string NextAttempt(int attempt, int limit, int seconds) => $"Attempt {attempt} of {limit} in {seconds} s";
-    public override string RunningAttempt(int attempt, int limit) => $"Attempt {attempt} of {limit}: waiting for the server…";
-    public override string AttemptsOver(int attempts, string reason) => $"{attempts} attempts were made. The last one failed: {reason}.";
+    public override string NextAttempt(int attempt, int seconds) => $"Attempt {attempt} in {seconds} s";
+    public override string RunningAttempt(int attempt) => $"Attempt {attempt}: waiting for the server…";
     public override string Dropped(string reason) => $"The connection was closed. {reason}.";
     public override string DroppedBy(string variable, string reason) => $"The connection dropped while \"{variable}\" was being read. {reason}.";
     public override string DroppedByGroup(string addresses, string reason) => $"The connection dropped while {addresses} were being read. {reason}.";
@@ -249,6 +271,12 @@ internal sealed class EnglishTexts : Texts
     protected override string InAlerts(string names) => $"In alerts: {names}";
     protected override string ActiveAlerts(string names) => $"Active: {names}";
 
+    public override string CommunicationLost => "Communication lost";
+    public override string CommunicationRestored => "Communication restored";
+    public override string OtherAlerts(int count) => $"{count} other alerts triggered";
+    public override string OtherAlertsHint => "See them in Alerts";
+    protected override string AndMore(int count) => $"and {count} more";
+    protected override string AtTime(string fact, string time) => $"{fact} at {time}";
     public override string CommunicationAlert => "Communication";
     public override string EditCommunicationAlert => "Edit communication alert";
     public override string NewsLabel => "What to tell";

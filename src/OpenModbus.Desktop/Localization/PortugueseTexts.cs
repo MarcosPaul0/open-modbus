@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Alerts;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
@@ -12,9 +13,32 @@ internal sealed class PortugueseTexts : Texts
 {
     public override string Connections => "Conexões";
     public override string Language => "Idioma";
+    public override string OpenWindow => "Abrir";
+    public override string Exit => "Sair";
+    public override string GoesOnInTray => "O OpenModbus continua em execução";
+    public override string GoesOnInTrayHint => "Ele fica na bandeja do sistema, lendo e avisando. Para encerrar, escolha Sair no menu do ícone";
+    public override string OtherInstanceSilent => "O OpenModbus já está em execução, mas não responde. Encerre-o e tente de novo";
     public override string OpenLogFolder => "Abrir pasta do log";
     public override string LogFolderHint => "Quedas da conexão, variáveis recusadas e outros erros, sem os valores lidos";
     public override string FolderNotOpened(string path) => $"Não foi possível abrir a pasta. Ela fica em {path}";
+    public override string StartWithSystem => "Iniciar com o sistema";
+    public override string StartWithSystemHint => "O OpenModbus inicia na bandeja quando você entra no sistema e continua com a conexão que estava aberta";
+    public override string SystemStartNotChanged(bool isEnabled) => isEnabled
+        ? "Não foi possível ativar o início com o sistema: o sistema recusou"
+        : "Não foi possível desativar o início com o sistema: o sistema recusou";
+    public override string SendTestNotification => "Enviar notificação de teste";
+    public override string SendTestNotificationHint => "Mostra se os alertas conseguem chamar você por este sistema";
+    public override string TestNotification => "Notificação de teste";
+    public override string TestNotificationHint => "Os alertas do OpenModbus vão aparecer assim";
+    public override string NotificationAccepted => "O sistema aceitou a notificação. Se ela não apareceu, veja as configurações de notificação do sistema";
+    public override string NotificationNotSent(NotificationFailure failure) => failure switch
+    {
+        NotificationFailure.Unavailable => "A notificação não foi enviada: este sistema está sem serviço de notificações",
+        NotificationFailure.Refused => "A notificação não foi enviada: o sistema a recusou",
+        NotificationFailure.NoAnswer => "A notificação não foi enviada: o sistema não respondeu a tempo",
+        _ => throw new ArgumentOutOfRangeException(nameof(failure)),
+    };
+    public override string NotificationsMissing => "As notificações não estão chegando até você. O que dispara continua indo para a lista abaixo";
     public override string Settings => "Configurações";
     public override string Host => "Host";
     public override string Port => "Porta";
@@ -41,7 +65,6 @@ internal sealed class PortugueseTexts : Texts
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Conectada";
     public override string Reconnecting => "Reconectando";
-    public override string Disconnected => "Desconectada";
     public override string Disconnect => "Desconectar";
     public override string Connect => "Conectar";
     public override string BackToConnections => "← Conexões";
@@ -149,9 +172,8 @@ internal sealed class PortugueseTexts : Texts
     protected override string DateFormat => "dd/MM/yyyy";
     public override string Reconnect => "Reconectar";
     public override string NotReconnected(string reason) => $"Não foi possível reconectar. {reason}.";
-    public override string NextAttempt(int attempt, int limit, int seconds) => $"Tentativa {attempt} de {limit} em {seconds} s";
-    public override string RunningAttempt(int attempt, int limit) => $"Tentativa {attempt} de {limit}: aguardando o servidor…";
-    public override string AttemptsOver(int attempts, string reason) => $"Foram feitas {attempts} tentativas. A última falhou: {reason}.";
+    public override string NextAttempt(int attempt, int seconds) => $"Tentativa {attempt} em {seconds} s";
+    public override string RunningAttempt(int attempt) => $"Tentativa {attempt}: aguardando o servidor…";
     public override string Dropped(string reason) => $"A conexão foi encerrada. {reason}.";
     public override string DroppedBy(string variable, string reason) => $"A conexão caiu ao ler \"{variable}\". {reason}.";
     public override string DroppedByGroup(string addresses, string reason) => $"A conexão caiu ao ler {addresses}. {reason}.";
@@ -249,6 +271,12 @@ internal sealed class PortugueseTexts : Texts
     protected override string InAlerts(string names) => $"Nos alertas: {names}";
     protected override string ActiveAlerts(string names) => $"Ativos: {names}";
 
+    public override string CommunicationLost => "Comunicação perdida";
+    public override string CommunicationRestored => "Comunicação restabelecida";
+    public override string OtherAlerts(int count) => $"Outros {count} alertas dispararam";
+    public override string OtherAlertsHint => "Veja em Alertas";
+    protected override string AndMore(int count) => $"e mais {count}";
+    protected override string AtTime(string fact, string time) => $"{fact} às {time}";
     public override string CommunicationAlert => "Comunicação";
     public override string EditCommunicationAlert => "Editar alerta de comunicação";
     public override string NewsLabel => "O que avisar";

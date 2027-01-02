@@ -8,7 +8,14 @@ public abstract record LoadOutcome
     {
     }
 
-    public sealed record Loaded(IReadOnlyList<ConnectionProfile> Profiles, Language? Language) : LoadOutcome;
+    public sealed record Loaded(IReadOnlyList<ConnectionProfile> Profiles, Language? Language) : LoadOutcome
+    {
+        /// <summary>The connection that was open when the application last ended, in any way, or null.</summary>
+        public ProfileId? LastOpen { get; init; }
+
+        /// <summary>Whether the user was told that the application goes on without its window.</summary>
+        public bool HasToldBackground { get; init; }
+    }
 
     /// <summary>Nothing was ever stored.</summary>
     public sealed record Empty : LoadOutcome;

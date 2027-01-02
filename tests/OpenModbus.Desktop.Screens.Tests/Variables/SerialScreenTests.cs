@@ -184,7 +184,7 @@ public sealed class SerialScreenTests : IDisposable
         Assert.Equal([$"The connection dropped while \"Level\" was being read. {Port}{PortName} disappeared."], run.TextsOf("DropReason"));
         Assert.Equal(("7", "Out of date", "Reconnecting"), (run.ValueOf("Level"), run.StateOf("Level"), State(run)));
         await run.ReconnectAsync();
-        Assert.Equal([$"Could not reconnect. {Port}{PortName} does not exist. Attempt 2 of 20 in 2 s"], run.TextsOf("ReconnectProgress"));
+        Assert.Equal([$"Could not reconnect. {Port}{PortName} does not exist. Attempt 2 in 2 s"], run.TextsOf("ReconnectProgress"));
     }
 
     [AvaloniaFact(DisplayName = "RTU-38 RTU-39 a port that does not exist, is in use or is forbidden has its own message, with its name")]

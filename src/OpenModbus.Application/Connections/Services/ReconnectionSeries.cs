@@ -6,9 +6,9 @@ namespace OpenModbus.Application.Connections;
 /// Which attempt comes next and when. It has no lock of its own:
 /// <see cref="Reconnector"/> uses every member under its lock.
 /// </summary>
-internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider time)
+/// <param name="isOpen">Whether the connection was just opened. Otherwise the first attempt comes at once.</param>
+internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider time, bool isOpen)
 {
-    private int _opened = session.Opened;
     private int _answered = session.Answered;
     private int _attempts;
 
@@ -16,11 +16,13 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
     private int _waits;
     private long? _waitStart;
     private bool _isTrying;
-    private bool _hasGivenUp;
-    private ConnectionFailure _cause = ConnectionFailure.Other;
+    private bool _isFirst = !isOpen;
+    private ConnectionFailure? _cause = isOpen ? ConnectionFailure.Other : null;
     private ConnectionFailure? _lastFailure;
 
-    public ConnectionStatus Status { get; private set; } = new ConnectionStatus.Connected();
+    public ConnectionStatus Status { get; private set; } = isOpen
+        ? new ConnectionStatus.Connected()
+        : new ConnectionStatus.Reconnecting(Cause: null, LastFailure: null, Attempt: 1, SecondsLeft: null);
 
     public bool IsTrying => _isTrying;
 
@@ -29,15 +31,16 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
     public TimeSpan? Look()
     {
         // A device that answered was really there, and so what comes now is another problem.
-        if (session.Answered != _answered || (_hasGivenUp && session.Opened != _opened))
+        if (session.Answered != _answered)
         {
             StartOver();
         }
 
-        (_opened, _answered) = (session.Opened, session.Answered);
+        _answered = session.Answered;
         if (session.IsConnected)
         {
-            (_lastFailure, _waitStart, Status) = (null, null, new ConnectionStatus.Connected());
+            (_isFirst, _lastFailure, _waitStart, Status) = (false, null, null, new ConnectionStatus.Connected());
+            _cause ??= ConnectionFailure.Other;
             return null;
         }
 
@@ -48,11 +51,9 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
             return null;
         }
 
-        if (_attempts >= ReconnectionWaits.MaxAttempts)
+        if (_isFirst)
         {
-            _hasGivenUp = true;
-            Status = new ConnectionStatus.Disconnected(_cause, _lastFailure ?? _cause, _attempts);
-            return null;
+            return TimeSpan.Zero;
         }
 
         if (_waitStart is null)
@@ -74,16 +75,11 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
 
     public void BeginAttempt()
     {
-        if (_hasGivenUp)
-        {
-            StartOver();
-        }
-
         _attempts++;
-        (_isTrying, _waitStart) = (true, null);
+        (_isTrying, _isFirst, _waitStart) = (true, false, null);
     }
 
     public void EndAttempt(ConnectionFailure? failure) => (_isTrying, _lastFailure) = (false, failure);
 
-    private void StartOver() => (_attempts, _waits, _waitStart, _hasGivenUp, _lastFailure) = (0, 0, null, false, null);
+    private void StartOver() => (_attempts, _waits, _waitStart, _lastFailure) = (0, 0, null, null);
 }

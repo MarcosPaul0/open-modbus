@@ -4,8 +4,8 @@ using OpenModbus.Domain.Connections;
 namespace OpenModbus.Application.Connections;
 
 /// <summary>
-/// Opens the connection on screen again whenever it drops, in the background, until
-/// the attempts are over. Then it waits for the user.
+/// Opens the connection on screen again whenever it drops, in the background, and
+/// insists until it opens or the user leaves it.
 /// </summary>
 public sealed class Reconnector : IDisposable
 {
@@ -31,8 +31,9 @@ public sealed class Reconnector : IDisposable
 
     public ConnectionStatus Status { get; private set; } = new ConnectionStatus.Connected();
 
-    /// <summary>Starts to look after a connection that was just opened. The previous one must have been stopped.</summary>
-    public void Start(ConnectionProfile connection)
+    /// <summary>Starts to look after a connection. The previous one must have been stopped.</summary>
+    /// <param name="isOpen">Whether it was just opened. Otherwise this opens it, and insists as after a drop.</param>
+    public void Start(ConnectionProfile connection, bool isOpen = true)
     {
         if (!_loop.IsCompleted)
         {
@@ -41,7 +42,7 @@ public sealed class Reconnector : IDisposable
 
         lock (_gate)
         {
-            (_series, _journal) = (new(_session, _time), new(connection));
+            (_series, _journal) = (new(_session, _time, isOpen), new(connection));
         }
 
         Look();

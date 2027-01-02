@@ -2,6 +2,7 @@ using System.Globalization;
 using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
@@ -13,11 +14,34 @@ namespace OpenModbus.Desktop.Localization;
 /// <summary>Every text of the interface. A language that misses one does not compile.</summary>
 internal abstract class Texts
 {
+    // A notification has little room.
+    private const int MostNamed = 3;
+
     public abstract string Connections { get; }
     public abstract string Language { get; }
+    /// <summary>In the tray, where it brings the window back.</summary>
+    public abstract string OpenWindow { get; }
+    public abstract string Exit { get; }
+    public abstract string GoesOnInTray { get; }
+    public abstract string GoesOnInTrayHint { get; }
+
+    /// <summary>In the error output, when the application was started again.</summary>
+    public abstract string OtherInstanceSilent { get; }
     public abstract string OpenLogFolder { get; }
     public abstract string LogFolderHint { get; }
     public abstract string FolderNotOpened(string path);
+    public abstract string StartWithSystem { get; }
+    public abstract string StartWithSystemHint { get; }
+    public abstract string SystemStartNotChanged(bool isEnabled);
+    public abstract string SendTestNotification { get; }
+    public abstract string SendTestNotificationHint { get; }
+    public abstract string TestNotification { get; }
+    public abstract string TestNotificationHint { get; }
+    public abstract string NotificationAccepted { get; }
+    public abstract string NotificationNotSent(NotificationFailure failure);
+
+    /// <summary>What the alerts show while the notifications fail.</summary>
+    public abstract string NotificationsMissing { get; }
     public abstract string Settings { get; }
     public abstract string Host { get; }
     public abstract string Port { get; }
@@ -36,7 +60,6 @@ internal abstract class Texts
     public abstract string Timeout { get; }
     public abstract string Connected { get; }
     public abstract string Reconnecting { get; }
-    public abstract string Disconnected { get; }
     public abstract string Disconnect { get; }
     public abstract string Connect { get; }
     public abstract string BackToConnections { get; }
@@ -163,9 +186,8 @@ internal abstract class Texts
     protected abstract string DateFormat { get; }
     public abstract string Reconnect { get; }
     public abstract string NotReconnected(string reason);
-    public abstract string NextAttempt(int attempt, int limit, int seconds);
-    public abstract string RunningAttempt(int attempt, int limit);
-    public abstract string AttemptsOver(int attempts, string reason);
+    public abstract string NextAttempt(int attempt, int seconds);
+    public abstract string RunningAttempt(int attempt);
     public abstract string Dropped(string reason);
     public abstract string DroppedBy(string variable, string reason);
 
@@ -268,6 +290,26 @@ internal abstract class Texts
         return time < TimeSpan.FromSeconds(1) ? "0 s" : string.Join(' ', parts.Where(part => part.Count > 0).Select(part => $"{part.Count} {part.Unit}"));
     }
 
+    /// <summary>The titles of the notifications about the communication, whose alert has no name.</summary>
+    public abstract string CommunicationLost { get; }
+    public abstract string CommunicationRestored { get; }
+    public abstract string OtherAlerts(int count);
+    public abstract string OtherAlertsHint { get; }
+    protected abstract string AndMore(int count);
+    protected abstract string AtTime(string fact, string time);
+
+    /// <summary>What happened to a connection and when, in one line of a notification.</summary>
+    public string Told(string connection, string fact, DateTimeOffset local) => AtTime($"{connection} · {fact}", Moment(local, isToday: true));
+
+    /// <summary>The value of each variable that made an alert trigger, and how many are left out when there are many.</summary>
+    /// <param name="met">The conditions that are true.</param>
+    public string ValuesOf(IEnumerable<ConditionSnapshot> met)
+    {
+        List<string> values = [.. met.DistinctBy(condition => condition.Variable).Select(condition => $"{condition.Variable} = {ValueOf(condition.Value!, condition.Display)}")];
+        var named = string.Join(", ", values.Take(MostNamed));
+        return values.Count > MostNamed ? $"{named} {AndMore(values.Count - MostNamed)}" : named;
+    }
+
     /// <summary>Why the user was not called when an alert triggered, or null when nothing stood in the way.</summary>
     public abstract string? NotDelivered(Delivery delivery);
 
@@ -319,7 +361,9 @@ internal abstract class Texts
     public string ConditionFound(ConditionSnapshot condition) => $"{Condition(condition.Variable, condition.Comparison, condition.Display?.Unit)} · {ValueFound(condition)}";
 
     private string ValueFound(ConditionSnapshot condition) =>
-        condition.Value is { } value ? WithUnit(ValueFormat.Show(value, condition.Display, Numbers), condition.Display?.Unit, " ", "") + " · " + ResultOf(condition.IsTrue) : NoCurrentValue;
+        condition.Value is { } value ? ValueOf(value, condition.Display) + " · " + ResultOf(condition.IsTrue) : NoCurrentValue;
+
+    private string ValueOf(VariableValue value, NumberDisplay? display) => WithUnit(ValueFormat.Show(value, display, Numbers), display?.Unit, " ", "");
 
     private string ResultOf(bool? isTrue) => isTrue switch
     {

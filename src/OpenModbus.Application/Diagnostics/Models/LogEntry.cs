@@ -1,5 +1,6 @@
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -20,9 +21,8 @@ public abstract record LogEntry
     /// <param name="Attempts">How many were made. None when something else opened it.</param>
     public sealed record Reopened(ProfileName Connection, ConnectionSettings Server, int Attempts) : LogEntry;
 
-    /// <summary>The connection stays closed.</summary>
-    /// <param name="IsByUser">Whether the user left it, and the limit was not reached.</param>
-    public sealed record AttemptsEnded(ProfileName Connection, ConnectionSettings Server, int Attempts, bool IsByUser) : LogEntry;
+    /// <summary>The user left the connection while it was closed.</summary>
+    public sealed record AttemptsEnded(ProfileName Connection, ConnectionSettings Server, int Attempts) : LogEntry;
 
     public sealed record VariableRefused(ProfileName Connection, VariableName Variable, ModbusArea Area, ModbusAddress Address, byte Code) : LogEntry;
 
@@ -31,6 +31,9 @@ public abstract record LogEntry
     public sealed record ConfigurationNotRead(StorageFailure Reason) : LogEntry;
 
     public sealed record ConfigurationNotStored(StorageFailure Reason) : LogEntry;
+
+    /// <summary>The first one that did not reach the user since another did.</summary>
+    public sealed record NotificationNotSent(NotificationFailure Reason) : LogEntry;
 
     /// <summary>An error that nobody foresaw ended the application.</summary>
     /// <param name="Error">Its message must not be written, because it may repeat a value.</param>
