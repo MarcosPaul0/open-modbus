@@ -13,6 +13,8 @@ internal sealed class EnglishTexts : Texts
 {
     public override string Connections => "Connections";
     public override string Language => "Language";
+    public override string OpenWindow => "Open";
+    public override string Exit => "Exit";
     public override string OpenLogFolder => "Open log folder";
     public override string LogFolderHint => "Drops of the connection, refused variables and other errors, without the values read";
     public override string FolderNotOpened(string path) => $"The folder could not be opened. It is at {path}";

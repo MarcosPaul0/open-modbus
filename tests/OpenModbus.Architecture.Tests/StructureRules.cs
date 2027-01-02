@@ -23,6 +23,7 @@ internal static partial class StructureRules
         ["Persistence"] = ["Sqlite", "Json"],
         ["Logging"] = ["Adapters", "Format"],
         ["Notifications"] = ["Adapters"],
+        ["Platform"] = ["Tray"],
     };
 
     // What the formats of a technology share stays beside their folders.

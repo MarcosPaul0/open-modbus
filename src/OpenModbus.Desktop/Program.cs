@@ -13,12 +13,18 @@ internal static class Program
     public static int Main(string[] args)
     {
         using var services = CreateServices();
+        return Run(args, services, builder => builder.UsePlatformDetect().UseNotifications());
+    }
+
+    /// <param name="choosePlatform">Tests run the whole application without a display.</param>
+    internal static int Run(string[] args, IServiceProvider services, Func<AppBuilder, AppBuilder> choosePlatform)
+    {
         var log = services.GetRequiredService<IErrorLog>();
         AppDomain.CurrentDomain.UnhandledException += (_, crash) => Tell(log, crash);
 
         // No window exists yet, so nothing freezes while the configuration is read.
         services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
-        return CreateAppBuilder(services).UsePlatformDetect().UseNotifications().StartWithClassicDesktopLifetime(args);
+        return choosePlatform(CreateAppBuilder(services)).StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>Leaves the cause of the end in the log, which is all that can still be done.</summary>

@@ -83,7 +83,7 @@ public sealed class LanguageScreenTests
         Assert.Equal(["Enviado: 5000"], run.TextsOf("PART_Hint"));
     }
 
-    [AvaloniaTheory(DisplayName = "PROF-21 the chosen language returns, whatever the language of the system is, also when the window closes at once")]
+    [AvaloniaTheory(DisplayName = "PROF-21 the chosen language returns, whatever the language of the system is, also on an exit at once")]
     [InlineData("en-US", Portuguese, "Conexões")]
     [InlineData("pt-BR", English, "Connections")]
     public void RemembersChoice(string systemLanguage, int chosen, string title)
@@ -93,7 +93,7 @@ public sealed class LanguageScreenTests
         {
             run.OpenSettings();
             run.Choose("Language", chosen);
-            run.Window.Close();
+            run.Exit();
         }
 
         using var again = new ScreenRun(systemLanguage, folder);

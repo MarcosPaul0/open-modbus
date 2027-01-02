@@ -90,38 +90,39 @@ public sealed class DiscardScreenTests
         Assert.False(run.IsEditing);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-14 closing the window with typed changes asks, and Keep editing keeps it open")]
+    [AvaloniaFact(DisplayName = "PROF-14 BACK-31 Exit with typed changes asks, and Keep editing keeps it open")]
     public async Task ClosingAsks()
     {
         using var run = await OpenChangedAsync();
 
-        run.Window.Close();
+        run.Exit();
         Assert.Equal(["Discard the changes?", "What you typed was not saved."], run.Question);
-        run.Window.Close();
+        run.Exit();
         Assert.True(run.Window.IsVisible);
         await run.AnswerAsync("AnswerCancel");
 
         Assert.True(run.Window.IsVisible);
         Assert.Equal("99", run.Form[3]);
-        run.Window.Close();
+        run.Exit();
         Assert.True(run.IsAsking);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-14 the window closes after Discard, without the changes")]
+    [AvaloniaFact(DisplayName = "PROF-14 BACK-31 the application ends after Discard, without the changes")]
     public async Task ClosesAfterDiscard()
     {
         using var folder = new TemporaryFolder();
         using var run = await OpenChangedAsync(folder);
 
-        run.Window.Close();
+        run.Exit();
         await run.AnswerAsync("AnswerConfirm");
+        await run.UntilEndedAsync();
 
         Assert.False(run.Window.IsVisible);
         using var again = new ScreenRun(folder: folder);
         Assert.Equal("1", again.FormOf("Boiler")[3]);
     }
 
-    [AvaloniaTheory(DisplayName = "PROF-14 closing the window without typed changes asks nothing, with the modal open or not")]
+    [AvaloniaTheory(DisplayName = "PROF-14 BACK-31 Exit without typed changes asks nothing, with the modal open or not")]
     [InlineData(true)]
     [InlineData(false)]
     public async Task ClosesWithoutChanges(bool withModal)
@@ -133,12 +134,13 @@ public sealed class DiscardScreenTests
             run.OpenEdit("Boiler");
         }
 
-        run.Window.Close();
+        run.Exit();
+        await run.UntilEndedAsync();
 
         Assert.False(run.Window.IsVisible);
     }
 
-    [AvaloniaFact(DisplayName = "PROF-14 closing the window while Cancel waits for a test to stop asks only once")]
+    [AvaloniaFact(DisplayName = "PROF-14 Exit while Cancel waits for a test to stop asks only once")]
     public async Task AsksOnce()
     {
         using var run = await OpenChangedAsync();
@@ -148,14 +150,28 @@ public sealed class DiscardScreenTests
         var test = run.Editor.TestCommand.ExecutionTask!;
 
         run.Click("CancelEdit");
-        run.Window.Close();
+        run.Exit();
         await test;
-        Assert.True(run.IsAsking);
+        await run.UntilAsync(() => run.IsAsking);
         await run.AnswerAsync("AnswerCancel");
 
         Assert.False(run.IsAsking);
         Assert.True(run.Window.IsVisible);
         Assert.Equal("99", run.Form[3]);
+    }
+
+    [AvaloniaFact(DisplayName = "BACK-31 Exit while Cancel is asking about the typed changes asks for the application, and Discard ends it")]
+    public async Task ExitTakesOverQuestion()
+    {
+        using var run = await OpenChangedAsync();
+        run.Click("CancelEdit");
+        Assert.True(run.IsAsking);
+
+        run.Exit();
+        await run.UntilAsync(() => run.IsAsking);
+        await run.AnswerAsync("AnswerConfirm");
+
+        await run.UntilEndedAsync();
     }
 
     private static void Leave(ScreenRun run, bool withEscape)

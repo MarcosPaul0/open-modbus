@@ -27,10 +27,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
         IFolderOpener folders,
         NotificationSender notifications,
         NotificationWriter writer,
+        ExitRequest exit,
         OperationMessage message,
         Localizer localizer)
     {
-        (_setLanguage, _log, _folders, _notifications, _writer, Message, _localizer) = (setLanguage, log, folders, notifications, writer, message, localizer);
+        (_setLanguage, _log, _folders, _notifications, _writer, Exit, Message, _localizer) = (setLanguage, log, folders, notifications, writer, exit, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -44,6 +45,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public Texts Texts => _localizer.Texts;
 
     public OperationMessage Message { get; }
+
+    public ExitRequest Exit { get; }
 
     public IReadOnlyList<LanguageOption> Languages { get; } =
     [

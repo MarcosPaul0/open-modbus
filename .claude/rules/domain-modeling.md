@@ -19,6 +19,7 @@ The contexts are folders in Domain and Application, not separate projects.
 | Reading | Read plan, grouping, limits, schedule, estimated load | RF-17, RF-21 |
 | Alerts | Rules, conditions, hysteresis, silencing, alert events | RF-23 to RF-28, RF-30, RF-31 |
 | Notifications | What the operating system tells the user of an alert; only in Application | RF-29 |
+| Background | What the application needs to go on without a window; only in Application | RF-32 to RF-35 |
 
 ## Building blocks
 

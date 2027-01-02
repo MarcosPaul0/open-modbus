@@ -46,6 +46,7 @@ internal static class CompositionRoot
                 services.GetRequiredService<NotificationWriter>().WriteOthers))
             .AddSingleton<IFilePicker, WindowFilePicker>()
             .AddSingleton<IFolderOpener, WindowFolderOpener>()
+            .AddSingleton<ExitRequest>()
             .AddTransient<OperationMessage>()
             .AddSingleton<Questions>()
             .AddSingleton<Func<ConnectionProfile?, ConnectionEditorViewModel>>(services => connection => new(
@@ -83,7 +84,11 @@ internal static class CompositionRoot
             .AddSingleton<OpenConnectionViewModel>()
             .AddSingleton<ReadingViewModel>()
             .AddSingleton<SettingsViewModel>()
-            .AddSingleton<MainWindowViewModel>();
+            .AddSingleton<MainWindowViewModel>()
+            .AddSingleton<WindowPresence>()
+            .AddSingleton<TrayMenu>()
+            .AddSingleton<IExitDeadline, ProcessExitDeadline>()
+            .AddSingleton<ApplicationExit>();
 
     /// <summary>Fails here, before any window opens, when a registration is incomplete.</summary>
     public static ServiceProvider Build(IServiceCollection services) =>

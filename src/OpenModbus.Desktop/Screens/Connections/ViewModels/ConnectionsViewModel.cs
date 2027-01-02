@@ -24,6 +24,8 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     private readonly Localizer _localizer;
     private Task _action = Task.CompletedTask;
     private IReadOnlyList<ConnectionProfile> _listed = [];
+    private bool _isPicking;
+    private bool _isStopped;
 
     public ConnectionsViewModel(
         Workspace workspace,
@@ -34,12 +36,13 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         DeviceSession session,
         Func<ConnectionProfile?, ConnectionEditorViewModel> createEditor,
         IFilePicker files,
+        ExitRequest exit,
         Questions questions,
         OperationMessage message,
         Localizer localizer)
     {
         (_workspace, _duplicateProfile, _removeProfile, _importProfiles, _exportProfiles) = (workspace, duplicateProfile, removeProfile, importProfiles, exportProfiles);
-        (_session, _createEditor, _files, _questions, Message, _localizer) = (session, createEditor, files, questions, message, localizer);
+        (_session, _createEditor, _files, Exit, _questions, Message, _localizer) = (session, createEditor, files, exit, questions, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -57,6 +60,8 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     public Texts Texts => _localizer.Texts;
 
     public OperationMessage Message { get; }
+
+    public ExitRequest Exit { get; }
 
     /// <summary>Every saved connection, by name.</summary>
     [ObservableProperty]
@@ -122,6 +127,8 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
 
         switch (failure)
         {
+            case null when _isStopped:
+                break;
             case null:
                 Connected?.Invoke(this, connection);
                 break;
@@ -199,7 +206,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         string? path;
         try
         {
-            path = await _files.PickOpenAsync(Texts.Import);
+            path = await PickAsync(() => _files.PickOpenAsync(Texts.Import));
         }
         catch (FilePickerUnavailableException)
         {
@@ -231,7 +238,7 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
         string? path;
         try
         {
-            path = await _files.PickSaveAsync(title, suggestedName);
+            path = await PickAsync(() => _files.PickSaveAsync(title, suggestedName));
         }
         catch (FilePickerUnavailableException)
         {
@@ -258,11 +265,32 @@ internal sealed partial class ConnectionsViewModel : ObservableObject
     private static string FileNameOf(ProfileName name) =>
         string.Concat(name.Value.Select(letter => char.IsControl(letter) || "<>:\"/\\|?*".Contains(letter) ? '_' : letter));
 
-    /// <summary>Ends when nothing is being written, in the list or in the modal.</summary>
+    /// <summary>Ends when nothing is being written, in the list or in the modal. A file picker that is open writes nothing.</summary>
     public async Task WhenIdleAsync()
     {
-        await _action;
+        await (_isPicking ? Task.CompletedTask : _action);
         await (Editor?.SaveCommand.ExecutionTask ?? Task.CompletedTask);
+    }
+
+    /// <summary>Gives up a connection that is being opened, and hands over no other.</summary>
+    public async Task StopAsync()
+    {
+        _isStopped = true;
+        ConnectCommand.Cancel();
+        await (ConnectCommand.ExecutionTask ?? Task.CompletedTask);
+    }
+
+    private async Task<string?> PickAsync(Func<Task<string?>> pick)
+    {
+        _isPicking = true;
+        try
+        {
+            return await pick();
+        }
+        finally
+        {
+            _isPicking = false;
+        }
     }
 
     private async Task OpenEditorAsync(ConnectionProfile? connection)

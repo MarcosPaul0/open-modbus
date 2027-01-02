@@ -19,6 +19,9 @@ internal abstract class Texts
 
     public abstract string Connections { get; }
     public abstract string Language { get; }
+    /// <summary>In the tray, where it brings the window back.</summary>
+    public abstract string OpenWindow { get; }
+    public abstract string Exit { get; }
     public abstract string OpenLogFolder { get; }
     public abstract string LogFolderHint { get; }
     public abstract string FolderNotOpened(string path);

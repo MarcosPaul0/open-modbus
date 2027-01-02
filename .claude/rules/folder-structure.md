@@ -65,6 +65,8 @@ src/
       Ports/
       Models/
       Enums/
+    Background/                   what the application needs from the desktop to go on without a window
+      Ports/
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       connections over FluentModbus
@@ -77,6 +79,8 @@ src/
       Json/                       file of exported profiles
     Notifications/                operating system notifications
       Adapters/                   the portal of the Linux desktops
+    Platform/                     what else each operating system offers
+      Tray/                       whether the desktop shows icons in a tray
     Logging/                      error log in a few files of limited size
       Adapters/
       Format/                     each entry as text
@@ -85,9 +89,10 @@ src/
     App.axaml                     theme and main window creation
     Composition/                  composition root, the only user of Infrastructure
     Shell/                        main window: which screen it shows, questions, the file picker and the folder opener
+      Background/                 the hidden window, the icon in the tray and the way out
       Notifications/              notifications of Windows and macOS, over a library of Avalonia
       OpenConnection/             frame of the open connection, around its screens
-    Interaction/                  what several screens use to talk to the user: fields, messages and questions
+    Interaction/                  what several screens use to talk to the user: fields, messages, questions and the exit
     Localization/                 every text, in pt-BR and en-US
     Components/
       Ui/                         generic parts, one folder per component

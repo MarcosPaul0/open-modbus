@@ -34,10 +34,11 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         VariablesViewModel variables,
         ReadingViewModel reading,
         AlertsViewModel alerts,
+        ExitRequest exit,
         Questions questions,
         Localizer localizer)
     {
-        (_session, _reconnector, _observer, _engine, Variables, Reading, Alerts, _questions, _localizer) = (session, reconnector, observer, engine, variables, reading, alerts, questions, localizer);
+        (_session, _reconnector, _observer, _engine, Variables, Reading, Alerts, Exit, _questions, _localizer) = (session, reconnector, observer, engine, variables, reading, alerts, exit, questions, localizer);
         Screen = variables;
         localizer.PropertyChanged += (_, _) =>
         {
@@ -89,6 +90,8 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     public ReadingViewModel Reading { get; }
 
     public AlertsViewModel Alerts { get; }
+
+    public ExitRequest Exit { get; }
 
     /// <summary>The open modal of any of the screens, or null.</summary>
     public object? Modal => (object?)Variables.Editor ?? Alerts.Editor;
@@ -184,21 +187,9 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
             return;
         }
 
-        // First, because nothing that ends from now on is news.
-        _engine.Stop();
-        IsLeaving = true;
         try
         {
-            // Before the rest, because cancelling a read closes the connection, and leaving it is not a drop.
-            await _reconnector.StopAsync();
-            await Reading.StopAsync();
-            await _observer.StopAsync();
-
-            // Nothing may come between the last change and the list, which would miss it.
-            await Variables.WhenIdleAsync();
-            await Alerts.WhenIdleAsync();
-            _session.Disconnect();
-            Variables.Close();
+            await StopAsync();
         }
         finally
         {
@@ -206,6 +197,25 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         }
 
         Left?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Ends what runs over the connection and closes it. Without one on screen there is nothing to end.</summary>
+    public async Task StopAsync()
+    {
+        // First, because nothing that ends from now on is news.
+        _engine.Stop();
+        IsLeaving = true;
+
+        // Before the rest, because cancelling a read closes the connection, and leaving it is not a drop.
+        await _reconnector.StopAsync();
+        await Reading.StopAsync();
+        await _observer.StopAsync();
+
+        // Nothing may come between the last change and the list, which would miss it.
+        await Variables.WhenIdleAsync();
+        await Alerts.WhenIdleAsync();
+        _session.Disconnect();
+        Variables.Close();
     }
 
     /// <summary>Tries now to open the connection again. The values stay as they are until they are read again.</summary>

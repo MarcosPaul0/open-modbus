@@ -112,10 +112,10 @@ public sealed class AlertScreenTests
         await run.AnswerAsync("AnswerCancel");
     }
 
-    [AvaloniaTheory(DisplayName = "ALERT-02 leaving the form of an alert asks only when something typed would be lost, also when the window closes")]
+    [AvaloniaTheory(DisplayName = "ALERT-02 leaving the form of an alert asks only when something typed would be lost, also on exit")]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AsksBeforeDiscarding(bool closesWindow)
+    public async Task AsksBeforeDiscarding(bool exits)
     {
         using var run = await OpenAsync();
         run.Pick("NewAlert");
@@ -131,14 +131,15 @@ public sealed class AlertScreenTests
 
         Leave();
         await run.AnswerAsync("AnswerConfirm");
+        await run.UntilAsync(() => exits ? run.HasEnded : !run.IsEditingAlert);
         Assert.False(run.IsEditingAlert && run.Window.IsVisible);
         Assert.Empty(run.Stored[0].Alerts);
 
         void Leave()
         {
-            if (closesWindow)
+            if (exits)
             {
-                run.Window.Close();
+                run.Exit();
             }
             else
             {

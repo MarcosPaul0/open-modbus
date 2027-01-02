@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Components/Ui/Fonts/**" />
+    <AvaloniaResource Include="Shell/Background/openmodbus.ico" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenModbus.Desktop.Screens.Tests" />

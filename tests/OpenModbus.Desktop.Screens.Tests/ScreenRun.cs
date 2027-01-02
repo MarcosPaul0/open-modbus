@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Alerts;
+using OpenModbus.Application.Background;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Notifications;
@@ -39,6 +40,7 @@ internal sealed class ScreenRun : IDisposable
     private readonly ServiceProvider _services;
     private readonly TemporaryFolder? _ownFolder;
     private readonly SemaphoreSlim _observed = new(0);
+    private readonly TrayPresenter _presenter;
 
     /// <param name="systemLanguage">The language of the operating system. Tests must not depend on the real one.</param>
     /// <param name="folder">The configuration to open. Without one, the application opens for the first time.</param>
@@ -47,7 +49,7 @@ internal sealed class ScreenRun : IDisposable
         _ownFolder = folder is null ? new() : null;
         Folder = folder ?? _ownFolder!;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
-        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders).AddSingleton<ISerialPortList>(Ports).AddSingleton<INotificationService>(Notifications);
+        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders).AddSingleton<ISerialPortList>(Ports).AddSingleton<INotificationService>(Notifications).AddSingleton<ITrayPresence>(Tray).AddSingleton<IExitDeadline>(Deadline);
         var connector = services.Single(service => service.ServiceType == typeof(IModbusConnector)).ImplementationType!;
         services.AddSingleton(provider => new HeldConnector((IModbusConnector)ActivatorUtilities.CreateInstance(provider, connector)));
         services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
@@ -59,6 +61,13 @@ internal sealed class ScreenRun : IDisposable
         _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();
         Reading.PropertyChanged += (_, _) => _observed.Release();
         Window = new MainWindow { DataContext = _services.GetRequiredService<MainWindowViewModel>() };
+        _services.GetRequiredService<WindowPresence>().Attach(Window);
+        _presenter = new(Avalonia.Application.Current!, Tray, _services.GetRequiredService<TrayMenu>());
+        _services.GetRequiredService<ApplicationExit>().Ended += (_, _) =>
+        {
+            HasEnded = true;
+            _observed.Release();
+        };
         Window.Show();
     }
 
@@ -73,6 +82,20 @@ internal sealed class ScreenRun : IDisposable
     public FakeSerialPorts Ports { get; } = new();
 
     public FakeNotificationService Notifications { get; } = new();
+
+    public FakeTray Tray { get; } = new();
+
+    public FakeExitDeadline Deadline { get; } = new();
+
+    public TrayIcon TrayIcon => _presenter.Icon;
+
+    /// <summary>The items of the icon in the tray, from the top.</summary>
+    public IReadOnlyList<NativeMenuItem> TrayItems => [.. TrayIcon.Menu!.Items.Cast<NativeMenuItem>()];
+
+    /// <summary>Whether the application ended, in an orderly way.</summary>
+    public bool HasEnded { get; private set; }
+
+    public SessionAlerts Triggered => _services.GetRequiredService<SessionAlerts>();
 
     /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
     public ObservedTime Time { get; } = new();
@@ -803,17 +826,43 @@ internal sealed class ScreenRun : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Chooses an item of the tray by its position.</summary>
+    public void PickInTray(int index)
+    {
+        var item = TrayItems[index];
+        Assert.True(item.IsEnabled);
+        item.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Exits from the tray, which a modal does not cover.</summary>
+    public void Exit() => PickInTray(2);
+
+    /// <summary>Waits for the end that <see cref="Exit"/> asked for.</summary>
+    public Task UntilEndedAsync() => UntilAsync(() => HasEnded);
+
+    /// <summary>Closes the window as the user does.</summary>
+    public void CloseWindow()
+    {
+        Window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     public void Dispose()
     {
-        Questions.Current?.ReplyCommand.Execute(Answer.Cancel);
-        Window.Close();
-        for (var limit = Stopwatch.StartNew(); Window.IsVisible && limit.Elapsed < TimeSpan.FromSeconds(10);)
+        if (!HasEnded)
+        {
+            _ = _services.GetRequiredService<ApplicationExit>().ExitAsync();
+        }
+
+        for (var limit = Stopwatch.StartNew(); !HasEnded && limit.Elapsed < TimeSpan.FromSeconds(10);)
         {
             // What a test typed and did not save is not worth a question.
             Questions.Current?.ReplyCommand.Execute(Answer.Confirm);
             Dispatcher.UIThread.RunJobs();
         }
 
+        _presenter.Dispose();
         Server.Dispose();
         _services.Dispose();
         _ownFolder?.Dispose();
