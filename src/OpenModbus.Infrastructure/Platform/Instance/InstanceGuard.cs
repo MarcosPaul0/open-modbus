@@ -27,6 +27,10 @@ internal sealed class InstanceGuard(ConfigurationFolder folder, TimeProvider tim
     private readonly string _name = $"openmodbus-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder.Path))))[..16]}";
     private Mutex? _mutex;
 
+    // The installer for Windows looks for this name, in packaging/windows/openmodbus.iss, and changes no file while it exists.
+    private const string RunningName = "OpenModbusRunning";
+    private Mutex? _running;
+
     // Without a folder of its own, the pipe would be in the temporary one, which may differ between two sessions of the user.
     internal string PipeName => OperatingSystem.IsWindows() ? _name : $"/tmp/{_name}";
 
@@ -35,12 +39,12 @@ internal sealed class InstanceGuard(ConfigurationFolder folder, TimeProvider tim
         try
         {
             _mutex ??= new Mutex(false, _name, new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
-            return _mutex.WaitOne(TimeSpan.Zero);
+            return Announce(_mutex.WaitOne(TimeSpan.Zero));
         }
         catch (AbandonedMutexException)
         {
             // The last one ended without freeing it, and now it belongs to this one.
-            return true;
+            return Announce(true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
         {
@@ -88,7 +92,21 @@ internal sealed class InstanceGuard(ConfigurationFolder folder, TimeProvider tim
         }
     }
 
-    public void Dispose() => _mutex?.Dispose();
+    public void Dispose()
+    {
+        _mutex?.Dispose();
+        _running?.Dispose();
+    }
+
+    private bool Announce(bool isFirst)
+    {
+        if (isFirst && OperatingSystem.IsWindows())
+        {
+            _running ??= new Mutex(false, RunningName);
+        }
+
+        return isFirst;
+    }
 
     private async Task AnswerOneAsync(Func<Task> show, CancellationToken cancellationToken)
     {
