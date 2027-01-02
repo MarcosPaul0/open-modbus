@@ -112,6 +112,20 @@ public sealed partial class ReleaseWorkflowTests
         Assert.Contains($"]({path})", Read("README.md"));
     }
 
+    [Fact(DisplayName = "REL-30 the check of the installer uses a temporary folder that exists in the Git Bash of Windows")]
+    public async Task WindowsCheckHasTemporaryFolder()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Only bash is needed.");
+        var choice = Read("packaging/windows/check.sh").Split('\n').Single(line => line.Contains("temporary=", StringComparison.Ordinal));
+        using var process = Process.Start(new ProcessStartInfo("bash", ["-c", $"unset TMPDIR; {choice}; echo $temporary"])
+        {
+            RedirectStandardOutput = true,
+            Environment = { ["OS"] = "Windows_NT" },
+        })!;
+
+        Assert.Equal("/tmp", (await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).Trim());
+    }
+
     private static IEnumerable<string> Commands(string job) =>
         ((YamlSequenceNode)Map(_jobs, job).Children["steps"]).Children.Cast<YamlMappingNode>()
             .Where(step => Keys(step).Contains("run")).Select(step => Text(step, "run"));

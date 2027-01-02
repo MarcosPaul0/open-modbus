@@ -46,4 +46,6 @@ O Modbus RTU precisa de acesso à porta serial. Adicione seu usuário ao grupo d
 
 Saia do OpenModbus, pela janela ou pelo ícone da bandeja, e instale a versão nova por cima da antiga. As conexões, as variáveis e os alertas continuam lá.
 
+O nome do AppImage inclui a versão: depois de atualizar, desative e ative "Iniciar com o sistema" de novo.
+
 Eles também ficam quando você remove o OpenModbus. Para apagá-los, apague a pasta `%APPDATA%\OpenModbus` no Windows ou `~/.config/OpenModbus` no Linux.

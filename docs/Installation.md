@@ -46,4 +46,6 @@ Modbus RTU needs access to the serial port. Add your user to the group that owns
 
 Exit OpenModbus, in its window or in its tray icon, and install the new version over the old one. Your connections, variables and alerts stay.
 
+The name of an AppImage has its version: after an update, turn "Start with the system" off and on again.
+
 They also stay when you remove OpenModbus. To delete them too, delete the folder `%APPDATA%\OpenModbus` on Windows or `~/.config/OpenModbus` on Linux.

@@ -32,7 +32,7 @@ app="$local_data/Programs/OpenModbus" program="$local_data/Programs/OpenModbus/O
 run_key='HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
 uninstall_key='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B0E5E2B-6C0B-4B6B-9C1E-3F0B6E0D7A51}_is1'
 value_of() { run reg query "$1" /v "$2" 2> /dev/null | tr -d '\r' | sed -n 's/^.*REG_SZ *//p'; }
-is_running() { run tasklist 2> /dev/null | grep -qi 'OpenModbus.Desktop'; }
+is_running() { run tasklist 2> /dev/null | grep -i 'OpenModbus.Desktop' > /dev/null; }
 start() { run "$program" "$@" > "$log" 2>&1 & }
 until_window() {
   for _ in $(seq 120); do has_window && return; sleep 0.5; done
@@ -96,4 +96,6 @@ for _ in $(seq 40); do [[ -e $program ]] || break; sleep 0.25; done
 [[ ! -e $program && ! -e "$roaming/Microsoft/Windows/Start Menu/Programs/OpenModbus.lnk" ]] || fail "the removal left the program"
 [[ -z $(value_of "$run_key" OpenModbus) ]] || fail "the removal left the start with the system"
 echo "REL-24 the removal also removes the start with the system"
+# Only what is still there comes back, so that a lost file is missed.
+rm -f "$configuration"/*.*
 cp "$mine"/*.* "$configuration/"

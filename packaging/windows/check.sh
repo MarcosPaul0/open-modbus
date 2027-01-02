@@ -7,7 +7,9 @@ set -euo pipefail
 version=$1 packages=$(cd "$2" && pwd)
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-work=$(mktemp -d "${TMPDIR:-/var/tmp}/openmodbus-check.XXXXXX")
+# Git Bash has no /var/tmp.
+if [[ ${OS:-} == Windows_NT ]]; then temporary=/tmp; else temporary=${TMPDIR:-/var/tmp}; fi
+work=$(mktemp -d "$temporary/openmodbus-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 next="${version%.*}.$((${version##*.} + 1))"
