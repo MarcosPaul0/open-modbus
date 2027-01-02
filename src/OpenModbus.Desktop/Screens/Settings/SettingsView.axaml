@@ -35,6 +35,7 @@
           <ui:Button Name="OpenLogFolder" Variant="Outline" Content="{Binding Texts.OpenLogFolder}" Command="{Binding OpenLogFolderCommand}" />
           <TextBlock Classes="caption" Text="{Binding Texts.LogFolderHint}" TextWrapping="Wrap" />
         </StackPanel>
+        <TextBlock Name="Version" Classes="caption" Text="{Binding Version}" />
       </StackPanel>
     </ui:Card>
     <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->

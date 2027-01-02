@@ -20,6 +20,7 @@ internal sealed class EnglishTexts : Texts
     public override string OtherInstanceSilent => "OpenModbus is already running, but it does not answer. End it and try again";
     public override string OpenLogFolder => "Open log folder";
     public override string LogFolderHint => "Drops of the connection, refused variables and other errors, without the values read";
+    public override string Version(string number) => $"Version {number}";
     public override string FolderNotOpened(string path) => $"The folder could not be opened. It is at {path}";
     public override string StartWithSystem => "Start with the system";
     public override string StartWithSystemHint => "OpenModbus starts in the tray when you sign in, and goes on with the connection that was open";

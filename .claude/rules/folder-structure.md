@@ -7,8 +7,13 @@ OpenModbus.slnx
 Directory.Build.props             compiler settings shared by every project
 Directory.Packages.props          every NuGet version; a .csproj never states one
 .jscpd.json                       limits of duplicated code
-.github/workflows/                quality gates of the pull requests
-docs/                             product requirements
+.github/workflows/                quality gates of the pull requests, and the release
+README.md, README.pt-BR.md        what the product is, for who finds the repository
+docs/                             product requirements, installation guide and the images of both
+LICENSE                           MIT, also in every package
+packaging/                        what creates and checks the packages of a release
+  linux/                          AppImage and .deb
+  windows/                        installer
 .specs/                           roadmap, decisions and feature specs; local, ignored by git
 .claude/rules/                    these rules
 src/

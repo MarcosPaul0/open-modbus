@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using YamlDotNet.RepresentationModel;
+using static OpenModbus.Architecture.Tests.QualityGates.WorkflowFile;
 
 namespace OpenModbus.Architecture.Tests.QualityGates;
 
@@ -144,24 +145,6 @@ public sealed partial class QualityWorkflowTests
 
     private static IEnumerable<YamlMappingNode> Steps(string job) =>
         ((YamlSequenceNode)Map(_jobs, job).Children["steps"]).Children.Cast<YamlMappingNode>();
-
-    private static YamlMappingNode Map(YamlMappingNode node, string key) => (YamlMappingNode)node.Children[key];
-
-    private static string Text(YamlMappingNode node, string key) => ((YamlScalarNode)node.Children[key]).Value!;
-
-    private static IEnumerable<string> Values(YamlMappingNode node, string key) =>
-        ((YamlSequenceNode)node.Children[key]).Children.Select(value => ((YamlScalarNode)value).Value!);
-
-    private static IEnumerable<string> Keys(YamlMappingNode node) => node.Children.Keys.Select(key => ((YamlScalarNode)key).Value!);
-
-    private static YamlMappingNode Parse(string yaml)
-    {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(yaml));
-        return (YamlMappingNode)stream.Documents[0].RootNode;
-    }
-
-    private static string Read(string path) => File.ReadAllText(Path.Combine(Repository.Root, path));
 
     [GeneratedRegex(@"--ignore-exit-code (?<code>\S+)")]
     private static partial Regex IgnoredExitCode();
