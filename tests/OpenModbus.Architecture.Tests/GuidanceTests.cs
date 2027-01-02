@@ -28,6 +28,14 @@ public sealed partial class GuidanceTests
             Violations.AssertNone(BrokenLinks(Read($"{RulesFolder}/{rule}"), Path.Combine(Repository.Root, RulesFolder))));
     }
 
+    [Theory(DisplayName = "FOUND-14 every local link and image in the README and in the installation guide leads to a file")]
+    [InlineData("README.md")]
+    [InlineData("README.pt-BR.md")]
+    [InlineData("docs/Installation.md")]
+    [InlineData("docs/Instalação.md")]
+    public void PublicLinksAreValid(string document) =>
+        Violations.AssertNone(BrokenLinks(Read(document), Path.Combine(Repository.Root, Path.GetDirectoryName(document)!)));
+
     [Fact(DisplayName = "FOUND-14 a link to a missing file is named")]
     public void BrokenLinkIsNamed()
     {

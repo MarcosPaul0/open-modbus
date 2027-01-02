@@ -100,16 +100,16 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     [Theory(DisplayName = "REL-34 the guide tells, in both languages, how to install on each system, the warning of Windows, the sum and the serial port")]
-    [InlineData("docs/Installation.md", "Windows protected your PC")]
-    [InlineData("docs/Instalação.md", "O Windows protegeu o computador")]
-    public void GuideIsComplete(string path, string warning)
+    [InlineData("docs/Installation.md", "Windows protected your PC", "README.md")]
+    [InlineData("docs/Instalação.md", "O Windows protegeu o computador", "README.pt-BR.md")]
+    public void GuideIsComplete(string path, string warning, string readme)
     {
         var guide = Read(path);
 
         Assert.All(
             [warning, "x64-setup.exe", "apt install ./openmodbus_", "x86_64.AppImage", "Get-FileHash", "sha256sum --check", "SHA256SUMS.txt", "dialout", "uucp"],
             needed => Assert.Contains(needed, guide));
-        Assert.Contains($"]({path})", Read("README.md"));
+        Assert.Contains($"]({path})", Read(readme));
     }
 
     [Fact(DisplayName = "REL-30 the check of the installer uses a temporary folder that exists in the Git Bash of Windows")]
