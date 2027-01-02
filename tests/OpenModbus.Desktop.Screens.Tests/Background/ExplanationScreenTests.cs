@@ -47,8 +47,14 @@ public sealed class ExplanationScreenTests
         Assert.False(run.HasToldBackground);
 
         run.Notifications.Failure = null;
-        run.PickInTray(0);
-        run.CloseWindow();
+
+        // The failure is known a moment before the first try ends, and while it runs there is no other.
+        await run.UntilAsync(() =>
+        {
+            run.PickInTray(0);
+            run.CloseWindow();
+            return run.Notifications.HasMore;
+        });
 
         Assert.Equal("OpenModbus is still running", (await run.Notifications.NextAsync(Token)).Title);
     }

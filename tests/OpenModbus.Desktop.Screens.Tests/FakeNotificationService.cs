@@ -23,7 +23,9 @@ internal sealed class FakeNotificationService : INotificationService
         return Task.FromResult(Failure);
     }
 
-    public async Task<Notification> NextAsync(CancellationToken cancellationToken) => await _shown.Reader.ReadAsync(cancellationToken);
+    /// <summary>The next one that the user sees. One that never comes fails the test, and does not hold the others.</summary>
+    public async Task<Notification> NextAsync(CancellationToken cancellationToken) =>
+        await _shown.Reader.ReadAsync(cancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
 
     /// <summary>The system tells it from a thread of its own.</summary>
     public Task ClickAsync(Notification notification) => Task.Run(() => Clicked?.Invoke(this, notification));
