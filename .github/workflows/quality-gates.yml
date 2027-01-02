@@ -1,0 +1,129 @@
+name: Quality gates
+
+on:
+  pull_request:
+    branches: [main, develop]
+  # A release passes the same gates.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-gates-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build OpenModbus.slnx
+      - run: dotnet format OpenModbus.slnx --verify-no-changes
+
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet test --project tests/OpenModbus.Architecture.Tests
+
+  duplication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npx --yes jscpd@5.5.0 src
+      - run: npx --yes jscpd@5.5.0 tests
+        if: ${{ !cancelled() }}
+
+  # The screen tests are slow, so they are divided. "remaining" runs whatever the other parts do not name:
+  # a new test always runs, and QualityWorkflowTests checks that the parts fit together.
+  tests:
+    name: tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: connections
+            filter: >-
+              --filter-class OpenModbus.Desktop.Screens.Tests.Connections.*
+          - part: interpretation
+            filter: >-
+              --filter-class OpenModbus.Desktop.Screens.Tests.Variables.InterpretationScreenTests
+              --filter-class OpenModbus.Desktop.Screens.Tests.Variables.ScaleAndFormatScreenTests
+          - part: variables
+            filter: >-
+              --filter-class OpenModbus.Desktop.Screens.Tests.Variables.ChangeVariablesScreenTests
+              --filter-class OpenModbus.Desktop.Screens.Tests.Variables.DiscardVariableScreenTests
+              --filter-class OpenModbus.Desktop.Screens.Tests.Variables.TestReadingScreenTests
+          - part: remaining
+            filter: >-
+              --filter-not-class OpenModbus.Desktop.Screens.Tests.Connections.*
+              --filter-not-class OpenModbus.Desktop.Screens.Tests.Variables.InterpretationScreenTests
+              --filter-not-class OpenModbus.Desktop.Screens.Tests.Variables.ScaleAndFormatScreenTests
+              --filter-not-class OpenModbus.Desktop.Screens.Tests.Variables.ChangeVariablesScreenTests
+              --filter-not-class OpenModbus.Desktop.Screens.Tests.Variables.DiscardVariableScreenTests
+              --filter-not-class OpenModbus.Desktop.Screens.Tests.Variables.TestReadingScreenTests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # Exit code 8 means that a project has no test in this part.
+      - run: dotnet test --solution OpenModbus.slnx --coverage --coverage-output-format cobertura --results-directory TestResults ${{ matrix.filter }} --ignore-exit-code 8
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.part }}
+          path: TestResults/**/*.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
+
+  coverage:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: TestResults
+      - run: dotnet run --project tests/OpenModbus.QualityGates -- TestResults/coverage-connections TestResults/coverage-interpretation TestResults/coverage-variables TestResults/coverage-remaining
+
+  # The only check that the branches require. It always runs, because GitHub accepts a skipped check as green.
+  quality-gates:
+    name: quality-gates
+    if: ${{ always() }}
+    needs: [lint, layers, duplication, tests, coverage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success success success success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}

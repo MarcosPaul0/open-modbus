@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:interaction="using:OpenModbus.Desktop.Interaction"
+             x:Class="OpenModbus.Desktop.Interaction.ExitButton"
+             x:ClassModifier="internal"
+             x:DataType="interaction:ExitRequest">
+  <ui:Button Name="Exit"
+             Width="36"
+             Padding="0"
+             HorizontalContentAlignment="Center"
+             Variant="Outline"
+             ToolTip.Tip="{Binding Text}"
+             AutomationProperties.Name="{Binding Text}"
+             Command="{Binding AskCommand}">
+    <PathIcon Width="14" Height="14" Data="M6,0 H8 V7 H6 Z M3.5,2.1 L4.5,3.8 A5,5 0 1 0 9.5,3.8 L10.5,2.1 A7,7 0 1 1 3.5,2.1 Z" />
+  </ui:Button>
+</UserControl>

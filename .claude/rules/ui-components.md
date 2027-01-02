@@ -8,6 +8,8 @@ paths:
 
 Components are ours, in the project's code, composed from small parts in the style of shadcn/ui.
 
+Before creating or changing anything visual, use the [openmodbus-design](../skills/openmodbus-design/SKILL.md) skill: it defines colors, type, shape and space.
+
 | Folder | Contains | May use |
 | --- | --- | --- |
 | `Components/Ui` | Generic parts that know nothing about Modbus, screens or ViewModels | `Ui` |
@@ -32,4 +34,5 @@ The architecture tests identify a folder by its namespace, so a wrong namespace 
 - Bindings are compiled: every view declares `x:DataType`.
 - Code-behind holds only what concerns the view. State and commands live in the ViewModel, and filtering, sorting and counting live where a test can reach them.
 - A ViewModel does not reference controls.
+- No text is written in XAML or in a ViewModel: it comes from `Localization/Texts`, in both languages. A ViewModel keeps what happened, not its text, so that a message on screen is translated too.
 - Every screen handles its empty, loading and error states.

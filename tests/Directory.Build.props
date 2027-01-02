@@ -2,9 +2,13 @@
   <Import Project="../Directory.Build.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <!-- The simulator and the quality gates are programs that the tests use, not test projects. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="xunit.v3" />
     <Using Include="Xunit" />
   </ItemGroup>

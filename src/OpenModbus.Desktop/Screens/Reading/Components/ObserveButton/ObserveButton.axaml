@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Reading"
+             x:Class="OpenModbus.Desktop.Screens.Reading.Components.ObserveButton"
+             x:ClassModifier="internal"
+             x:DataType="screen:ReadRow">
+  <UserControl.Styles>
+    <Style Selector="PathIcon">
+      <Setter Property="Data" Value="M4,0 H6 V4 H10 V6 H6 V10 H4 V6 H0 V4 H4 Z" />
+    </Style>
+    <!-- The same check over blue as in the column Observed of the variables. -->
+    <Style Selector="PathIcon.observed">
+      <Setter Property="Data" Value="M0,4 L1.2,2.8 L3.6,5.2 L8.8,0 L10,1.2 L3.6,7.6 Z" />
+    </Style>
+    <Style Selector="Button.observed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.observed:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.observed:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryPressedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryPressedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- One button for both, so that the focus stays on it when a variable is saved. -->
+  <ui:Button Name="Observe"
+             Classes="inRow"
+             Classes.observed="{Binding IsObserved}"
+             Variant="Outline"
+             HorizontalAlignment="Center"
+             ToolTip.Tip="{Binding ObserveHint}"
+             AutomationProperties.Name="{Binding ObserveHint}"
+             Command="{Binding Table.ObserveCommand}"
+             CommandParameter="{Binding}">
+    <PathIcon Width="10" Height="10" Classes.observed="{Binding IsObserved}" />
+  </ui:Button>
+</UserControl>

@@ -7,7 +7,7 @@ public sealed class DesktopRulesTests
     private static readonly Lazy<IReadOnlyList<Dependency>> _sampleDependencies =
         new(() => DesktopRules.CompiledDependencies(typeof(DesktopRulesTests).Assembly));
 
-    [Fact(DisplayName = "FOUND-06 only the composition root of Desktop uses Infrastructure")]
+    [Fact(DisplayName = "FOUND-06 GATE-16 only the composition root of Desktop uses Infrastructure")]
     public void DesktopKeepsInfrastructureInCompositionRoot()
     {
         var dependencies = ProductDependencies();
@@ -19,7 +19,7 @@ public sealed class DesktopRulesTests
         Violations.AssertNone(_product.InfrastructureViolations(dependencies));
     }
 
-    [Fact(DisplayName = "FOUND-06 a type outside the composition root that uses Infrastructure is named")]
+    [Fact(DisplayName = "FOUND-06 GATE-16 a type outside the composition root that uses Infrastructure is named")]
     public void InfrastructureUseIsNamed()
     {
         var violations = _samples.InfrastructureViolations(_sampleDependencies.Value).ToList();

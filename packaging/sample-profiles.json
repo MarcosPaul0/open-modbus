@@ -1,0 +1,10 @@
+{ "format": "openmodbus-profiles", "version": 5, "profiles": [
+  { "name": "Boiler", "type": "tcp", "host": "127.0.0.1", "port": 5020, "unitId": 1, "timeoutMs": 1000,
+    "intervalMs": 1000, "grouped": true, "largestGap": 0, "maxRegisters": 125, "maxBits": 2000,
+    "variables": [
+      { "name": "Level", "description": "", "area": "holding-registers", "address": 1, "addressBase": 0, "interpretation": "uint16",
+        "order": "ABCD", "scale": "1", "offset": "0", "unit": "bar", "observed": true } ],
+    "communicationAlert": { "news": "loss", "secondsInCondition": 5, "secondsBetween": 60, "enabled": true },
+    "alerts": [
+      { "name": "High", "joinedBy": "any", "secondsInCondition": 1, "secondsBetween": 2, "enabled": true, "groups": [
+        { "joinedBy": "all", "conditions": [ { "variable": "Level", "comparison": "greater", "low": "80", "hysteresis": "2" } ] } ] } ] } ] }

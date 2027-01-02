@@ -1,0 +1,58 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Every color of the application. The openmodbus-design skill says what each one is for. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="CanvasBrush" Color="#ffffff" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#f7f7f7" />
+      <SolidColorBrush x:Key="SurfaceStrongBrush" Color="#eef0f3" />
+      <SolidColorBrush x:Key="HairlineBrush" Color="#dee1e6" />
+      <SolidColorBrush x:Key="InputBorderBrush" Color="#7c828a" />
+      <SolidColorBrush x:Key="InkBrush" Color="#0a0b0d" />
+      <SolidColorBrush x:Key="BodyBrush" Color="#5b616e" />
+      <SolidColorBrush x:Key="PrimaryBrush" Color="#0052ff" />
+      <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#003ecc" />
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="#ffffff" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="#047a48" />
+      <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#e3f5ec" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#805300" />
+      <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#fdf1d8" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="#cf202f" />
+      <SolidColorBrush x:Key="ErrorSurfaceBrush" Color="#fdebec" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#800a0b0d" />
+
+      <!-- The templates of a selector and of a menu in a menu ignore styles for these, so the names of the theme point to ours. -->
+      <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="BodyBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="CanvasBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="HairlineBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="CanvasBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="HairlineBrush" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="CanvasBrush" Color="#0a0b0d" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#16181c" />
+      <SolidColorBrush x:Key="SurfaceStrongBrush" Color="#2a2d33" />
+      <SolidColorBrush x:Key="HairlineBrush" Color="#2a2d33" />
+      <SolidColorBrush x:Key="InputBorderBrush" Color="#7c828a" />
+      <SolidColorBrush x:Key="InkBrush" Color="#ffffff" />
+      <SolidColorBrush x:Key="BodyBrush" Color="#a8acb3" />
+      <SolidColorBrush x:Key="PrimaryBrush" Color="#0052ff" />
+      <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#003ecc" />
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="#ffffff" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="#05b169" />
+      <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#0d2a1e" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#f0b429" />
+      <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#33270a" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="#f0616d" />
+      <SolidColorBrush x:Key="ErrorSurfaceBrush" Color="#3a1619" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#b30a0b0d" />
+
+      <!-- The templates of a selector and of a menu in a menu ignore styles for these, so the names of the theme point to ours. -->
+      <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="BodyBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="CanvasBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="HairlineBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="CanvasBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="HairlineBrush" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

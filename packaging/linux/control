@@ -1,0 +1,12 @@
+Package: openmodbus
+Version: @VERSION@
+Architecture: amd64
+Maintainer: OpenModbus contributors <MarcosPaul0@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, libfontconfig1, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libicu78 | libicu77 | libicu76 | libicu74 | libicu72 | libicu70
+Section: utils
+Priority: optional
+Homepage: https://github.com/MarcosPaul0/open-modbus
+Description: Watch Modbus devices and be told when a condition is met
+ Reads a Modbus TCP or RTU server, shows its live values and notifies the
+ user when a condition is met. It never writes to the device.

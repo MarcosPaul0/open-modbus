@@ -2,6 +2,13 @@
   <ItemGroup>
     <ProjectReference Include="../OpenModbus.Application/OpenModbus.Application.csproj" />
     <ProjectReference Include="../OpenModbus.Domain/OpenModbus.Domain.csproj" />
+    <PackageReference Include="FluentModbus" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="System.IO.Ports" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenModbus.Infrastructure.Tests" />
   </ItemGroup>
 </Project>

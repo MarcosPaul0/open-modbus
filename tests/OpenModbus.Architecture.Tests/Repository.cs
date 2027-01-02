@@ -33,7 +33,7 @@ internal static class Repository
             {
                 "msbuild",
                 projectPath,
-                "-getProperty:TargetFramework,TreatWarningsAsErrors,WarningsNotAsErrors,NoWarn",
+                "-getProperty:TargetFramework,TreatWarningsAsErrors,MSBuildTreatWarningsAsErrors,WarningsNotAsErrors,NoWarn",
                 "-getItem:ProjectReference,PackageReference",
             },
         };
@@ -48,6 +48,7 @@ internal static class Repository
         return new Project(
             properties.GetProperty("TargetFramework").GetString()!,
             properties.GetProperty("TreatWarningsAsErrors").GetString()!,
+            properties.GetProperty("MSBuildTreatWarningsAsErrors").GetString()!,
             properties.GetProperty("WarningsNotAsErrors").GetString()!,
             properties.GetProperty("NoWarn").GetString()!,
             [.. Identities(items, "ProjectReference").Select(path => Path.GetFileNameWithoutExtension(path)).Order()],
@@ -72,6 +73,7 @@ internal static class Repository
 internal sealed record Project(
     string TargetFramework,
     string TreatWarningsAsErrors,
+    string MSBuildTreatWarningsAsErrors,
     string WarningsNotAsErrors,
     string NoWarn,
     IReadOnlyList<string> ProjectReferences,

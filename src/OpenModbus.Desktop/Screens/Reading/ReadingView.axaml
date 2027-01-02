@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Reading"
+             xmlns:parts="using:OpenModbus.Desktop.Screens.Reading.Components"
+             x:Class="OpenModbus.Desktop.Screens.Reading.ReadingView"
+             x:ClassModifier="internal"
+             x:DataType="screen:ReadingViewModel">
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+    <parts:ReadForm />
+    <!-- Both may be there: a variable may be saved while the values go on. -->
+    <Grid Grid.Row="1" MinHeight="36" ColumnDefinitions="Auto,*">
+      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,16,0" IsVisible="{Binding IsRunning}">
+        <ProgressBar IsIndeterminate="{Binding IsWaiting}" IsVisible="{Binding IsWaiting}" Width="120" VerticalAlignment="Center" />
+        <TextBlock Name="Running" Text="{Binding Progress}" VerticalAlignment="Center" />
+      </StackPanel>
+      <!-- A path of two steps to a bool compiles to code that ArchUnitNET cannot read. -->
+      <TextBlock Grid.Column="1" Name="Message" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Classes.note="{Binding IsNote}" Text="{Binding Text}" />
+    </Grid>
+    <parts:ReadResults Grid.Row="2" />
+  </Grid>
+</UserControl>

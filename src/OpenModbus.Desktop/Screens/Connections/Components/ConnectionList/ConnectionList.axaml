@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:OpenModbus.Desktop.Components.Ui"
+             xmlns:screen="using:OpenModbus.Desktop.Screens.Connections"
+             x:Class="OpenModbus.Desktop.Screens.Connections.Components.ConnectionList"
+             x:ClassModifier="internal"
+             x:DataType="screen:ConnectionsViewModel">
+  <ui:Card Padding="0">
+    <Panel>
+      <ScrollViewer Name="ListScroll">
+        <ItemsControl Name="Connections" ItemsSource="{Binding Connections}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="screen:ConnectionRow">
+              <Border Name="Row" Classes="row" Padding="16,12">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Name="RowName" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Name="RowServer" Classes="caption" Text="{Binding Server}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <ui:Button Grid.Column="1" Name="Connect" Variant="Outline" VerticalAlignment="Center" Content="{Binding List.Texts.Connect}" Command="{Binding List.ConnectCommand}" CommandParameter="{Binding Connection}" />
+                  <ui:Button Grid.Column="2"
+                             Name="More"
+                             Variant="Outline"
+                             VerticalAlignment="Center"
+                             ToolTip.Tip="{Binding List.Texts.MoreActions}"
+                             AutomationProperties.Name="{Binding List.Texts.MoreActions}">
+                    <ui:Button.Flyout>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Name="Edit" Header="{Binding List.Texts.Edit}" Command="{Binding List.EditCommand}" CommandParameter="{Binding Connection}" />
+                        <MenuItem Name="Duplicate" Header="{Binding List.Texts.Duplicate}" Command="{Binding List.DuplicateCommand}" CommandParameter="{Binding Connection}" />
+                        <MenuItem Name="Export" Header="{Binding List.Texts.Export}" Command="{Binding List.ExportCommand}" CommandParameter="{Binding Connection}" />
+                        <Separator />
+                        <MenuItem Name="Remove" Header="{Binding List.Texts.Remove}" Command="{Binding List.RemoveCommand}" CommandParameter="{Binding Connection}" />
+                      </MenuFlyout>
+                    </ui:Button.Flyout>
+                    <PathIcon Width="16" Height="16" Data="M0,8 A2,2 0 1 1 4,8 A2,2 0 1 1 0,8 Z M6,8 A2,2 0 1 1 10,8 A2,2 0 1 1 6,8 Z M12,8 A2,2 0 1 1 16,8 A2,2 0 1 1 12,8 Z" />
+                  </ui:Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <TextBlock Name="NoConnection"
+                 Classes="caption"
+                 Text="{Binding Texts.NoConnectionSaved}"
+                 IsVisible="{Binding IsEmpty}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center" />
+    </Panel>
+  </ui:Card>
+</UserControl>

@@ -11,9 +11,28 @@ dotnet build OpenModbus.slnx
 dotnet test --solution OpenModbus.slnx
 dotnet format OpenModbus.slnx --verify-no-changes
 dotnet run --project src/OpenModbus.Desktop
+dotnet run --project tests/OpenModbus.Simulator    # Modbus TCP server on 127.0.0.1:5020, or on the port given after --, and then the milliseconds before each answer. A serial port in its place serves Modbus RTU at 19200 8E1
 ```
 
 Build, tests and format must all pass before a commit. Warnings are errors.
+
+Pull requests to `main` and `develop` must pass the gates of `.github/workflows/quality-gates.yml`: tests, coverage, duplication, layers and lint. Lint is the build and the format above. The others, on your machine:
+
+```bash
+dotnet test --project tests/OpenModbus.Architecture.Tests    # layers
+npx --yes jscpd@5.5.0 src                                    # duplication: at most 3% of the lines, limits in .jscpd.json
+npx --yes jscpd@5.5.0 tests
+# Coverage: at least 90% of lines and 85% of branches, in each layer. Delete TestResults first: old results count too.
+dotnet test --solution OpenModbus.slnx --coverage --coverage-output-format cobertura --results-directory TestResults
+dotnet run --project tests/OpenModbus.QualityGates -- TestResults
+```
+
+Packages of a release, which need Docker. A tag such as `v1.0.0` runs them in `.github/workflows/release.yml`, and leaves a draft that the user publishes:
+
+```bash
+packaging/linux/build.sh 1.0.0 && packaging/linux/check.sh 1.0.0 artifacts/packages
+packaging/windows/build.sh 1.0.0 && packaging/windows/check.sh 1.0.0 artifacts/packages    # outside of Windows, under Wine
+```
 
 ## Rules
 
