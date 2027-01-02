@@ -51,8 +51,7 @@ public sealed partial class FileErrorLogTests : IDisposable
             new LogEntry.Dropped(_boiler, _server, ConnectionFailure.ResponseTimeout),
             new LogEntry.AttemptFailed(_boiler, _server, ConnectionFailure.Refused),
             new LogEntry.Reopened(_boiler, _server, 3),
-            new LogEntry.AttemptsEnded(_boiler, _server, 20, IsByUser: false),
-            new LogEntry.AttemptsEnded(_boiler, _server, 2, IsByUser: true),
+            new LogEntry.AttemptsEnded(_boiler, _server, 2),
             new LogEntry.VariableRefused(_boiler, level, ModbusArea.HoldingRegisters, address, 2),
             new LogEntry.VariableRecovered(_boiler, level, ModbusArea.HoldingRegisters, address),
             new LogEntry.ConfigurationNotRead(StorageFailure.NewerVersion),
@@ -67,7 +66,6 @@ public sealed partial class FileErrorLogTests : IDisposable
                 $"{At} ERROR connection-dropped connection=\"Boiler\" server=\"10.0.0.5:502\" reason=ResponseTimeout",
                 $"{At} ERROR reconnection-failed connection=\"Boiler\" server=\"10.0.0.5:502\" reason=Refused",
                 $"{At} INFO connection-reopened connection=\"Boiler\" server=\"10.0.0.5:502\" attempts=3",
-                $"{At} ERROR reconnection-ended connection=\"Boiler\" server=\"10.0.0.5:502\" attempts=20 by=limit",
                 $"{At} ERROR reconnection-ended connection=\"Boiler\" server=\"10.0.0.5:502\" attempts=2 by=user",
                 $"{At} ERROR variable-refused connection=\"Boiler\" variable=\"Nível\" type=HoldingRegisters address=7 exception=02",
                 $"{At} INFO variable-recovered connection=\"Boiler\" variable=\"Nível\" type=HoldingRegisters address=7",
@@ -93,7 +91,7 @@ public sealed partial class FileErrorLogTests : IDisposable
         _log.Write(new LogEntry.Dropped(_boiler, line, ConnectionFailure.PortLost));
         _log.Write(new LogEntry.AttemptFailed(_boiler, line, ConnectionFailure.PortNotFound));
         _log.Write(new LogEntry.Reopened(_boiler, line, 3));
-        _log.Write(new LogEntry.AttemptsEnded(_boiler, line, 20, IsByUser: false));
+        _log.Write(new LogEntry.AttemptsEnded(_boiler, line, 20));
 
         const string Line = "connection=\"Boiler\" port=\"/dev/ttyUSB0\" line=\"19200 8E1\"";
         Assert.Equal(
@@ -101,7 +99,7 @@ public sealed partial class FileErrorLogTests : IDisposable
                 $"{At} ERROR connection-dropped {Line} reason=PortLost",
                 $"{At} ERROR reconnection-failed {Line} reason=PortNotFound",
                 $"{At} INFO connection-reopened {Line} attempts=3",
-                $"{At} ERROR reconnection-ended {Line} attempts=20 by=limit",
+                $"{At} ERROR reconnection-ended {Line} attempts=20 by=user",
             ],
             File.ReadAllLines(Current));
     }

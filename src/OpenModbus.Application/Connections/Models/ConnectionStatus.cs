@@ -16,7 +16,4 @@ public abstract record ConnectionStatus
     /// <param name="Attempt">The one that comes next or that is running, counted from 1.</param>
     /// <param name="SecondsLeft">Until the attempt, or null while it is running.</param>
     public sealed record Reconnecting(ConnectionFailure Cause, ConnectionFailure? LastFailure, int Attempt, int? SecondsLeft) : ConnectionStatus;
-
-    /// <summary>Every attempt failed, and only the user can start others.</summary>
-    public sealed record Disconnected(ConnectionFailure Cause, ConnectionFailure LastFailure, int Attempts) : ConnectionStatus;
 }

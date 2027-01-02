@@ -8,7 +8,6 @@ namespace OpenModbus.Application.Connections;
 /// </summary>
 internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider time)
 {
-    private int _opened = session.Opened;
     private int _answered = session.Answered;
     private int _attempts;
 
@@ -16,7 +15,6 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
     private int _waits;
     private long? _waitStart;
     private bool _isTrying;
-    private bool _hasGivenUp;
     private ConnectionFailure _cause = ConnectionFailure.Other;
     private ConnectionFailure? _lastFailure;
 
@@ -29,12 +27,12 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
     public TimeSpan? Look()
     {
         // A device that answered was really there, and so what comes now is another problem.
-        if (session.Answered != _answered || (_hasGivenUp && session.Opened != _opened))
+        if (session.Answered != _answered)
         {
             StartOver();
         }
 
-        (_opened, _answered) = (session.Opened, session.Answered);
+        _answered = session.Answered;
         if (session.IsConnected)
         {
             (_lastFailure, _waitStart, Status) = (null, null, new ConnectionStatus.Connected());
@@ -45,13 +43,6 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
         if (_isTrying)
         {
             Status = new ConnectionStatus.Reconnecting(_cause, _lastFailure, _attempts, SecondsLeft: null);
-            return null;
-        }
-
-        if (_attempts >= ReconnectionWaits.MaxAttempts)
-        {
-            _hasGivenUp = true;
-            Status = new ConnectionStatus.Disconnected(_cause, _lastFailure ?? _cause, _attempts);
             return null;
         }
 
@@ -74,16 +65,11 @@ internal sealed class ReconnectionSeries(DeviceSession session, TimeProvider tim
 
     public void BeginAttempt()
     {
-        if (_hasGivenUp)
-        {
-            StartOver();
-        }
-
         _attempts++;
         (_isTrying, _waitStart) = (true, null);
     }
 
     public void EndAttempt(ConnectionFailure? failure) => (_isTrying, _lastFailure) = (false, failure);
 
-    private void StartOver() => (_attempts, _waits, _waitStart, _hasGivenUp, _lastFailure) = (0, 0, null, false, null);
+    private void StartOver() => (_attempts, _waits, _waitStart, _lastFailure) = (0, 0, null, null);
 }

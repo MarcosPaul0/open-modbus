@@ -21,7 +21,7 @@ internal static class LogText
             LogEntry.Dropped(var connection, var server, var cause) => $"ERROR connection-dropped {Of(connection, server)} reason={cause}",
             LogEntry.AttemptFailed(var connection, var server, var reason) => $"ERROR reconnection-failed {Of(connection, server)} reason={reason}",
             LogEntry.Reopened(var connection, var server, var attempts) => $"INFO connection-reopened {Of(connection, server)} attempts={attempts}",
-            LogEntry.AttemptsEnded(var connection, var server, var attempts, var isByUser) => $"ERROR reconnection-ended {Of(connection, server)} attempts={attempts} by={(isByUser ? "user" : "limit")}",
+            LogEntry.AttemptsEnded(var connection, var server, var attempts) => $"ERROR reconnection-ended {Of(connection, server)} attempts={attempts} by=user",
             LogEntry.VariableRefused(var connection, var variable, var area, var address, var code) => $"ERROR variable-refused {Of(connection, variable, area, address)} exception={code:X2}",
             LogEntry.VariableRecovered(var connection, var variable, var area, var address) => $"INFO variable-recovered {Of(connection, variable, area, address)}",
             LogEntry.ConfigurationNotRead(var reason) => $"ERROR configuration-not-read reason={reason}",

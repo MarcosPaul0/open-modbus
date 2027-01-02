@@ -21,9 +21,8 @@ public abstract record LogEntry
     /// <param name="Attempts">How many were made. None when something else opened it.</param>
     public sealed record Reopened(ProfileName Connection, ConnectionSettings Server, int Attempts) : LogEntry;
 
-    /// <summary>The connection stays closed.</summary>
-    /// <param name="IsByUser">Whether the user left it, and the limit was not reached.</param>
-    public sealed record AttemptsEnded(ProfileName Connection, ConnectionSettings Server, int Attempts, bool IsByUser) : LogEntry;
+    /// <summary>The user left the connection while it was closed.</summary>
+    public sealed record AttemptsEnded(ProfileName Connection, ConnectionSettings Server, int Attempts) : LogEntry;
 
     public sealed record VariableRefused(ProfileName Connection, VariableName Variable, ModbusArea Area, ModbusAddress Address, byte Code) : LogEntry;
 

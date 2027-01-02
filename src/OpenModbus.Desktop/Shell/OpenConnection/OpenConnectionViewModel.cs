@@ -108,42 +108,24 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
     /// <summary>Whether there is a connection on screen that is not open.</summary>
     public bool IsDropped => !IsConnected;
 
-    public string ConnectionState => Status switch
-    {
-        ConnectionStatus.Connected => Texts.Connected,
-        ConnectionStatus.Reconnecting => Texts.Reconnecting,
-        _ => Texts.Disconnected,
-    };
+    public string ConnectionState => IsConnected ? Texts.Connected : Texts.Reconnecting;
 
-    public BadgeTone StateTone => Status switch
-    {
-        ConnectionStatus.Connected => BadgeTone.Success,
-        ConnectionStatus.Reconnecting => BadgeTone.Warning,
-        _ => BadgeTone.Error,
-    };
-
-    public bool IsReconnecting => Status is ConnectionStatus.Reconnecting;
+    public BadgeTone StateTone => IsConnected ? BadgeTone.Success : BadgeTone.Warning;
 
     /// <summary>Why the connection dropped, or null when the screen below already tells it.</summary>
-    public string? Notice => Status switch
-    {
-        ConnectionStatus.Reconnecting(var cause, _, _, _) => Dropped(cause),
-        ConnectionStatus.Disconnected(var cause, _, _) => Dropped(cause),
-        _ => null,
-    };
+    public string? Notice => Status is ConnectionStatus.Reconnecting(var cause, _, _, _) ? Dropped(cause) : null;
 
     /// <summary>What is being done about it, or null while the connection is open.</summary>
     public string? Progress => Status switch
     {
-        ConnectionStatus.Reconnecting(_, _, var attempt, null) => Texts.RunningAttempt(attempt, ReconnectionWaits.MaxAttempts),
-        ConnectionStatus.Reconnecting(_, null, var attempt, { } seconds) => Texts.NextAttempt(attempt, ReconnectionWaits.MaxAttempts, seconds),
+        ConnectionStatus.Reconnecting(_, _, var attempt, null) => Texts.RunningAttempt(attempt),
+        ConnectionStatus.Reconnecting(_, null, var attempt, { } seconds) => Texts.NextAttempt(attempt, seconds),
         ConnectionStatus.Reconnecting(_, { } failure, var attempt, { } seconds) =>
-            $"{Texts.NotReconnected(Reason(failure))} {Texts.NextAttempt(attempt, ReconnectionWaits.MaxAttempts, seconds)}",
-        ConnectionStatus.Disconnected(_, var failure, var attempts) => Texts.AttemptsOver(attempts, Reason(failure)),
+            $"{Texts.NotReconnected(Reason(failure))} {Texts.NextAttempt(attempt, seconds)}",
         _ => null,
     };
 
-    private bool CanReconnect => !IsLeaving && Status is ConnectionStatus.Disconnected or ConnectionStatus.Reconnecting { SecondsLeft: not null };
+    private bool CanReconnect => !IsLeaving && Status is ConnectionStatus.Reconnecting { SecondsLeft: not null };
 
     /// <summary>One of the three screens below.</summary>
     [ObservableProperty]
@@ -250,7 +232,6 @@ internal sealed partial class OpenConnectionViewModel : ObservableObject
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(ConnectionState));
         OnPropertyChanged(nameof(StateTone));
-        OnPropertyChanged(nameof(IsReconnecting));
         OnPropertyChanged(nameof(Notice));
         OnPropertyChanged(nameof(Progress));
     }

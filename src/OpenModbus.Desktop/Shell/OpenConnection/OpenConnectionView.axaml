@@ -42,7 +42,7 @@
                   Name="ConnectionState"
                   Text="{Binding ConnectionState}"
                   Tone="{Binding StateTone}"
-                  IsBusy="{Binding IsReconnecting}"
+                  IsBusy="{Binding IsDropped}"
                   MinWidth="132"
                   VerticalAlignment="Center" />
       </Grid>

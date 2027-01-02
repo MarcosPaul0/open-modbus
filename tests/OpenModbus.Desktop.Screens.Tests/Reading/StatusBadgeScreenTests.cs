@@ -14,7 +14,7 @@ namespace OpenModbus.Desktop.Screens.Tests.Reading;
 
 public sealed class StatusBadgeScreenTests
 {
-    [AvaloniaFact(DisplayName = "LIVE-12 LIVE-13 LIVE-14 each state has its own text, icon and color in both screens, only Reconnecting moves, and the header stays where it is")]
+    [AvaloniaFact(DisplayName = "LIVE-12 LIVE-13 LIVE-14 BACK-60 each state has its own text, icon and color in both screens, only Reconnecting moves, also after 20 attempts, and the header stays where it is")]
     public async Task ShowsEachState()
     {
         using var run = new ScreenRun(systemLanguage: "pt-BR");
@@ -31,14 +31,14 @@ public sealed class StatusBadgeScreenTests
             await run.ReconnectAsync();
         }
 
-        var disconnected = Look(run);
+        var insisting = Look(run);
 
-        Assert.Equal(("Conectada", "Reconectando", "Desconectada"), (connected.Text, reconnecting.Text, disconnected.Text));
-        Assert.Equal((false, true, false), (connected.IsMoving, reconnecting.IsMoving, disconnected.IsMoving));
-        Assert.Equal(3, new[] { connected.Icon, reconnecting.Icon, disconnected.Icon }.Distinct().Count());
-        Assert.Equal(3, new[] { connected.Color, reconnecting.Color, disconnected.Color }.Distinct().Count());
+        Assert.Equal(("Conectada", "Reconectando", "Reconectando"), (connected.Text, reconnecting.Text, insisting.Text));
+        Assert.Equal((false, true, true), (connected.IsMoving, reconnecting.IsMoving, insisting.IsMoving));
+        Assert.NotEqual(connected.Icon, reconnecting.Icon);
+        Assert.NotEqual(connected.Color, reconnecting.Color);
         Assert.Equal(connected.Place, reconnecting.Place);
-        Assert.Equal(connected.Place, disconnected.Place);
+        Assert.Equal(connected.Place, insisting.Place);
         Assert.All(run.Find<Badge>("ConnectionState").Transitions!, change => Assert.InRange(((Avalonia.Animation.TransitionBase)change).Duration, TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(150)));
     }
 

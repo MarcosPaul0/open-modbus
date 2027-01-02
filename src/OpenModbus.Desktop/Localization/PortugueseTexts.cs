@@ -55,7 +55,6 @@ internal sealed class PortugueseTexts : Texts
     public override string Timeout => "Timeout (ms)";
     public override string Connected => "Conectada";
     public override string Reconnecting => "Reconectando";
-    public override string Disconnected => "Desconectada";
     public override string Disconnect => "Desconectar";
     public override string Connect => "Conectar";
     public override string BackToConnections => "← Conexões";
@@ -163,9 +162,8 @@ internal sealed class PortugueseTexts : Texts
     protected override string DateFormat => "dd/MM/yyyy";
     public override string Reconnect => "Reconectar";
     public override string NotReconnected(string reason) => $"Não foi possível reconectar. {reason}.";
-    public override string NextAttempt(int attempt, int limit, int seconds) => $"Tentativa {attempt} de {limit} em {seconds} s";
-    public override string RunningAttempt(int attempt, int limit) => $"Tentativa {attempt} de {limit}: aguardando o servidor…";
-    public override string AttemptsOver(int attempts, string reason) => $"Foram feitas {attempts} tentativas. A última falhou: {reason}.";
+    public override string NextAttempt(int attempt, int seconds) => $"Tentativa {attempt} em {seconds} s";
+    public override string RunningAttempt(int attempt) => $"Tentativa {attempt}: aguardando o servidor…";
     public override string Dropped(string reason) => $"A conexão foi encerrada. {reason}.";
     public override string DroppedBy(string variable, string reason) => $"A conexão caiu ao ler \"{variable}\". {reason}.";
     public override string DroppedByGroup(string addresses, string reason) => $"A conexão caiu ao ler {addresses}. {reason}.";

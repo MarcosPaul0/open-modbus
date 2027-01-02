@@ -22,7 +22,6 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
     {
         ConnectionStatus.Reconnecting { SecondsLeft: null } running => running.Attempt,
         ConnectionStatus.Reconnecting waiting => waiting.Attempt - 1,
-        ConnectionStatus.Disconnected ended => ended.Attempts,
         _ => 0,
     };
 
@@ -42,10 +41,6 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
 
                 TellFailure(failure);
                 break;
-            case ConnectionStatus.Disconnected(_, var failure, var attempts):
-                TellFailure(failure);
-                _entries.Add(new LogEntry.AttemptsEnded(Name, Server, attempts, IsByUser: false));
-                break;
         }
 
         _status = status;
@@ -56,7 +51,7 @@ internal sealed class ConnectionJournal(ConnectionProfile connection)
     {
         if (_status is ConnectionStatus.Reconnecting)
         {
-            _entries.Add(new LogEntry.AttemptsEnded(Name, Server, AttemptsMade, IsByUser: true));
+            _entries.Add(new LogEntry.AttemptsEnded(Name, Server, AttemptsMade));
         }
     }
 

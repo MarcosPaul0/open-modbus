@@ -4,8 +4,8 @@ using OpenModbus.Domain.Connections;
 namespace OpenModbus.Application.Connections;
 
 /// <summary>
-/// Opens the connection on screen again whenever it drops, in the background, until
-/// the attempts are over. Then it waits for the user.
+/// Opens the connection on screen again whenever it drops, in the background, and
+/// insists until it opens or the user leaves it.
 /// </summary>
 public sealed class Reconnector : IDisposable
 {
