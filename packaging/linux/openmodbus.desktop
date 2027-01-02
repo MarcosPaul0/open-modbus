@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OpenModbus
+Comment=Watch Modbus devices and be told when a condition is met
+Comment[pt_BR]=Observe dispositivos Modbus e seja avisado quando uma condição acontecer
+Exec=openmodbus
+Icon=openmodbus
+Categories=Utility;
+StartupWMClass=OpenModbus.Desktop
+Terminal=false

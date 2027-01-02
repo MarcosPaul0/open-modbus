@@ -18,6 +18,17 @@ public sealed class SystemStartTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
+    [Theory(DisplayName = "REL-07 the program that starts with the session is the installed one, and for an AppImage its file and not the folder it runs from")]
+    [InlineData(null, "/usr/lib/openmodbus/OpenModbus.Desktop", "/usr/lib/openmodbus/OpenModbus.Desktop")]
+    [InlineData("", "/usr/lib/openmodbus/OpenModbus.Desktop", "/usr/lib/openmodbus/OpenModbus.Desktop")]
+    [InlineData("/home/ana/OpenModbus.AppImage", "/tmp/.mount_Open/usr/lib/openmodbus/OpenModbus.Desktop", "/home/ana/OpenModbus.AppImage")]
+    public void StartsInstalledProgram(string? image, string running, string expected)
+    {
+        Assert.True(DesktopEntry.In(Folder, SystemStarts.InstalledProgram(image, running)).Set(true));
+
+        Assert.Contains($"Exec=\"{expected}\" {StartArguments.BySystem}", File.ReadAllLines(Entry));
+    }
+
     [Theory(DisplayName = "BACK-40 BACK-41 the start is off until it is turned on, and turning it off removes the registration, and nothing else")]
     [InlineData(true)]
     [InlineData(false)]

@@ -9,6 +9,10 @@ Directory.Packages.props          every NuGet version; a .csproj never states on
 .jscpd.json                       limits of duplicated code
 .github/workflows/                quality gates of the pull requests
 docs/                             product requirements
+LICENSE                           MIT, also in every package
+packaging/                        what creates and checks the packages of a release
+  linux/                          AppImage and .deb
+  windows/                        installer
 .specs/                           roadmap, decisions and feature specs; local, ignored by git
 .claude/rules/                    these rules
 src/

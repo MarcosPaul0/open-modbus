@@ -39,6 +39,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
+            OnPropertyChanged(nameof(Version));
             OnPropertyChanged(nameof(SelectedLanguage));
         };
     }
@@ -47,6 +48,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public event EventHandler? Left;
 
     public Texts Texts => _localizer.Texts;
+
+    /// <summary>The one of the package, which a report of an error needs.</summary>
+    public string Version => Texts.Version(typeof(SettingsViewModel).Assembly.GetName().Version!.ToString(3));
 
     public OperationMessage Message { get; }
 

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# The second argument is the version that was there before.
+if [ "$1" = configure ] && [ -n "$2" ]; then
+  echo "OpenModbus was updated. If it is open, it goes on as it is and the new version is used from the next start."
+fi

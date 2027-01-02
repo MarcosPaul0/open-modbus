@@ -7,8 +7,7 @@ internal static class SystemStarts
 {
     public static ISystemStart OfThisSystem()
     {
-        // An AppImage runs from a folder that exists only while it does, and tells here where it really is.
-        var program = Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } image ? image : Environment.ProcessPath!;
+        var program = InstalledProgram(Environment.GetEnvironmentVariable("APPIMAGE"), Environment.ProcessPath!);
         if (OperatingSystem.IsWindows())
         {
             return new WindowsSystemStart(program);
@@ -18,4 +17,7 @@ internal static class SystemStarts
             ? LaunchAgent.In(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "LaunchAgents"), program)
             : DesktopEntry.In(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "autostart"), program);
     }
+
+    /// <param name="image">An AppImage runs from a folder that exists only while it does, and tells here where it really is.</param>
+    internal static string InstalledProgram(string? image, string running) => image is { Length: > 0 } ? image : running;
 }

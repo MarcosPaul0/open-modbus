@@ -20,6 +20,7 @@ internal sealed class PortugueseTexts : Texts
     public override string OtherInstanceSilent => "O OpenModbus já está em execução, mas não responde. Encerre-o e tente de novo";
     public override string OpenLogFolder => "Abrir pasta do log";
     public override string LogFolderHint => "Quedas da conexão, variáveis recusadas e outros erros, sem os valores lidos";
+    public override string Version(string number) => $"Versão {number}";
     public override string FolderNotOpened(string path) => $"Não foi possível abrir a pasta. Ela fica em {path}";
     public override string StartWithSystem => "Iniciar com o sistema";
     public override string StartWithSystemHint => "O OpenModbus inicia na bandeja quando você entra no sistema e continua com a conexão que estava aberta";

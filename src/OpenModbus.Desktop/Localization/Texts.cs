@@ -29,6 +29,7 @@ internal abstract class Texts
     public abstract string OtherInstanceSilent { get; }
     public abstract string OpenLogFolder { get; }
     public abstract string LogFolderHint { get; }
+    public abstract string Version(string number);
     public abstract string FolderNotOpened(string path);
     public abstract string StartWithSystem { get; }
     public abstract string StartWithSystemHint { get; }
