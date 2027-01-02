@@ -312,6 +312,13 @@ internal sealed class ScreenRun : IDisposable
 
     public bool ShowsReadings => Window.GetVisualDescendants().OfType<ReadingView>().Any();
 
+    /// <summary>Sends a notification as an alert does, and waits for its end.</summary>
+    public async Task SendNotificationAsync()
+    {
+        await _services.GetRequiredService<NotificationSender>().SendAsync(() => new("Pump on", "", IsAlert: true));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     public void OpenSettings()
     {
         Click("Settings");

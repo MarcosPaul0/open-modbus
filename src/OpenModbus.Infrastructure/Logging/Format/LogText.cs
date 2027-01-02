@@ -26,6 +26,7 @@ internal static class LogText
             LogEntry.VariableRecovered(var connection, var variable, var area, var address) => $"INFO variable-recovered {Of(connection, variable, area, address)}",
             LogEntry.ConfigurationNotRead(var reason) => $"ERROR configuration-not-read reason={reason}",
             LogEntry.ConfigurationNotStored(var reason) => $"ERROR configuration-not-stored reason={reason}",
+            LogEntry.NotificationNotSent(var reason) => $"ERROR notification-not-sent reason={reason}",
             LogEntry.Crashed(var error) => $"ERROR crashed{DetailsOf(error)}",
             _ => throw new ArgumentOutOfRangeException(nameof(entry)),
         };

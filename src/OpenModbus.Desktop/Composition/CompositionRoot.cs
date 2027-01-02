@@ -41,7 +41,9 @@ internal static class CompositionRoot
             .AddSingleton(services => new Localizer(
                 services.GetRequiredService<Workspace>().Language ?? Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
             .AddSingleton<NotificationWriter>()
-            .AddSingleton(services => new NotificationTexts(services.GetRequiredService<NotificationWriter>().Write))
+            .AddSingleton(services => new NotificationTexts(
+                services.GetRequiredService<NotificationWriter>().Write,
+                services.GetRequiredService<NotificationWriter>().WriteOthers))
             .AddSingleton<IFilePicker, WindowFilePicker>()
             .AddSingleton<IFolderOpener, WindowFolderOpener>()
             .AddTransient<OperationMessage>()

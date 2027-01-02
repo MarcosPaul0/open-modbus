@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
@@ -20,6 +21,7 @@ internal sealed partial class AlertsViewModel : ObservableObject
     private readonly Workspace _workspace;
     private readonly Func<ConnectionProfile, AlertRule?, AlertEditorViewModel> _createEditor;
     private readonly Func<ConnectionProfile, CommunicationEditorViewModel> _createCommunicationEditor;
+    private readonly NotificationSender _notifications;
     private readonly Questions _questions;
     private readonly TimeProvider _time;
     private readonly Localizer _localizer;
@@ -35,16 +37,19 @@ internal sealed partial class AlertsViewModel : ObservableObject
         Func<ConnectionProfile, AlertRule?, AlertEditorViewModel> createEditor,
         Func<ConnectionProfile, CommunicationEditorViewModel> createCommunicationEditor,
         SessionViewModel session,
+        NotificationSender notifications,
         Questions questions,
         OperationMessage message,
         TimeProvider time,
         Localizer localizer)
     {
-        (_alertChanges, _engine, _workspace, _createEditor, _createCommunicationEditor, Session, _questions, Message, _time, _localizer) =
-            (alertChanges, engine, workspace, createEditor, createCommunicationEditor, session, questions, message, time, localizer);
+        (_alertChanges, _engine, _workspace, _createEditor, _createCommunicationEditor, Session, _notifications, _questions, Message, _time, _localizer) =
+            (alertChanges, engine, workspace, createEditor, createCommunicationEditor, session, notifications, questions, message, time, localizer);
         Communication = new(this);
         _refresh = new(ShowStatuses);
         engine.Changed += (_, _) => _refresh.Request();
+        var notice = new PostedRefresh(() => OnPropertyChanged(nameof(MissesNotifications)));
+        notifications.Changed += (_, _) => notice.Request();
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -62,6 +67,9 @@ internal sealed partial class AlertsViewModel : ObservableObject
     public Texts Texts => _localizer.Texts;
 
     public OperationMessage Message { get; }
+
+    /// <summary>Whether the user has only this screen to know what triggers.</summary>
+    public bool MissesNotifications => _notifications.IsFailing;
 
     /// <summary>What triggered, also over other connections.</summary>
     public SessionViewModel Session { get; }

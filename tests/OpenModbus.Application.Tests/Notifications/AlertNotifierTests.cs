@@ -16,8 +16,8 @@ public sealed class AlertNotifierTests : AlertTestBase
     public AlertNotifierTests()
     {
         // With a clock of its own, because the observation is awaited by what waits for the other one.
-        _sender = new(_service, new ObservedTime());
-        _ = new AlertNotifier(Alerts, _sender, new(alert => new(alert.Alert!, alert.Connection, IsAlert: true)));
+        _sender = new(_service, new RecordingLog(), new ObservedTime());
+        _ = new AlertNotifier(Alerts, _sender, new(alert => new(alert.Alert!, alert.Connection, IsAlert: true), count => new($"{count} others", "", IsAlert: true)), Time);
     }
 
     [Fact(DisplayName = "BACK-01 a coil that goes true, stays true, goes false and goes true again sends exactly two notifications")]
@@ -73,6 +73,85 @@ public sealed class AlertNotifierTests : AlertTestBase
         Assert.Equal(NotificationFailure.Refused, await _sender.SendAsync(() => throw new InvalidOperationException()));
 
         await AssertNothingElseAsync();
+    }
+
+    [Fact(DisplayName = "BACK-06 above 3 events in a second the first 3 go alone and the others in one, at the end of the second counted from the first")]
+    public async Task SumsUpOthers()
+    {
+        Add("1");
+        Time.Advance(TimeSpan.FromMilliseconds(600));
+        Add("2", "3", "4", "5", "6");
+        Assert.Equal(["1", "2", "3"], await TitlesAsync(3));
+
+        Time.Advance(TimeSpan.FromMilliseconds(399));
+        await AssertNothingElseAsync();
+        Time.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(["3 others"], await TitlesAsync(1));
+        Assert.Equal(6, Alerts.Events.Count);
+    }
+
+    [Fact(DisplayName = "BACK-06 the count starts again with the next event after the second")]
+    public async Task CountsAgain()
+    {
+        Add("1", "2", "3", "4", "5");
+        Time.Advance(TimeSpan.FromSeconds(1));
+        Add("6", "7", "8", "9", "10");
+        Time.Advance(TimeSpan.FromSeconds(1));
+        Time.Advance(TimeSpan.FromSeconds(5));
+        Add("11");
+
+        Assert.Equal(["1", "2", "3", "2 others", "6", "7", "8", "2 others", "11"], await TitlesAsync(9));
+        await AssertNothingElseAsync();
+    }
+
+    [Fact(DisplayName = "BACK-06 three events in each second all go alone, and nothing sums them up")]
+    public async Task SendsThreeAlone()
+    {
+        Add("1", "2", "3");
+        Time.Advance(TimeSpan.FromSeconds(1));
+        Add("4", "5", "6");
+        Time.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(["1", "2", "3", "4", "5", "6"], await TitlesAsync(6));
+        await AssertNothingElseAsync();
+    }
+
+    [Fact(DisplayName = "BACK-06 when a single one is left it is told as it is, at the end of the second")]
+    public async Task TellsSingleOther()
+    {
+        Add("1", "2", "3", "4");
+        Assert.Equal(["1", "2", "3"], await TitlesAsync(3));
+        await AssertNothingElseAsync();
+
+        Time.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(["4"], await TitlesAsync(1));
+    }
+
+    [Fact(DisplayName = "BACK-04 BACK-06 what is silenced or too soon is not in the count")]
+    public async Task CountsOnlyNotified()
+    {
+        Add("1", "2", "3");
+        Alerts.Add(Event("Quiet", Delivery.Silenced));
+        Alerts.Add(Event("Quiet", Delivery.TooSoon));
+        Time.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(["1", "2", "3"], await TitlesAsync(3));
+        await AssertNothingElseAsync();
+    }
+
+    private void Add(params string[] names) => Array.ForEach(names, name => Alerts.Add(Event(name, Delivery.Notified)));
+
+    private async Task<List<string>> TitlesAsync(int count)
+    {
+        List<string> titles = [];
+        while (titles.Count < count)
+        {
+            titles.Add((await _service.NextAsync()).Notification.Title);
+        }
+
+        return titles;
     }
 
     private static AlertEvent Event(string name, Delivery delivery) =>

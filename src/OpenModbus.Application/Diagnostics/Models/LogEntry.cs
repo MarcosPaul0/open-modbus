@@ -1,5 +1,6 @@
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 
@@ -31,6 +32,9 @@ public abstract record LogEntry
     public sealed record ConfigurationNotRead(StorageFailure Reason) : LogEntry;
 
     public sealed record ConfigurationNotStored(StorageFailure Reason) : LogEntry;
+
+    /// <summary>The first one that did not reach the user since another did.</summary>
+    public sealed record NotificationNotSent(NotificationFailure Reason) : LogEntry;
 
     /// <summary>An error that nobody foresaw ended the application.</summary>
     /// <param name="Error">Its message must not be written, because it may repeat a value.</param>

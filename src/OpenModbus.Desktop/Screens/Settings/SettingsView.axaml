@@ -22,6 +22,10 @@
           </ComboBox>
         </ui:Field>
         <StackPanel Spacing="8">
+          <ui:Button Name="SendTestNotification" Variant="Outline" Content="{Binding Texts.SendTestNotification}" Command="{Binding SendTestNotificationCommand}" />
+          <TextBlock Classes="caption" Text="{Binding Texts.SendTestNotificationHint}" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="8">
           <ui:Button Name="OpenLogFolder" Variant="Outline" Content="{Binding Texts.OpenLogFolder}" Command="{Binding OpenLogFolderCommand}" />
           <TextBlock Classes="caption" Text="{Binding Texts.LogFolderHint}" TextWrapping="Wrap" />
         </StackPanel>

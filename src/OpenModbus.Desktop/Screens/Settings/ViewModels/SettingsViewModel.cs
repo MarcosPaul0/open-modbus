@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Diagnostics;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 
@@ -13,14 +14,23 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly SetLanguage _setLanguage;
     private readonly IErrorLog _log;
     private readonly IFolderOpener _folders;
+    private readonly NotificationSender _notifications;
+    private readonly NotificationWriter _writer;
     private readonly Localizer _localizer;
 
     // Whether the last choice was stored, once it ends.
     private Task<bool> _remembering = Task.FromResult(true);
 
-    public SettingsViewModel(SetLanguage setLanguage, IErrorLog log, IFolderOpener folders, OperationMessage message, Localizer localizer)
+    public SettingsViewModel(
+        SetLanguage setLanguage,
+        IErrorLog log,
+        IFolderOpener folders,
+        NotificationSender notifications,
+        NotificationWriter writer,
+        OperationMessage message,
+        Localizer localizer)
     {
-        (_setLanguage, _log, _folders, Message, _localizer) = (setLanguage, log, folders, message, localizer);
+        (_setLanguage, _log, _folders, _notifications, _writer, Message, _localizer) = (setLanguage, log, folders, notifications, writer, message, localizer);
         localizer.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Texts));
@@ -79,6 +89,21 @@ internal sealed partial class SettingsViewModel : ObservableObject
         if (!await Task.Run(_log.CreateFolder) || !await _folders.OpenAsync(_log.Folder))
         {
             Message.ShowFailure(texts => texts.FolderNotOpened(_log.Folder));
+        }
+    }
+
+    /// <summary>Tells whether the system accepted it, because only the user can tell whether it appeared.</summary>
+    [RelayCommand]
+    private async Task SendTestNotificationAsync()
+    {
+        Message.Clear();
+        if (await _notifications.SendAsync(_writer.WriteTest) is { } failure)
+        {
+            Message.ShowFailure(texts => texts.NotificationNotSent(failure));
+        }
+        else
+        {
+            Message.ShowSuccess(texts => texts.NotificationAccepted);
         }
     }
 

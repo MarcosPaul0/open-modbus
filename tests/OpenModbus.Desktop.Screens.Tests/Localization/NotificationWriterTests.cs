@@ -51,6 +51,12 @@ public sealed class NotificationWriterTests
         Assert.Equal(("<b>A</b>", "Boiler 1 · P & <i>Q</i> = 1.0 bar at 14:03:22"), (written.Title, written.Body));
     }
 
+    [Theory(DisplayName = "BACK-06 the summary counts the others and tells where they are, in the language of the application")]
+    [InlineData(Language.English, "12 other alerts triggered", "See them in Alerts")]
+    [InlineData(Language.BrazilianPortuguese, "Outros 12 alertas dispararam", "Veja em Alertas")]
+    public void CountsOthers(Language language, string title, string body) =>
+        Assert.Equal(new(title, body, IsAlert: true), new NotificationWriter(new(language), TimeProvider.System).WriteOthers(12));
+
     private static Application.Notifications.Notification Write(AlertEvent alert, Language language)
     {
         var time = new FakeTimeProvider();

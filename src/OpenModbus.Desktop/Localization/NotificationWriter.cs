@@ -18,4 +18,10 @@ internal sealed class NotificationWriter(Localizer localizer, TimeProvider time)
         };
         return new(title, texts.Told(alert.Connection, fact, TimeZoneInfo.ConvertTime(alert.At, time.LocalTimeZone)), IsAlert: true);
     }
+
+    /// <summary>Tells how many more triggered together with the ones that were told alone.</summary>
+    public Notification WriteOthers(int count) => new(localizer.Texts.OtherAlerts(count), localizer.Texts.OtherAlertsHint, IsAlert: true);
+
+    /// <summary>Lets the user see whether notifications reach them.</summary>
+    public Notification WriteTest() => new(localizer.Texts.TestNotification, localizer.Texts.TestNotificationHint, IsAlert: false);
 }

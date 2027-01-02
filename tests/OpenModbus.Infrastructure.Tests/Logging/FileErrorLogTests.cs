@@ -4,6 +4,7 @@ using Microsoft.Extensions.Time.Testing;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
 using OpenModbus.Application.Diagnostics;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Domain.Connections;
 using OpenModbus.Domain.Variables;
 using OpenModbus.Infrastructure.Logging;
@@ -74,6 +75,14 @@ public sealed partial class FileErrorLogTests : IDisposable
                 $"{At} ERROR configuration-not-stored reason=DiskFull",
             ],
             File.ReadAllLines(Current));
+    }
+
+    [Fact(DisplayName = "BACK-12 a notification that was not sent leaves only its reason")]
+    public void WritesNotification()
+    {
+        _log.Write(new LogEntry.NotificationNotSent(NotificationFailure.NoAnswer));
+
+        Assert.Equal([$"{At} ERROR notification-not-sent reason=NoAnswer"], File.ReadAllLines(Current));
     }
 
     [Fact(DisplayName = "RTU-37 an entry of a serial connection has the port and its settings in place of the server")]

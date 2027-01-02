@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenModbus.Application.Alerts;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
@@ -15,6 +16,19 @@ internal sealed class EnglishTexts : Texts
     public override string OpenLogFolder => "Open log folder";
     public override string LogFolderHint => "Drops of the connection, refused variables and other errors, without the values read";
     public override string FolderNotOpened(string path) => $"The folder could not be opened. It is at {path}";
+    public override string SendTestNotification => "Send test notification";
+    public override string SendTestNotificationHint => "Shows whether the alerts can call you through this system";
+    public override string TestNotification => "Test notification";
+    public override string TestNotificationHint => "The alerts of OpenModbus will appear like this";
+    public override string NotificationAccepted => "The system accepted the notification. If it did not appear, look at the notification settings of the system";
+    public override string NotificationNotSent(NotificationFailure failure) => failure switch
+    {
+        NotificationFailure.Unavailable => "The notification was not sent: this system has no notification service now",
+        NotificationFailure.Refused => "The notification was not sent: the system refused it",
+        NotificationFailure.NoAnswer => "The notification was not sent: the system did not answer in time",
+        _ => throw new ArgumentOutOfRangeException(nameof(failure)),
+    };
+    public override string NotificationsMissing => "Notifications are not reaching you. What triggers still goes to the list below";
     public override string Settings => "Settings";
     public override string Host => "Host";
     public override string Port => "Port";
@@ -251,6 +265,8 @@ internal sealed class EnglishTexts : Texts
 
     public override string CommunicationLost => "Communication lost";
     public override string CommunicationRestored => "Communication restored";
+    public override string OtherAlerts(int count) => $"{count} other alerts triggered";
+    public override string OtherAlertsHint => "See them in Alerts";
     protected override string AndMore(int count) => $"and {count} more";
     protected override string AtTime(string fact, string time) => $"{fact} at {time}";
     public override string CommunicationAlert => "Communication";

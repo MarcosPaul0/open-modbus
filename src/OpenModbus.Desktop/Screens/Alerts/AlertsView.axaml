@@ -7,10 +7,15 @@
              x:ClassModifier="internal"
              x:DataType="screen:AlertsViewModel">
   <Grid RowDefinitions="Auto,*" RowSpacing="12">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="36">
-      <TextBlock Name="AlertsMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
-      <ui:Button Grid.Column="1" Name="NewAlert" VerticalAlignment="Top" Content="{Binding Texts.NewAlert}" Command="{Binding NewCommand}" />
-    </Grid>
+    <StackPanel Spacing="12">
+      <Border Name="NotificationNotice" Classes="notice" IsVisible="{Binding MissesNotifications}">
+        <TextBlock Name="NotificationNoticeText" Text="{Binding Texts.NotificationsMissing}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </Border>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="36">
+        <TextBlock Name="AlertsMessage" Classes="message" DataContext="{Binding Message}" Classes.success="{Binding IsSuccess}" Text="{Binding Text}" />
+        <ui:Button Grid.Column="1" Name="NewAlert" VerticalAlignment="Top" Content="{Binding Texts.NewAlert}" Command="{Binding NewCommand}" />
+      </Grid>
+    </StackPanel>
     <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12">
       <parts:AlertList />
       <parts:SessionList Grid.Column="1" DataContext="{Binding Session}" />

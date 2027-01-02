@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using OpenModbus.Application.Diagnostics;
 
 namespace OpenModbus.Application.Notifications;
 
@@ -13,27 +14,50 @@ public sealed class NotificationSender : IDisposable
 
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(5);
     private readonly INotificationService _service;
+    private readonly IErrorLog _log;
     private readonly TimeProvider _time;
+    private readonly Lock _gate = new();
     private readonly Channel<Sending> _asked = Channel.CreateUnbounded<Sending>(new() { SingleReader = true });
     private int _waiting;
+    private long _lastStarted;
+    private long _lastEnded;
+    private volatile bool _isFailing;
 
-    public NotificationSender(INotificationService service, TimeProvider time)
+    public NotificationSender(INotificationService service, IErrorLog log, TimeProvider time)
     {
-        (_service, _time) = (service, time);
+        (_service, _log, _time) = (service, log, time);
         _ = Task.Run(StartAllAsync);
     }
+
+    /// <summary><see cref="IsFailing"/> is another now. It comes from any thread.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>
+    /// Whether the last notification did not reach the user. Answers may come in any order, and the one that counts
+    /// is of the notification that was asked last.
+    /// </summary>
+    public bool IsFailing => _isFailing;
 
     /// <summary>It returns at once, and never throws.</summary>
     /// <param name="make">Gives the notification. It runs in the background.</param>
     /// <returns>Why the user does not see it, or null when the service accepted it.</returns>
     public Task<NotificationFailure?> SendAsync(Func<Notification> make)
     {
-        var sending = new Sending(make);
-        if (Interlocked.Increment(ref _waiting) > MostWaiting || !_asked.Writer.TryWrite(sending))
+        Sending sending;
+        lock (_gate)
         {
-            End(sending, NotificationFailure.NoAnswer);
+            // One that is not started takes the place of the last that was, so that the answer to that one still counts.
+            var isStarted = _waiting < MostWaiting;
+            _waiting++;
+            sending = new(make, isStarted ? ++_lastStarted : _lastStarted);
+            if (isStarted && _asked.Writer.TryWrite(sending))
+            {
+                return sending.Ended.Task;
+            }
         }
 
+        // The log uses the disk, which whoever asked must not wait for.
+        _ = Task.Run(() => End(sending, NotificationFailure.NoAnswer));
         return sending.Ended.Task;
     }
 
@@ -71,11 +95,32 @@ public sealed class NotificationSender : IDisposable
 
     private void End(Sending sending, NotificationFailure? failure)
     {
-        Interlocked.Decrement(ref _waiting);
+        var hasChanged = false;
+        lock (_gate)
+        {
+            _waiting--;
+            if (sending.Number >= _lastEnded)
+            {
+                _lastEnded = sending.Number;
+                hasChanged = _isFailing != failure is not null;
+                _isFailing = failure is not null;
+            }
+        }
+
+        if (hasChanged && failure is { } reason)
+        {
+            _log.Write(new LogEntry.NotificationNotSent(reason));
+        }
+
+        if (hasChanged)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
         sending.Ended.SetResult(failure);
     }
 
-    private sealed record Sending(Func<Notification> Make)
+    private sealed record Sending(Func<Notification> Make, long Number)
     {
         public TaskCompletionSource<NotificationFailure?> Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

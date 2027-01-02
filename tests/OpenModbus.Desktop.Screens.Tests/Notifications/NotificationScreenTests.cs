@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using OpenModbus.Application.Notifications;
 
 namespace OpenModbus.Desktop.Screens.Tests.Notifications;
 
@@ -28,5 +29,24 @@ public sealed class NotificationScreenTests
         Assert.Equal("Pump on", shown.Title);
         Assert.Matches(@"^.+ · Pump = .+ at \d\d:\d\d:\d\d$", shown.Body);
         Assert.False(run.Notifications.HasMore);
+    }
+
+    [AvaloniaTheory(DisplayName = "BACK-11 while the notifications fail the alerts say so, until one is sent")]
+    [InlineData("en-US", "Notifications are not reaching you. What triggers still goes to the list below")]
+    [InlineData("pt-BR", "As notificações não estão chegando até você. O que dispara continua indo para a lista abaixo")]
+    public async Task TellsFailure(string language, string notice)
+    {
+        using var run = new ScreenRun(language);
+        await run.ConnectAsync(timeout: "60000");
+        run.ShowAlerts();
+        Assert.False(run.IsShown("NotificationNotice"));
+
+        run.Notifications.Failure = NotificationFailure.Unavailable;
+        await run.SendNotificationAsync();
+        Assert.Equal([notice], run.TextsOf("NotificationNoticeText"));
+
+        run.Notifications.Failure = null;
+        await run.SendNotificationAsync();
+        Assert.False(run.IsShown("NotificationNotice"));
     }
 }

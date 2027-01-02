@@ -2,6 +2,7 @@ using System.Globalization;
 using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Application.Reading;
 using OpenModbus.Domain.Alerts;
 using OpenModbus.Domain.Connections;
@@ -21,6 +22,15 @@ internal abstract class Texts
     public abstract string OpenLogFolder { get; }
     public abstract string LogFolderHint { get; }
     public abstract string FolderNotOpened(string path);
+    public abstract string SendTestNotification { get; }
+    public abstract string SendTestNotificationHint { get; }
+    public abstract string TestNotification { get; }
+    public abstract string TestNotificationHint { get; }
+    public abstract string NotificationAccepted { get; }
+    public abstract string NotificationNotSent(NotificationFailure failure);
+
+    /// <summary>What the alerts show while the notifications fail.</summary>
+    public abstract string NotificationsMissing { get; }
     public abstract string Settings { get; }
     public abstract string Host { get; }
     public abstract string Port { get; }
@@ -274,6 +284,8 @@ internal abstract class Texts
     /// <summary>The titles of the notifications about the communication, whose alert has no name.</summary>
     public abstract string CommunicationLost { get; }
     public abstract string CommunicationRestored { get; }
+    public abstract string OtherAlerts(int count);
+    public abstract string OtherAlertsHint { get; }
     protected abstract string AndMore(int count);
     protected abstract string AtTime(string fact, string time);
 
