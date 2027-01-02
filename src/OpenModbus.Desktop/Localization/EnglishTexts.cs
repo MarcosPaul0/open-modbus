@@ -249,6 +249,10 @@ internal sealed class EnglishTexts : Texts
     protected override string InAlerts(string names) => $"In alerts: {names}";
     protected override string ActiveAlerts(string names) => $"Active: {names}";
 
+    public override string CommunicationLost => "Communication lost";
+    public override string CommunicationRestored => "Communication restored";
+    protected override string AndMore(int count) => $"and {count} more";
+    protected override string AtTime(string fact, string time) => $"{fact} at {time}";
     public override string CommunicationAlert => "Communication";
     public override string EditCommunicationAlert => "Edit communication alert";
     public override string NewsLabel => "What to tell";

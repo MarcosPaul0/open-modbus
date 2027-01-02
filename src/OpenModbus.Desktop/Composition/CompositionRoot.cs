@@ -4,6 +4,7 @@ using OpenModbus.Application;
 using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Localization;
 using OpenModbus.Desktop.Screens.Alerts;
@@ -26,14 +27,21 @@ internal static class CompositionRoot
     /// <summary>Where the configuration of the user of this computer lives.</summary>
     public static string UserConfigurationFolder => ConfigurationFolder.OfUser.Path;
 
+    /// <summary>Where the library of the interface talks to the system, it takes the place of the portal of Linux.</summary>
+    private static IServiceCollection AddNotifications(this IServiceCollection services) =>
+        OperatingSystem.IsLinux() ? services : services.AddSingleton<INotificationService, LibraryNotificationService>();
+
     /// <param name="configurationFolder">It has no default, so that no test reaches the configuration of the user by omission.</param>
     public static IServiceCollection CreateServices(string configurationFolder) =>
         new ServiceCollection()
             .AddApplication()
             .AddInfrastructure(new ConfigurationFolder(configurationFolder))
+            .AddNotifications()
             .AddSingleton(TimeProvider.System)
             .AddSingleton(services => new Localizer(
                 services.GetRequiredService<Workspace>().Language ?? Localizer.LanguageOf(CultureInfo.CurrentUICulture)))
+            .AddSingleton<NotificationWriter>()
+            .AddSingleton(services => new NotificationTexts(services.GetRequiredService<NotificationWriter>().Write))
             .AddSingleton<IFilePicker, WindowFilePicker>()
             .AddSingleton<IFolderOpener, WindowFolderOpener>()
             .AddTransient<OperationMessage>()

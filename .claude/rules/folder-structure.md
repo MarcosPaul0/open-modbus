@@ -60,6 +60,11 @@ src/
       Outcomes/
       Models/
       Enums/
+    Notifications/                what goes to the user of what triggered, and the port to send it
+      Services/
+      Ports/
+      Models/
+      Enums/
   OpenModbus.Infrastructure/      adapters that implement the ports
     DependencyInjection.cs        registers this layer
     Modbus/                       connections over FluentModbus
@@ -70,7 +75,8 @@ src/
     Persistence/                  configuration on the disk; beside the folders, what both formats share
       Sqlite/                     versioned database of the configuration
       Json/                       file of exported profiles
-    Notifications/                planned: operating system notifications
+    Notifications/                operating system notifications
+      Adapters/                   the portal of the Linux desktops
     Logging/                      error log in a few files of limited size
       Adapters/
       Format/                     each entry as text
@@ -79,6 +85,7 @@ src/
     App.axaml                     theme and main window creation
     Composition/                  composition root, the only user of Infrastructure
     Shell/                        main window: which screen it shows, questions, the file picker and the folder opener
+      Notifications/              notifications of Windows and macOS, over a library of Avalonia
       OpenConnection/             frame of the open connection, around its screens
     Interaction/                  what several screens use to talk to the user: fields, messages and questions
     Localization/                 every text, in pt-BR and en-US

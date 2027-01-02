@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Configuration;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Simulator;
@@ -52,7 +53,7 @@ public sealed class ApplicationRun
         using var server = SimulatedServer.Start();
         server.StaySilent();
         var folder = Directory.CreateTempSubdirectory("openmodbus-test-");
-        var services = CompositionRoot.Build(CompositionRoot.CreateServices(folder.FullName));
+        var services = CompositionRoot.Build(CompositionRoot.CreateServices(folder.FullName).AddSingleton<INotificationService, SilentNotificationService>());
         // Program does the same before the window opens.
         services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
         RegisteredViewModel = services.GetRequiredService<MainWindowViewModel>();

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Application.Reading;
 
 namespace OpenModbus.Application;
@@ -17,6 +18,8 @@ public static class DependencyInjection
             .AddSingleton<RangeReader>()
             .AddSingleton<SessionAlerts>()
             .AddSingleton<AlertEngine>()
+            .AddSingleton<NotificationSender>()
+            .AddSingleton<AlertNotifier>()
             .AddSingleton<Workspace>()
             .AddSingleton<LoadConfiguration>()
             .AddSingleton<SetLanguage>()

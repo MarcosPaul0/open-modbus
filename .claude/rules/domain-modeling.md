@@ -17,7 +17,8 @@ The contexts are folders in Domain and Application, not separate projects.
 | Connections | Connection profiles, TCP and RTU settings, connection state | RF-01 to RF-07 |
 | Variables | Address, data type, byte and word order, scale, current value, quality | RF-08 to RF-16, RF-18 to RF-20 |
 | Reading | Read plan, grouping, limits, schedule, estimated load | RF-17, RF-21 |
-| Alerts | Rules, conditions, hysteresis, silencing, alert events | RF-23 to RF-31 |
+| Alerts | Rules, conditions, hysteresis, silencing, alert events | RF-23 to RF-28, RF-30, RF-31 |
+| Notifications | What the operating system tells the user of an alert; only in Application | RF-29 |
 
 ## Building blocks
 

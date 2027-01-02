@@ -249,6 +249,10 @@ internal sealed class PortugueseTexts : Texts
     protected override string InAlerts(string names) => $"Nos alertas: {names}";
     protected override string ActiveAlerts(string names) => $"Ativos: {names}";
 
+    public override string CommunicationLost => "Comunicação perdida";
+    public override string CommunicationRestored => "Comunicação restabelecida";
+    protected override string AndMore(int count) => $"e mais {count}";
+    protected override string AtTime(string fact, string time) => $"{fact} às {time}";
     public override string CommunicationAlert => "Comunicação";
     public override string EditCommunicationAlert => "Editar alerta de comunicação";
     public override string NewsLabel => "O que avisar";

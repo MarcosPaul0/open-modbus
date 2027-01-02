@@ -8,6 +8,7 @@
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Labs.Notifications" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
@@ -19,6 +20,7 @@
     <!-- Version 18.1 and later require Microsoft Testing Platform 2, and xunit.v3 3.2 uses version 1. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.0.6" />
     <PackageVersion Include="System.IO.Ports" Version="10.0.16" />
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
     <!-- Avalonia.Headless.XUnit 12 requires xunit.v3 below 4.0. -->
     <PackageVersion Include="xunit.v3" Version="3.2.2" />

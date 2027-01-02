@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Alerts;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Connections;
+using OpenModbus.Application.Notifications;
 using OpenModbus.Application.Reading;
 using OpenModbus.Desktop.Components.Ui;
 using OpenModbus.Desktop.Composition;
@@ -46,12 +47,13 @@ internal sealed class ScreenRun : IDisposable
         _ownFolder = folder is null ? new() : null;
         Folder = folder ?? _ownFolder!;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(systemLanguage);
-        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders).AddSingleton<ISerialPortList>(Ports);
+        var services = CompositionRoot.CreateServices(Folder.Path).AddSingleton<TimeProvider>(Time).AddSingleton<IFilePicker>(Files).AddSingleton<IFolderOpener>(Folders).AddSingleton<ISerialPortList>(Ports).AddSingleton<INotificationService>(Notifications);
         var connector = services.Single(service => service.ServiceType == typeof(IModbusConnector)).ImplementationType!;
         services.AddSingleton(provider => new HeldConnector((IModbusConnector)ActivatorUtilities.CreateInstance(provider, connector)));
         services.AddSingleton<IModbusConnector>(provider => provider.GetRequiredService<HeldConnector>());
         _services = CompositionRoot.Build(services);
         _services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
+        _services.GetRequiredService<AlertNotifier>();
         _services.GetRequiredService<VariableObserver>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<SessionAlerts>().Changed += (_, _) => _observed.Release();
         _services.GetRequiredService<DeviceSession>().ConnectionChanged += (_, _) => _observed.Release();
@@ -69,6 +71,8 @@ internal sealed class ScreenRun : IDisposable
     public FakeFolderOpener Folders { get; } = new();
 
     public FakeSerialPorts Ports { get; } = new();
+
+    public FakeNotificationService Notifications { get; } = new();
 
     /// <summary>Stands still until a test advances it, so that a slow machine never causes a timeout.</summary>
     public ObservedTime Time { get; } = new();

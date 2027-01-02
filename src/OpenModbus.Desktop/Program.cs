@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenModbus.Application.Configuration;
 using OpenModbus.Application.Diagnostics;
 using OpenModbus.Desktop.Composition;
+using OpenModbus.Desktop.Shell;
 
 namespace OpenModbus.Desktop;
 
@@ -17,7 +18,7 @@ internal static class Program
 
         // No window exists yet, so nothing freezes while the configuration is read.
         services.GetRequiredService<LoadConfiguration>().ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
-        return CreateAppBuilder(services).UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+        return CreateAppBuilder(services).UsePlatformDetect().UseNotifications().StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>Leaves the cause of the end in the log, which is all that can still be done.</summary>
