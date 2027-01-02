@@ -146,12 +146,8 @@ internal sealed partial class ConnectionEditorViewModel : ObservableObject
 
     private async Task<bool> LeaveAsync()
     {
-        if (IsTesting)
-        {
-            TestCommand.Cancel();
-            await (TestCommand.ExecutionTask ?? Task.CompletedTask);
-        }
-
+        // Its end is not waited for, because a driver may never return, and nothing may hold the exit.
+        TestCommand.Cancel();
         return !Form.IsChanged || await _questions.AskAsync(new(
             _localizer,
             texts => texts.DiscardTitle,

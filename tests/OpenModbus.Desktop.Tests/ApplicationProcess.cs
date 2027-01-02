@@ -13,6 +13,7 @@ using OpenModbus.Desktop.Composition;
 using OpenModbus.Desktop.Interaction;
 using OpenModbus.Desktop.Shell;
 using OpenModbus.Domain.Connections;
+using OpenModbus.Domain.Reading;
 
 namespace OpenModbus.Desktop.Tests;
 
@@ -108,9 +109,9 @@ internal sealed class ApplicationProcess : IDisposable
             services.AddSingleton<ITrayPresence, AbsentTray>();
         }
 
-        if (scenario is "hanging device")
+        if (scenario is "hanging device" or "hanging test" or "hanging variable test")
         {
-            services.AddSingleton<IModbusConnector, HangingConnector>();
+            services.AddSingleton<IModbusConnector>(new HangingConnector(opens: scenario is "hanging variable test"));
         }
 
         int code;
@@ -131,8 +132,22 @@ internal sealed class ApplicationProcess : IDisposable
         switch (scenario)
         {
             case "hanging device":
-                _ = shown.Connections.ConnectCommand.ExecuteAsync(new ConnectionProfile(ProfileId.New(), ProfileName.Create("Boiler").Value!, new TcpSettings(
-                    new(ServerHost.Create("plc").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!)));
+                _ = shown.Connections.ConnectCommand.ExecuteAsync(CreateConnection());
+                break;
+            case "hanging test":
+                shown.Connections.EditCommand.Execute(CreateConnection());
+                shown.Connections.Editor!.TestCommand.Execute(null);
+                break;
+            case "hanging variable test":
+                await shown.Connections.ConnectCommand.ExecuteAsync(CreateConnection());
+                shown.OpenConnection.Variables.NewCommand.Execute(null);
+                while (shown.OpenConnection.Variables.Editor is null)
+                {
+                    await Task.Delay(10);
+                }
+
+                shown.OpenConnection.Variables.Editor.Form.Name.Text = "Level";
+                shown.OpenConnection.Variables.Editor.TestCommand.Execute(null);
                 break;
             case "typed changes":
                 shown.Connections.NewCommand.Execute(null);
@@ -172,6 +187,19 @@ internal sealed class ApplicationProcess : IDisposable
                 case "typed changes" when Avalonia.Application.Current!.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop:
                     desktop.TryShutdown();
                     break;
+                case "hanging test" when !shown.Connections.Editor!.IsTesting:
+                case "hanging variable test" when !shown.OpenConnection.Variables.Editor!.IsTesting:
+                    Console.WriteLine("no test is running");
+                    break;
+                case "hanging variable test":
+                    services.GetRequiredService<ExitRequest>().AskCommand.Execute(null);
+                    while (shown.Questions.Current is null)
+                    {
+                        await Task.Delay(10);
+                    }
+
+                    shown.Questions.Current.ReplyCommand.Execute(Answer.Confirm);
+                    break;
                 default:
                     services.GetRequiredService<ExitRequest>().AskCommand.Execute(null);
                     break;
@@ -182,9 +210,23 @@ internal sealed class ApplicationProcess : IDisposable
     private static string Describe() =>
         Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { IsVisible: true } window } ? $"{window.WindowState}" : "hidden";
 
+    private static ConnectionProfile CreateConnection() => new(ProfileId.New(), ProfileName.Create("Boiler").Value!, new TcpSettings(
+        new(ServerHost.Create("plc").Value!, TcpPort.Create(502).Value!), UnitId.Create(1).Value!, ResponseTimeout.Create(1000).Value!));
+
     /// <summary>A device, or a driver, that never answers and that nothing can interrupt.</summary>
-    private sealed class HangingConnector : IModbusConnector
+    /// <param name="opens">Whether the connection opens, and only its reads never end.</param>
+    private sealed class HangingConnector(bool opens) : IModbusConnector, IModbusConnection
     {
-        public Task<ConnectOutcome> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken) => new TaskCompletionSource<ConnectOutcome>().Task;
+        public bool HasUnexpectedData => false;
+
+        public Task<ConnectOutcome> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken) =>
+            opens ? Task.FromResult<ConnectOutcome>(new ConnectOutcome.Opened(this)) : new TaskCompletionSource<ConnectOutcome>().Task;
+
+        public Task<TimedOutcome> ReadAsync(UnitId unit, ReadRange range, ResponseTimeout timeout, CancellationToken cancellationToken) =>
+            new TaskCompletionSource<TimedOutcome>().Task;
+
+        public void Dispose()
+        {
+        }
     }
 }

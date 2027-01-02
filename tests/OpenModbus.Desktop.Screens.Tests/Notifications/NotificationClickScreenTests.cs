@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using OpenModbus.Application.Notifications;
@@ -29,6 +30,43 @@ public sealed class NotificationClickScreenTests
 
         await run.UntilAsync(() => run.ShowsAlerts && run.Window.IsActive);
         Assert.Equal((true, WindowState.Normal), (run.Window.IsVisible, run.Window.WindowState));
+    }
+
+    [AvaloniaTheory(DisplayName = "BACK-07 BACK-27 BACK-51 a window behind another one appears again to come in front on Linux, as it was, and one in front stays where it is")]
+    [InlineData(true, WindowState.Normal)]
+    [InlineData(true, WindowState.Maximized)]
+    [InlineData(false, WindowState.Normal)]
+    public async Task AppearsInFront(bool isBehind, WindowState state)
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Only a window manager of Linux keeps the window behind.");
+        using var run = new ScreenRun();
+        run.Window.WindowState = state;
+        await run.UntilAsync(() => run.Window.IsActive);
+        if (isBehind)
+        {
+            // Without a window manager no other window takes the place of this one, so it appears without being active.
+            run.Window.Hide();
+            run.Window.ShowActivated = false;
+            run.Window.Show();
+            run.Window.ShowActivated = true;
+            await run.UntilAsync(() => !run.Window.IsActive);
+        }
+
+        var place = run.Window.Position = new(37, 61);
+        List<bool> visible = [];
+        run.Window.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == Visual.IsVisibleProperty)
+            {
+                visible.Add(run.Window.IsVisible);
+            }
+        };
+        run.PickInTray(0);
+        await run.UntilAsync(() => run.Window.IsActive);
+
+        Assert.Equal(isBehind ? [false, true] : [], visible);
+        Assert.Equal((state, place), (run.Window.WindowState, run.Window.Position));
+        Assert.False(run.Notifications.HasMore);
     }
 
     [AvaloniaFact(DisplayName = "BACK-08 a click with a form or a question open shows the window as it was left")]

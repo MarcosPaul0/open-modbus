@@ -63,6 +63,12 @@ internal sealed class WindowPresence
             return;
         }
 
+        // Plasma brings no window in front of an active one of X11, except one that has just appeared.
+        if (OperatingSystem.IsLinux() && window.IsVisible && !window.IsActive)
+        {
+            Reappear(window);
+        }
+
         window.Show();
         if (window.WindowState == WindowState.Minimized)
         {
@@ -123,6 +129,18 @@ internal sealed class WindowPresence
         {
             _waitsForTray = false;
             window.Hide();
+        }
+    }
+
+    private void Reappear(Window window)
+    {
+        var position = window.Position;
+        window.Hide();
+        window.Show();
+        if (_shownAs == WindowState.Normal)
+        {
+            // The window manager chooses a new place for a window that appears.
+            window.Position = position;
         }
     }
 
