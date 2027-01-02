@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using OpenModbus.Application.Notifications;
 using Tmds.DBus.Protocol;
 using Notification = OpenModbus.Application.Notifications.Notification;
@@ -6,30 +5,32 @@ using Notification = OpenModbus.Application.Notifications.Notification;
 namespace OpenModbus.Infrastructure.Notifications;
 
 /// <summary>
-/// Asks the portal of the desktop, which every Linux desktop has, with or without a sandbox. Nothing is checked before,
-/// so a portal that starts later works from the next notification on.
+/// Asks the notification service of the desktop, and not the portal: Plasma ignores a click on what came through the
+/// portal from a program without an installed desktop file. Nothing is checked before, so a service that starts later
+/// works from the next notification on.
 /// </summary>
 /// <param name="address">Where the session bus is, or null when there is none.</param>
-/// <param name="desktop">The names of the desktop, with a colon between them, or null when it has none.</param>
-internal sealed class LinuxNotificationService(string? address, string? desktop) : INotificationService, IDisposable
+internal sealed class LinuxNotificationService(string? address) : INotificationService, IDisposable
 {
-    private const string Portal = "org.freedesktop.portal.Desktop";
-    private const string PortalPath = "/org/freedesktop/portal/desktop";
-    private const string PortalInterface = "org.freedesktop.portal.Notification";
+    private const string Service = "org.freedesktop.Notifications";
+    private const string ServicePath = "/org/freedesktop/Notifications";
     private const string NoService = "org.freedesktop.DBus.Error.ServiceUnknown";
+
+    // Plasma answers it to the same notification twice within a second, and the first one is on the screen.
+    private const string AlreadyShown = "org.freedesktop.Notifications.Error.ExcessNotificationGeneration";
+
+    // The name that the specification gives to a click on the notification itself.
+    private const string Click = "default";
 
     // Who clicks an older one only finds that nothing happens, and the application may run for months.
     private const int MostKept = 100;
 
-    // The portal defines the body as plain text, but the one of Plasma gives it to a list that reads marks in it.
-    private readonly bool _readsMarkup = desktop?.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase) == true;
     private readonly SemaphoreSlim _oneOpening = new(1, 1);
-    private readonly ConcurrentDictionary<string, Notification> _sent = new();
-    private readonly ConcurrentQueue<string> _ids = new();
+    private readonly OrderedDictionary<uint, Notification> _sent = [];
     private DBusConnection? _bus;
 
     public LinuxNotificationService()
-        : this(DBusAddress.Session, Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"))
+        : this(DBusAddress.Session)
     {
     }
 
@@ -46,7 +47,14 @@ internal sealed class LinuxNotificationService(string? address, string? desktop)
                 return NotificationFailure.Unavailable;
             }
 
-            await bus.CallMethodAsync(Request(bus, notification, Keep(notification))).WaitAsync(cancellationToken).ConfigureAwait(false);
+            // Each time, because another service may have taken the place of the last one.
+            var abilities = await bus.CallMethodAsync(AskAbilities(bus), static (message, _) => message.GetBodyReader().ReadArrayOfString()).WaitAsync(cancellationToken).ConfigureAwait(false);
+            var request = Request(bus, notification, readsMarkup: abilities.Contains("body-markup"));
+            Keep(await bus.CallMethodAsync(request, static (message, _) => message.GetBodyReader().ReadUInt32()).WaitAsync(cancellationToken).ConfigureAwait(false), notification);
+            return null;
+        }
+        catch (DBusErrorReplyException error) when (error.ErrorName == AlreadyShown)
+        {
             return null;
         }
         catch (DBusErrorReplyException error)
@@ -110,43 +118,83 @@ internal sealed class LinuxNotificationService(string? address, string? desktop)
         }
     }
 
-    private async Task HearClicksAsync(DBusConnection bus) =>
+    private async Task HearClicksAsync(DBusConnection bus)
+    {
         await bus.AddMatchAsync(
-            new() { Type = MessageType.Signal, Path = PortalPath, Interface = PortalInterface, Member = "ActionInvoked" },
-            static (message, _) => message.GetBodyReader().ReadString(),
-            (Notification<string> signal) =>
+            new() { Type = MessageType.Signal, Path = ServicePath, Interface = Service, Member = "ActionInvoked" },
+            static (message, _) =>
             {
-                // The portal tells every program, so the click may be on a notification of another one.
-                if (signal.HasValue && _sent.TryGetValue(signal.Value, out var clicked))
+                var reader = message.GetBodyReader();
+                return (Id: reader.ReadUInt32(), Action: reader.ReadString());
+            },
+            (Notification<(uint Id, string Action)> signal) =>
+            {
+                // The service tells every program, so the click may be on a notification of another one.
+                if (signal.HasValue && signal.Value.Action == Click && Find(signal.Value.Id) is { } clicked)
                 {
                     Clicked?.Invoke(this, clicked);
                 }
             }).ConfigureAwait(false);
 
-    /// <returns>An ID of its own, because the portal replaces a notification that has the same one.</returns>
-    private string Keep(Notification notification)
-    {
-        var id = Guid.NewGuid().ToString();
-        _sent[id] = notification;
-        _ids.Enqueue(id);
-        if (_ids.Count > MostKept && _ids.TryDequeue(out var oldest))
-        {
-            _sent.TryRemove(oldest, out _);
-        }
-
-        return id;
+        // A new service counts from the start, and would give the IDs of these to notifications of other programs.
+        await bus.AddMatchAsync(
+            new() { Type = MessageType.Signal, Path = "/org/freedesktop/DBus", Interface = "org.freedesktop.DBus", Member = "NameOwnerChanged", Arg0 = Service },
+            static (_, _) => true,
+            (Notification<bool> _) => ForgetSent()).ConfigureAwait(false);
     }
 
-    private MessageBuffer Request(DBusConnection bus, Notification notification, string id)
+    private void Keep(uint id, Notification notification)
+    {
+        lock (_sent)
+        {
+            _sent[id] = notification;
+            if (_sent.Count > MostKept)
+            {
+                _sent.RemoveAt(0);
+            }
+        }
+    }
+
+    private Notification? Find(uint id)
+    {
+        lock (_sent)
+        {
+            return _sent.GetValueOrDefault(id);
+        }
+    }
+
+    private void ForgetSent()
+    {
+        lock (_sent)
+        {
+            _sent.Clear();
+        }
+    }
+
+    private static MessageBuffer AskAbilities(DBusConnection bus)
     {
         using var writer = bus.GetMessageWriter();
-        writer.WriteMethodCallHeader(Portal, PortalPath, PortalInterface, "AddNotification", "sa{sv}");
-        writer.WriteString(id);
-        writer.WriteDictionary(new Dictionary<string, VariantValue> { ["title"] = notification.Title, ["body"] = BodyOf(notification), ["default-action"] = "open" });
+        writer.WriteMethodCallHeader(Service, ServicePath, Service, "GetCapabilities");
         return writer.CreateMessage();
     }
 
-    private string BodyOf(Notification notification) => _readsMarkup
-        ? notification.Body.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal)
-        : notification.Body;
+    private static MessageBuffer Request(DBusConnection bus, Notification notification, bool readsMarkup)
+    {
+        using var writer = bus.GetMessageWriter();
+        writer.WriteMethodCallHeader(Service, ServicePath, Service, "Notify", "susssasa{sv}i");
+        writer.WriteString("OpenModbus");
+        writer.WriteUInt32(0); // It replaces no other one.
+        writer.WriteString(""); // No icon.
+        writer.WriteString(notification.Title);
+        writer.WriteString(readsMarkup ? Escape(notification.Body) : notification.Body);
+        writer.WriteArray(new[] { Click, "OpenModbus" });
+        writer.WriteDictionary(new Dictionary<string, VariantValue>());
+        writer.WriteInt32(-1); // The desktop decides for how long.
+        return writer.CreateMessage();
+    }
+
+    private static string Escape(string text) => text
+        .Replace("&", "&amp;", StringComparison.Ordinal)
+        .Replace("<", "&lt;", StringComparison.Ordinal)
+        .Replace(">", "&gt;", StringComparison.Ordinal);
 }

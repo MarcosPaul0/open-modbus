@@ -79,7 +79,7 @@ src/
       Sqlite/                     versioned database of the configuration
       Json/                       file of exported profiles
     Notifications/                operating system notifications
-      Adapters/                   the portal of the Linux desktops
+      Adapters/                   the notification service of the Linux desktops
     Platform/                     what else each operating system offers
       Tray/                       whether the desktop shows icons in a tray
       Startup/                    the start with the session of the user, as each system registers it

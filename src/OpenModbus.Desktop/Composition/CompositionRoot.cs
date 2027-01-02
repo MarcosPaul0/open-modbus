@@ -27,7 +27,7 @@ internal static class CompositionRoot
     /// <summary>Where the configuration of the user of this computer lives.</summary>
     public static string UserConfigurationFolder => ConfigurationFolder.OfUser.Path;
 
-    /// <summary>Where the library of the interface talks to the system, it takes the place of the portal of Linux.</summary>
+    /// <summary>Where the library of the interface talks to the system, it takes the place of the service of Linux.</summary>
     private static IServiceCollection AddNotifications(this IServiceCollection services) =>
         OperatingSystem.IsLinux() ? services : services.AddSingleton<INotificationService, LibraryNotificationService>();
 
